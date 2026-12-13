@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English text for The Old Ones prototype. Loaded in both front end and in game. -->
+<GameData>
+  <LocalizedText>
+    <Row Tag="LOC_CIVILIZATION_OLDONES_NAME" Language="en_US"><Text>The Old Ones</Text></Row>
+    <Row Tag="LOC_CIVILIZATION_OLDONES_DESCRIPTION" Language="en_US"><Text>Things That Should Not Be</Text></Row>
+    <Row Tag="LOC_CIVILIZATION_OLDONES_ADJECTIVE" Language="en_US"><Text>Eldritch</Text></Row>
+    <Row Tag="LOC_LEADER_OLDONES_CTHULHU_NAME" Language="en_US"><Text>Cthulhu</Text></Row>
+    <Row Tag="LOC_LOREPACK_CTHULHU_NAME" Language="en_US"><Text>The Sleeper of R'lyeh</Text></Row>
+    <Row Tag="LOC_CITY_NAME_OLDONES_RLYEH" Language="en_US"><Text>R'lyeh</Text></Row>
+    <Row Tag="LOC_CITY_NAME_OLDONES_YHANTHLEI" Language="en_US"><Text>Y'ha-nthlei</Text></Row>
+    <Row Tag="LOC_CITY_NAME_OLDONES_INNSMOUTH" Language="en_US"><Text>Innsmouth</Text></Row>
+    <Row Tag="LOC_TRAIT_CIVILIZATION_OLDONES_NAME" Language="en_US"><Text>That Is Not Dead</Text></Row>
+    <Row Tag="LOC_TRAIT_CIVILIZATION_OLDONES_DESCRIPTION" Language="en_US"><Text>Begins hidden beneath the sea with no city. Cannot be met, traded with or ranked until the Awakening. Every few turns, choose a preparation.</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_CTHULHU_NAME" Language="en_US"><Text>Dead Cthulhu Waits Dreaming</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_CTHULHU_DESCRIPTION" Language="en_US"><Text>Win by Shadow Cabal (a hidden Concord of world leaders), the Summoning ritual, or Conquest after the Awakening. On the Awakening turn R'lyeh rises, Spawn emerge at every prepared site, storms and floods strike coastal cities, and the Old Ones are at war with everyone.</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_LAIR_NAME" Language="en_US"><Text>Sunken R'lyeh</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_LAIR_DESCRIPTION" Language="en_US"><Text>The hidden lair. While it endures, the Old Ones cannot be eliminated.</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_DEEP_ONE_NAME" Language="en_US"><Text>Deep One</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_DEEP_ONE_DESCRIPTION" Language="en_US"><Text>Hidden. Moves through ocean and mountains.</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_CULTIST_NAME" Language="en_US"><Text>Cultist</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_CULTIST_DESCRIPTION" Language="en_US"><Text>Hidden servant who spreads dreams of R'lyeh.</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_SPAWN_NAME" Language="en_US"><Text>Spawn of Cthulhu</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_SPAWN_DESCRIPTION" Language="en_US"><Text>Awakened horror.</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_STAR_SPAWN_NAME" Language="en_US"><Text>Star-Spawn</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_STAR_SPAWN_DESCRIPTION" Language="en_US"><Text>Vast, ancient and very angry.</Text></Row>
+    <Row Tag="LOC_ABILITY_OLDONES_HIDDEN_NAME" Language="en_US"><Text>Beneath Notice</Text></Row>
+    <Row Tag="LOC_ABILITY_OLDONES_HIDDEN_DESCRIPTION" Language="en_US"><Text>Hidden from units more than 1 tile away.</Text></Row>
+    <Row Tag="LOC_ABILITY_OLDONES_DEEP_MOVEMENT_NAME" Language="en_US"><Text>Paths Below</Text></Row>
+    <Row Tag="LOC_ABILITY_OLDONES_DEEP_MOVEMENT_DESCRIPTION" Language="en_US"><Text>Can enter ocean and mountain tiles. Ignores terrain and embark costs.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_DEEP_ONE_NAME" Language="en_US"><Text>Call a Deep One</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_DEEP_ONE_DESC" Language="en_US"><Text>A hidden Deep One rises at the lair.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_CULTIST_NAME" Language="en_US"><Text>Recruit a Cultist</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_CULTIST_DESC" Language="en_US"><Text>A hidden Cultist appears at the lair. Cultists build the Shadow Cabal.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_SITE_NAME" Language="en_US"><Text>Prepare Emergence Site</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_SITE_DESC" Language="en_US"><Text>Mark the water tile under the selected unit. Spawn will emerge here at the Awakening.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_DREAMS_NAME" Language="en_US"><Text>Send Dreams</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_DREAMS_DESC" Language="en_US"><Text>+10 Dread. Dread feeds the Summoning ritual and the strength of the Awakening.</Text></Row>
+    <Row Tag="LOC_OLDONES_MODE_NAME" Language="en_US"><Text>The Old Ones</Text></Row>
+    <Row Tag="LOC_OLDONES_MODE_DESC" Language="en_US"><Text>Enable The Old Ones game mode rules (land scouts can no longer reveal hidden units).</Text></Row>
+    <Row Tag="LOC_OLDONES_AWAKEN_TURN_NAME" Language="en_US"><Text>Awakening Turn (Standard speed)</Text></Row>
+    <Row Tag="LOC_OLDONES_AWAKEN_TURN_DESC" Language="en_US"><Text>The turn on which the Old Ones awaken at Standard speed. Scaled automatically by game speed (Online halves it).</Text></Row>
+    <Row Tag="LOC_OLDONES_PANEL_TITLE" Language="en_US"><Text>Preparations</Text></Row>
+    <Row Tag="LOC_TECH_OLDONES_MARK_NAME" Language="en_US"><Text>The Mark</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_INFILTRATE_NAME" Language="en_US"><Text>Infiltrate a City</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_INFILTRATE_DESC" Language="en_US"><Text>Select a Cultist standing next to a foreign city. That city's influence rises by 1 (max 3). Influenced cities pay Dread each turn and raise that civilization's Sway.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_LEADER_DREAM_NAME" Language="en_US"><Text>Whisper to a Leader</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_LEADER_DREAM_DESC" Language="en_US"><Text>Select a Cultist next to a foreign capital. +15 leader Sway for that civilization (fades 1 per turn, max 30).</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_CABAL_NAME" Language="en_US"><Text>Old Ones path: Shadow Cabal</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_CABAL_DESC" Language="en_US"><Text>Allow the Old Ones to win by quietly aligning most world leaders without ever awakening.</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_RITUAL_NAME" Language="en_US"><Text>Old Ones path: Summoning</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_RITUAL_DESC" Language="en_US"><Text>Allow the Old Ones to win by gathering Dread and completing the ritual.</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_CONQUEST_NAME" Language="en_US"><Text>Old Ones path: Conquest</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_CONQUEST_DESC" Language="en_US"><Text>Allow the Old Ones to win by conquest after the Awakening.</Text></Row>
+    <Row Tag="LOC_OLDONES_NO_RELIGIOUS_NAME" Language="en_US"><Text>Disable Religious victory</Text></Row>
+    <Row Tag="LOC_OLDONES_NO_RELIGIOUS_DESC" Language="en_US"><Text>Turns the Religious victory off by default (recommended with The Old Ones).</Text></Row>
+    <Row Tag="LOC_OLDONES_INVESTIGATE_BUTTON" Language="en_US"><Text>Investigate selected city</Text></Row>
+  </LocalizedText>
+</GameData>

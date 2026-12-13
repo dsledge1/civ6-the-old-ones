@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Old Ones preparation panel. UNTESTED. Styles/controls copied from common base-game UI patterns; TO VERIFY in game. -->
+<Context Name="OldOnes_PrepPanel">
+  <Container ID="Root" Anchor="R,T" Offset="12,140" Size="280,400" Hidden="1">
+    <Box ID="Frame" Anchor="L,T" Size="280,400" Color="10,20,25,220">
+      <Stack ID="MainStack" Anchor="C,T" Offset="0,8" StackGrowth="Bottom" Padding="6">
+        <Label ID="Title" Anchor="C,T" String="LOC_OLDONES_PANEL_TITLE" Style="FontNormal16"/>
+        <Label ID="Status" Anchor="C,T" String="" Style="FontNormal14"/>
+        <Stack ID="OptionStack" Anchor="C,T" StackGrowth="Bottom" Padding="4"/>
+        <GridButton ID="InvestigateButton" Anchor="C,T" Size="250,30" Style="ButtonControl" String="LOC_OLDONES_INVESTIGATE_BUTTON"/>
+        <GridButton ID="PingButton" Anchor="C,T" Size="250,30" Style="ButtonControl" String="Ping (MP sync test)"/>
+      </Stack>
+    </Box>
+  </Container>
+
+  <Instance Name="OptionInstance">
+    <GridButton ID="Button" Anchor="C,T" Size="250,30" Style="ButtonControl" String=""/>
+  </Instance>
+</Context>

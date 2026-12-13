@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Old Ones (prototype). UNTESTED: hand-written outside ModBuddy. -->
+<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="1">
+  <Properties>
+    <Name>The Old Ones (prototype)</Name>
+    <Teaser>Play a hidden elder god that awakens or conspires.</Teaser>
+    <Description>A game mode for Civilization VI. One player is an elder god sleeping beneath the sea: hidden units, a hidden lair, and three ways to win (Shadow Cabal, Summoning ritual, Conquest). Works with AI civs and any number of human players. Prototype: not balanced, untested.</Description>
+    <Authors>dsledge1</Authors>
+    <AffectsSavedGames>1</AffectsSavedGames>
+    <CompatibleVersions>1.2,2.0</CompatibleVersions>
+  </Properties>
+  <ActionCriteria>
+    <Criteria id="OldOnesNoReligious">
+      <ConfigurationValueMatches>
+        <ConfigurationId>OLDONES_NO_RELIGIOUS</ConfigurationId>
+        <Group>Game</Group>
+        <Value>1</Value>
+      </ConfigurationValueMatches>
+    </Criteria>
+    <Criteria id="OldOnesModeOn">
+      <ConfigurationValueMatches>
+        <ConfigurationId>OLDONES_MODE</ConfigurationId>
+        <Group>Game</Group>
+        <Value>1</Value>
+      </ConfigurationValueMatches>
+    </Criteria>
+  </ActionCriteria>
+  <FrontEndActions>
+    <UpdateDatabase id="OldOnes_Config">
+      <File>Config/OldOnes_Config.sql</File>
+    </UpdateDatabase>
+    <UpdateText id="OldOnes_ConfigText">
+      <File>Text/OldOnes_Text.xml</File>
+    </UpdateText>
+  </FrontEndActions>
+  <InGameActions>
+    <UpdateDatabase id="OldOnes_Gameplay">
+      <Properties>
+        <LoadOrder>100</LoadOrder>
+      </Properties>
+      <File>Data/OldOnes_LorePackSchema.sql</File>
+      <File>Data/OldOnes_Civ.sql</File>
+      <File>Data/OldOnes_Units.sql</File>
+      <File>Data/LorePack_Cthulhu.sql</File>
+    </UpdateDatabase>
+    <UpdateDatabase id="OldOnes_ModeRules" criteria="OldOnesModeOn">
+      <Properties>
+        <LoadOrder>200</LoadOrder>
+      </Properties>
+      <File>Data/OldOnes_StealthRules.sql</File>
+    </UpdateDatabase>
+    <UpdateDatabase id="OldOnes_NoReligious" criteria="OldOnesNoReligious">
+      <Properties>
+        <LoadOrder>205</LoadOrder>
+      </Properties>
+      <File>Data/OldOnes_NoReligiousVictory.sql</File>
+    </UpdateDatabase>
+    <!-- Fallbacks for tests M2 / A2: uncomment ONE block at a time when the README says so.
+    <UpdateDatabase id="OldOnes_MountainsFallback">
+      <Properties><LoadOrder>210</LoadOrder></Properties>
+      <File>Data/OldOnes_MountainsFallback.sql</File>
+    </UpdateDatabase>
+    <UpdateDatabase id="OldOnes_DefeatFallback">
+      <Properties><LoadOrder>220</LoadOrder></Properties>
+      <File>Data/OldOnes_DefeatFallback.sql</File>
+    </UpdateDatabase>
+    -->
+    <UpdateText id="OldOnes_Text">
+      <File>Text/OldOnes_Text.xml</File>
+    </UpdateText>
+    <AddGameplayScripts id="OldOnes_Script">
+      <File>Scripts/OldOnes_Gameplay.lua</File>
+    </AddGameplayScripts>
+    <AddUserInterfaces id="OldOnes_UI">
+      <Properties>
+        <Context>InGame</Context>
+      </Properties>
+      <File>UI/OldOnes_PrepPanel.xml</File>
+    </AddUserInterfaces>
+    <ImportFiles id="OldOnes_UIImports">
+      <File>UI/OldOnes_PrepPanel.lua</File>
+    </ImportFiles>
+  </InGameActions>
+  <Files>
+    <File>Config/OldOnes_Config.sql</File>
+    <File>Data/OldOnes_LorePackSchema.sql</File>
+    <File>Data/OldOnes_Civ.sql</File>
+    <File>Data/OldOnes_Units.sql</File>
+    <File>Data/OldOnes_StealthRules.sql</File>
+    <File>Data/OldOnes_NoReligiousVictory.sql</File>
+    <File>Data/OldOnes_MountainsFallback.sql</File>
+    <File>Data/OldOnes_DefeatFallback.sql</File>
+    <File>Data/LorePack_Cthulhu.sql</File>
+    <File>Text/OldOnes_Text.xml</File>
+    <File>Scripts/OldOnes_Gameplay.lua</File>
+    <File>UI/OldOnes_PrepPanel.lua</File>
+    <File>UI/OldOnes_PrepPanel.xml</File>
+  </Files>
+</Mod>
