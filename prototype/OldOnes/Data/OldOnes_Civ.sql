@@ -1,0 +1,48 @@
+-- The Old Ones civilization + Cthulhu leader (gameplay database). UNTESTED.
+-- Column names checked against the base-game 01_GameplaySchema.sql (see tools/validate.py).
+
+INSERT INTO Types (Type, Kind) VALUES
+ ('CIVILIZATION_OLDONES',              'KIND_CIVILIZATION'),
+ ('LEADER_OLDONES_CTHULHU',            'KIND_LEADER'),
+ ('TRAIT_CIVILIZATION_OLDONES',        'KIND_TRAIT'),
+ ('TRAIT_LEADER_OLDONES_CTHULHU',      'KIND_TRAIT'),
+ ('TRAIT_CIVILIZATION_OLDONES_UNITS',  'KIND_TRAIT');
+
+INSERT INTO Civilizations (CivilizationType, Name, Description, Adjective, StartingCivilizationLevelType, RandomCityNameDepth, Ethnicity) VALUES
+ ('CIVILIZATION_OLDONES', 'LOC_CIVILIZATION_OLDONES_NAME', 'LOC_CIVILIZATION_OLDONES_DESCRIPTION', 'LOC_CIVILIZATION_OLDONES_ADJECTIVE', 'CIVILIZATION_LEVEL_FULL_CIV', 1, 'ETHNICITY_MEDIT');
+
+INSERT INTO Leaders (LeaderType, Name, InheritFrom, SceneLayers) VALUES
+ ('LEADER_OLDONES_CTHULHU', 'LOC_LEADER_OLDONES_CTHULHU_NAME', 'LEADER_DEFAULT', 4);
+
+INSERT INTO CivilizationLeaders (CivilizationType, LeaderType, CapitalName) VALUES
+ ('CIVILIZATION_OLDONES', 'LEADER_OLDONES_CTHULHU', 'LOC_CITY_NAME_OLDONES_RLYEH');
+
+INSERT INTO CityNames (CivilizationType, CityName) VALUES
+ ('CIVILIZATION_OLDONES', 'LOC_CITY_NAME_OLDONES_RLYEH'),
+ ('CIVILIZATION_OLDONES', 'LOC_CITY_NAME_OLDONES_YHANTHLEI'),
+ ('CIVILIZATION_OLDONES', 'LOC_CITY_NAME_OLDONES_INNSMOUTH');
+
+-- Start in the sea, as far from everyone as the map allows (start placement itself is risk R5; see DESIGN.md).
+INSERT INTO StartBiasTerrains (CivilizationType, TerrainType, Tier) VALUES
+ ('CIVILIZATION_OLDONES', 'TERRAIN_COAST', 1),
+ ('CIVILIZATION_OLDONES', 'TERRAIN_OCEAN', 1);
+
+INSERT INTO Traits (TraitType, Name, Description) VALUES
+ ('TRAIT_CIVILIZATION_OLDONES',       'LOC_TRAIT_CIVILIZATION_OLDONES_NAME',   'LOC_TRAIT_CIVILIZATION_OLDONES_DESCRIPTION'),
+ ('TRAIT_LEADER_OLDONES_CTHULHU',     'LOC_TRAIT_LEADER_OLDONES_CTHULHU_NAME', 'LOC_TRAIT_LEADER_OLDONES_CTHULHU_DESCRIPTION'),
+ ('TRAIT_CIVILIZATION_OLDONES_UNITS', NULL, NULL);
+
+INSERT INTO CivilizationTraits (CivilizationType, TraitType) VALUES
+ ('CIVILIZATION_OLDONES', 'TRAIT_CIVILIZATION_OLDONES'),
+ ('CIVILIZATION_OLDONES', 'TRAIT_CIVILIZATION_OLDONES_UNITS');
+
+INSERT INTO LeaderTraits (LeaderType, TraitType) VALUES
+ ('LEADER_OLDONES_CTHULHU', 'TRAIT_LEADER_OLDONES_CTHULHU');
+
+-- Embark from turn 1 so Deep Ones can cross water before Shipbuilding.
+-- TO VERIFY: MODIFIER_PLAYER_ADJUST_EMBARK_UNIT_PASS exists (civ6pedia modifier list) but its argument names are
+-- unconfirmed. Fallback if it does nothing: grant TECH_SHIPBUILDING + TECH_CARTOGRAPHY to the Old Ones at start in Lua.
+INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
+ ('OLDONES_EMBARK_FROM_START', 'MODIFIER_PLAYER_ADJUST_EMBARK_UNIT_PASS');
+INSERT INTO TraitModifiers (TraitType, ModifierId) VALUES
+ ('TRAIT_CIVILIZATION_OLDONES', 'OLDONES_EMBARK_FROM_START');
