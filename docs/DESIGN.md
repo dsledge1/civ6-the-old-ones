@@ -288,7 +288,7 @@ Cut order if late: Vigilance, Sway modifiers, scoreboard hiding, catastrophe.
 
 ## 16. Open questions
 1. In-game test session (about 1 hour): tests A-F in the prototype README.
-2. Should human civs get omens (rumour notifications on high Exposure), or play blind until they spot a cultist?
+2. ~~Should human civs get omens, or play blind?~~ **Resolved 2026-12-13: yes, omens.** They start subtle and get bolder, rising with time and Old Ones progress. See section 18 and `docs/HOMEWORK.md`.
 3. For Domination/Culture victory with a hidden Old Ones, accept the block or add script replacements?
 4. Is a boss-mode AI Old Ones (Autopilot) wanted as a supported feature?
 5. Which second lore pack comes first?
@@ -326,3 +326,86 @@ Legend: ✅ confirmed from game data or a quoted source; ⚠️ community report
 - ✅ **UI context loading:** https://forums.civfanatics.com/threads/how-to-add-a-lua-script-with-a-ui-context.672425/ ; base UI files: https://github.com/civfanatics/Civ6-UIFiles
 - ✅ **GS disasters:** `RANDOM_EVENT_HURRICANE_CAT_5`, `RANDOM_EVENT_FLOOD_1000_YEAR` (https://civilization.fandom.com/wiki/Module:Data/Civ6/GS/RandomEvents ). ❓ ApplyEvent arguments.
 - Not used: custom UnitOperations (reported not working), ExposedMembers/LuaEvents for gameplay.
+
+## 18. Omens (decided 2026-12-13)
+**Decision (project owner):** the other human civs **do** get hints and omens. They start subtle and get bolder, and they get stronger as time passes **and** as the Old Ones develop. This settles open question 2 (it used to ask "omens or play blind"). Nothing here is built yet. Development is on hold while the owner brainstorms one or two more win conditions.
+
+### 18.1 Goals
+- Make the pre-awakening game tense for everyone else: something is wrong, but nobody knows what.
+- Give the others fair warning that scales with how well the Old Ones are doing, without giving away the lair or the units.
+- Reuse base-game effects and text wherever possible. Custom art and audio are the expensive part.
+
+### 18.2 What drives the intensity
+One number, **Omen Level** (0-100), is worked out by the gameplay script each turn from the same synced state on every machine:
+
+| Driver | Share (placeholder) | Notes |
+|---|---|---|
+| Time | 40% | Fraction of the way from turn 1 to the awakening turn, so it scales with game speed automatically |
+| Dread | 25% | As a fraction of the (scaled) ritual target |
+| Sway | 20% | Average Sway over living majors, or the share of civs Aligned |
+| Prepared sites | 15% | Sites marked, against the per-pack site cap |
+| Exposure | small bonus | Optional: a world that already suspects gets slightly louder omens |
+
+Once the Old Ones awaken, the omen system stops and the awakening's own catastrophe takes over. If the Old Ones win by Shadow Cabal without ever waking, omens can still have reached tier 3 or 4, which fits the "something was running the world" ending.
+
+### 18.3 Escalation tiers
+| Tier | Omen Level | Feel | Examples | Cadence (Standard, placeholder) |
+|---|---|---|---|---|
+| 1. Whispers | 0-25 | Easy to miss, deniable | A faint tremor, odd dreams, birds leaving the coast, a strange catch of dead fish | about 1 omen every 12 turns |
+| 2. Unease | 25-50 | Noticeable, talked about | A river "runs backwards", odd renamings and graffiti in cities, fog banks on the coast, cult rumours | about 1 every 8 turns |
+| 3. Portents | 50-75 | Clearly not natural | Storms and floods out of season, stars shifting, sailors lost at sea, tides out of sync, dream messages in notifications | about 1 every 5 turns |
+| 4. The Rising | 75-100 | Unmistakable, near the end | Every volcano erupts at once, a blood-red sea, the strange fog everywhere | about 1 every 3 turns, plus one scripted finale omen shortly before the awakening |
+
+Rules of thumb: an omen never reveals the lair, a site or a hidden unit directly. Tiers only rise (no going back), except that a successful purge of the Cabal may lower Sway and so slow the climb. Cadence and thresholds scale with game speed (`ScaleTurns`).
+
+### 18.4 Three kinds of omen
+| Kind | What it is | Multiplayer and fairness |
+|---|---|---|
+| **Real effect** | Uses a Gathering Storm disaster or a gameplay change (yield dip, unit lost) | Changes game state, so it must run in the gameplay script. Only fair if it is small and spread out, or hits everyone |
+| **Notification / text** | A message in the notification list or a popup, with base-game icons | No state change beyond the omen record. Cheapest and safest |
+| **Visual / audio only** | Screen shake, fog tint, music sting, red water | Drawn locally by each player's UI. Must never change game state |
+
+### 18.5 Multiplayer safety
+- The gameplay script decides **whether, which, where and when** an omen happens, on `OnGameTurnStarted`. All randomness comes from `Game.GetRandNum`, and iteration is in fixed order (no `pairs()`), as in section 11.
+- The choice is saved in a Game property (for example an omen log: turn, omen id, target plot or player), so it survives saves and is identical on all machines.
+- UI scripts only **read** that property and play the local visuals, sounds and text. They never roll dice and never change state. A UI-only effect that fails to play on one machine must not matter, because nothing depends on it.
+- If an omen changes the map or yields, it is applied in the gameplay script, and the same log entry lets the UI show the matching message.
+- Custom notifications and popups must not block other players' turns in multiplayer. Presentation details are ❓.
+
+### 18.6 Data-driven per lore pack
+Proposed new tables (not created yet):
+- `OldOnes_Omens`: OmenType, LorePackType, Tier (1-4), Kind (REAL_EFFECT, NOTIFY, VISUAL), Weight, Text (LOC tag), Icon, RequiresExpansion (for example EXPANSION2), FallbackOmenType, EffectArg (for example a random-event type).
+- `OldOnes_OmenTiers`: Tier, MinLevel, CadenceTurns.
+- `OldOnes_LorePacks` gains the Omen Level weights (time, Dread, Sway, sites).
+Another Old One can then have its own omens (a plague king: sick livestock, silent bells) with no Lua change, unless it needs a new Kind.
+
+### 18.7 Feasibility of each omen
+Legend: ✅ confirmed from game data or a source; ⚠️ plausible, community-reported or partly known; ❓ unverified. **Notification-only** means we show text and do not simulate the thing itself.
+
+| Omen | Source | Tier | Kind | Reuses | Feasibility |
+|---|---|---|---|---|---|
+| Minor screen shakes | Owner | 1 | Visual | Camera | ❓ No documented mod API for camera shake found. Fallback: a notification "The ground trembles" |
+| An earthquake | Owner | 1-2 | Notification (real damage optional) | Text | ❓ Civ VI has no earthquake disaster: GS disasters are floods, droughts, storms, fires and eruptions (https://civilization.fandom.com/wiki/Disaster_(Civ6)). So it is a notification, optionally with small damage to a few improvements by script |
+| A river runs backwards | Owner | 2 | Notification | Text, near a river city | Notification-only ✅ as text. A real reversed river is ❓ and not planned |
+| Strange fog | Owner | 2-4 | Visual, maybe real | Fog of war / weather visuals | ❓ Visual fog is unverified. Real version: hide coast tiles by lowering visibility, which is a gameplay change and needs care. Notification fallback |
+| Every volcano erupts at once | Owner | 4 | Real effect | GS volcano eruptions (`RANDOM_EVENT_VOLCANO_*`) | ⚠️ Eruption events exist in GS data. Triggering them from script uses `GameRandomEvents.ApplyEvent` (❓ arguments), and doing it for every volcano on the same turn is ❓. Needs GS; without GS, fall back to a notification plus storms |
+| Whispers or odd renamings in city names | Seed | 2 | Real or text | City names | ⚠️ Renaming a city from script is ❓. Safer: a notification that names the city ("The people of X now call it...") without changing the real name |
+| Dead fish washing ashore (tile yield dips) | Seed | 1-2 | Real effect, small | Coast tiles | ⚠️ Temporary yield change by attaching a modifier or a scripted tile effect is ❓ |
+| Birds and animals fleeing the coasts | Seed | 1 | Notification | Text | ✅ as text |
+| Stars shifting | Seed | 3 | Notification, maybe visual | GS meteor shower event | ⚠️ `RANDOM_EVENT_METEOR_SHOWER` exists in GS data; whether it can be triggered and shown as an omen is ❓. Text works regardless |
+| Dream messages leaking into other players' notifications | Seed | 3 | Notification | Notification list | ⚠️ Custom notification text is plausible (❓ how to add one from a mod); it links nicely to the Old Ones' "Send Dreams" action |
+| Blood-red sea before awakening | Seed | 4 | Visual | Water tint | ❓ No known way to tint water from a mod. Notification fallback: "The sea runs red along the coast" |
+| Tides out of sync | Seed | 3 | Notification | Text | ✅ as text |
+| Sudden fog banks hiding coast tiles | Seed | 2-3 | Real (visibility) or notification | Visibility | ❓ Changing what a player can see by script is unverified and risky for fairness. Notification fallback |
+| Strange music | Seed | 2-3 | Audio | Base-game music stings | ❓ Playing a chosen base track from a mod is unverified; custom audio is out of scope |
+| Cultist graffiti | Seed | 2 | Notification | Text, near an influenced city | ✅ as text. Can hint at which city is influenced, so tune carefully |
+| Sailors lost at sea | Seed | 3 | Real effect or notification | Naval units | ⚠️ Removing or damaging a unit by script is ❓; it must be rare and small. Notification fallback |
+
+Storms and floods (`RANDOM_EVENT_HURRICANE_CAT_4/5`, `RANDOM_EVENT_FLOOD_*`) are the most reusable "real" omens for tiers 3-4 and are already planned for the awakening catastrophe (section 8). Without Gathering Storm, every real-effect omen falls back to its notification through `FallbackOmenType`.
+
+### 18.8 Fairness and tuning
+- Omens should be mostly flavour. Real effects stay small before tier 4, so nobody loses the game to bad luck.
+- Don't let omens point at the lair. Place them near coasts and influenced cities in general, chosen by seeded roll.
+- Omens are the same for every human except the Old Ones player, who may get a short private line ("The world stirs") so they can read the pressure.
+- Setup option (proposed): omen intensity Off / Subtle / Normal / Loud.
+- The full brainstorm list, including the owner's homework, is in `docs/HOMEWORK.md`.
