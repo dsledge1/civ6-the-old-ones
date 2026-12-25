@@ -18,6 +18,8 @@ GAMEPLAY_SQL = [
     "Data/OldOnes_Units.sql",
     "Data/LorePack_Cthulhu.sql",
     "Data/LorePack_Nyarlathotep.sql",
+    "Data/LorePack_Hastur.sql",
+    "Data/OldOnes_Crises.sql",
     "Data/OldOnes_StealthRules.sql",
     "Data/OldOnes_R12_VictoryFix.sql",
     "Data/OldOnes_NoReligiousVictory.sql",
@@ -34,6 +36,8 @@ TABLES_TO_EXPORT = [
     "OldOnes_Catastrophes",
     "OldOnes_OmenTiers",
     "OldOnes_Omens",
+    "OldOnes_Crises",
+    "OldOnes_CultistRanks",
     "Units",
     "Victories",
 ]

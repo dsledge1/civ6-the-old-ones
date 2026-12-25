@@ -83,6 +83,8 @@ local function BuildMockEnv(opts)
     gi.OldOnes_Catastrophes    = MakeTable(__SQL_DATA.OldOnes_Catastrophes, "RandomEventType")
     gi.OldOnes_OmenTiers       = MakeTable(__SQL_DATA.OldOnes_OmenTiers, nil)
     gi.OldOnes_Omens           = MakeTable(__SQL_DATA.OldOnes_Omens, "OmenType")
+    gi.OldOnes_Crises          = MakeTable(__SQL_DATA.OldOnes_Crises, "CrisisType")
+    gi.OldOnes_CultistRanks    = MakeTable(__SQL_DATA.OldOnes_CultistRanks, "RankLevel")
     gi.Units                   = MakeTable(__SQL_DATA.Units, "UnitType")
     gi.Victories               = MakeTable(__SQL_DATA.Victories, "VictoryType")
     gi.Terrains = MakeTable({
@@ -342,6 +344,7 @@ local function BuildMockEnv(opts)
         OldOnes_Investigate = MakeEvent(),
         OldOnes_SanityPurge = MakeEvent(),
         OldOnes_SealRift    = MakeEvent(),
+        OldOnes_ResolveCrisis = MakeEvent(),
         OnPillage           = MakeEvent(),
     }
 
@@ -412,11 +415,13 @@ local function BuildMockEnv(opts)
     include = nil
     OldOnes_Omens = nil
     OldOnes_AIBoss = nil
+    OldOnes_Crises = nil
     OldOnes_Gameplay = nil
 
     if quietLogs then print = function() end end
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_Omens.lua")
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_AIBoss.lua")
+    dofile(__MOD_ROOT .. "/Scripts/OldOnes_Crises.lua")
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_Gameplay.lua")
     print = _origPrint
 
@@ -759,5 +764,80 @@ do
 end
 
 TLog("")
+-- TEST 13: Hastur, The King in Yellow (Lore Pack #3)
+-- =====================================================================================
+TLog("[Suite 13] Hastur Lore Pack #3 (Yellow Sign Contagion, Carcosa Banner, Pallid Masks)")
+do
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_HASTUR", leader = "LEADER_OLDONES_HASTUR" })
+    AssertEq(OldOnes_Gameplay.GetActivePack(), "LORE_PACK_HASTUR", "Active pack switched to Hastur")
+    AssertEq(Game.GetProperty("OO_ACTIVE_LEADER_INDEX"), 2, "Hastur leader atlas slot is 2")
+    AssertEq(Game.GetProperty("OO_AWAKEN_BANNER_DDS"), "OldOnes_Carcosa_Banner.dds", "Hastur uses Carcosa Rising Historic Moment banner")
+
+    -- Seed Madness in Rival 1's first city, verify passive Yellow Sign Contagion spreads to sister city
+    local cList = {}
+    for _, c in Players[1]:GetCities():Members() do table.insert(cList, c:GetID()) end
+    Game.SetProperty("OO_MAD_1_" .. cList[1], 50)
+    local beforeSister = Game.GetProperty("OO_MAD_1_" .. cList[2]) or 0
+    env.stepTurn(2)
+    local afterSister = Game.GetProperty("OO_MAD_1_" .. cList[2]) or 0
+    Assert(afterSister > beforeSister, "Hastur Yellow Sign Contagion spreads Madness to linked sister cities")
+
+    -- Awaken Hastur and confirm Pallid Masks emerge
+    OldOnes_Gameplay.DoAwaken("hastur test")
+    local hasPallid = false
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_PALLID_MASK" then hasPallid = true end
+    end
+    Assert(hasPallid, "Hastur Awakening spawns UNIT_OLDONES_PALLID_MASK")
+end
+
+-- =====================================================================================
+-- TEST 14: Dynamic Mid-Game World Crises, 3-Rank Cultists & Hastur AI Boss MP Sync
+-- =====================================================================================
+TLog("[Suite 14] Mid-Game World Crises, Cultist Ranks & Hastur AI Boss MP Sync")
+do
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_HASTUR", leader = "LEADER_OLDONES_HASTUR" })
+    -- Cultist Faction Escalation: Initiate (1) -> Acolyte (2) -> High Priest (3)
+    AssertEq(OldOnes_Crises.GetCurrentCultistRank().level, 1, "Cultists start at Rank 1 (Initiate)")
+    OldOnes_Crises.AwardCultistXP(35, "test")
+    AssertEq(OldOnes_Crises.GetCurrentCultistRank().level, 2, "Cultists promote to Rank 2 (Acolyte) at 35 XP")
+    OldOnes_Crises.AwardCultistXP(50, "test")
+    AssertEq(OldOnes_Crises.GetCurrentCultistRank().level, 3, "Cultists promote to Rank 3 (High Priest) at 85 XP")
+
+    -- Trigger Crisis 1: Innsmouth Investigation (Exposure >= 35)
+    Players[0]:SetProperty("OO_EXPOSURE", 40)
+    env.stepTurn(3)
+    AssertEq(Game.GetProperty("OO_ACTIVE_CRISIS"), "CRISIS_INNSMOUTH_INQUIRY", "Innsmouth Investigation crisis triggers at Exposure >= 35")
+
+    -- Resolve via MP-safe GameEvents.OldOnes_ResolveCrisis (ESCALATE -> +140 Dread & marks done)
+    local dreadBefore = Players[0]:GetProperty("OO_DREAD") or 0
+    env.fire("OldOnes_ResolveCrisis", 0, { CrisisType = "CRISIS_INNSMOUTH_INQUIRY", Choice = "ESCALATE" })
+    AssertEq(Game.GetProperty("OO_ACTIVE_CRISIS"), "", "Active crisis cleared after MP-safe resolution")
+    AssertEq(Game.GetProperty("OO_CRISES_RESOLVED"), 1, "Resolved crisis counter incremented")
+    Assert((Players[0]:GetProperty("OO_DREAD") or 0) >= dreadBefore + 140, "Escalating Innsmouth Crisis grants +140 Dread")
+
+    -- 60-turn 2-client deterministic MP sync for Hastur (THEATRICAL) AI Boss
+    local function RunHasturBoss(seed)
+        local e = BuildMockEnv({ lorePack = "LORE_PACK_HASTUR", leader = "LEADER_OLDONES_HASTUR", oldOnesHuman = false, seed = seed, quietLogs = true })
+        local hashes = {}
+        for t = 2, 60 do
+            e.stepTurn(t)
+            hashes[t] = OldOnes_Gameplay.ComputeStateHash()
+        end
+        return hashes
+    end
+    local hA = RunHasturBoss(777)
+    local hB = RunHasturBoss(777)
+    local matchCount = 0
+    for t = 2, 60 do
+        if hA[t] == hB[t] then matchCount = matchCount + 1 end
+    end
+    AssertEq(matchCount, 59, "Hastur THEATRICAL AI Boss 60-turn 2-client MP sync (59/59 hashes identical)")
+end
+
+
+
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
+-- =====================================================================================
