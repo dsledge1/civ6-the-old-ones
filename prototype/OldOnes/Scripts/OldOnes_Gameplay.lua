@@ -268,7 +268,24 @@ local function EnsureLair()
             pcall(function() UnitManager.Kill(pUnit) end)
         end
     end
-    SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", plot:GetX(), plot:GetY())
+    local landPlot = nil
+    if start ~= nil and (not start:IsWater()) and (start.IsImpassable == nil or not start:IsImpassable()) then
+        landPlot = start
+    else
+        local bestD = 999999
+        local count = Map.GetPlotCount()
+        for i = 0, count - 1 do
+            local p = Map.GetPlotByIndex(i)
+            if p ~= nil and (not p:IsWater()) and (p.IsImpassable == nil or not p:IsImpassable()) then
+                local d = math.abs(plot:GetX() - p:GetX()) + math.abs(plot:GetY() - p:GetY())
+                if d < bestD then bestD = d; landPlot = p end
+            end
+        end
+    end
+    local sx, sy = (landPlot or plot):GetX(), (landPlot or plot):GetY()
+    SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", sx, sy)
+    SpawnUnit(g_OldOnesID, "UNIT_OLDONES_CULTIST", sx, sy)
+    Log("Starting Deep One & Cultist placed at", sx, sy)
 end
 
 local function AuditAlive()
@@ -534,6 +551,7 @@ end
 
 -- ---------- Dread harvesting ----------
 local function HarvestSourceFor(plot)
+    if plot == nil then return nil end
     local terrain = GameInfo.Terrains[plot:GetTerrainType()]
     local feature = nil
     if plot:GetFeatureType() ~= -1 then feature = GameInfo.Features[plot:GetFeatureType()] end
@@ -553,7 +571,7 @@ local function TickHarvest()
     local total = 0
     for _, pUnit in pPlayer:GetUnits():Members() do
         local typeName = GameInfo.Units[pUnit:GetType()].UnitType
-        if typeName == "UNIT_OLDONES_DEEP_ONE" then
+        if typeName == "UNIT_OLDONES_DEEP_ONE" or typeName == g_Pack.LairUnitType then
             local plot = Map.GetPlot(pUnit:GetX(), pUnit:GetY())
             local row = HarvestSourceFor(plot)
             if row ~= nil then

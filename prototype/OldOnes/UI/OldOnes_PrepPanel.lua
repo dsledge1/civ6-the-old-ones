@@ -172,6 +172,8 @@ local function Refresh()
 
     if activePack == "LORE_PACK_NYARLATHOTEP" then
         Controls.LorePackName:SetText(Locale.Lookup("LOC_LORE_PACK_NYARLATHOTEP_NAME"))
+    elseif activePack == "LORE_PACK_HASTUR" then
+        Controls.LorePackName:SetText(Locale.Lookup("LOC_LORE_PACK_HASTUR_NAME"))
     else
         Controls.LorePackName:SetText(Locale.Lookup("LOC_LORE_PACK_CTHULHU_NAME"))
     end
@@ -235,10 +237,14 @@ local function Initialize()
     Controls.InvestigateButton:RegisterCallback(Mouse.eLClick, OnInvestigateClicked)
     Controls.SanityPurgeButton:RegisterCallback(Mouse.eLClick, OnSanityPurgeClicked)
     Controls.SealRiftButton:RegisterCallback(Mouse.eLClick, OnSealRiftClicked)
+    Events.LoadGameViewStateDone.Add(Refresh)
     Events.LoadScreenClose.Add(Refresh)
     Events.LocalPlayerTurnBegin.Add(Refresh)
     Events.PlayerOperationComplete.Add(Refresh)
     Events.GameCoreEventPublishComplete.Add(Refresh)
+    print("[OldOnes:UI] PrepPanel initialized")
+    local ok, err = pcall(Refresh)
+    if not ok then print("[OldOnes:UI] Initial Refresh error: " .. tostring(err)) end
 end
 
 Initialize()
