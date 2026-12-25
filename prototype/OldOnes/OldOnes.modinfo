@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Old Ones (prototype). UNTESTED: hand-written outside ModBuddy. -->
-<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="1">
+<!-- The Old Ones (v0.3 holiday sprint vertical slice). UNTESTED in live Civ VI; offline tests pass. -->
+<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="3">
   <Properties>
-    <Name>The Old Ones (prototype)</Name>
-    <Teaser>Play a hidden elder god that awakens or conspires.</Teaser>
-    <Description>A game mode for Civilization VI. One player is an elder god sleeping beneath the sea: hidden units, a hidden lair, and three ways to win (Shadow Cabal, Summoning ritual, Conquest). Works with AI civs and any number of human players. Prototype: not balanced, untested.</Description>
+    <Name>The Old Ones (v0.3 prototype)</Name>
+    <Teaser>Play a hidden elder god that awakens, conspires, drowns, or maddens the world.</Teaser>
+    <Description>A game mode for Civilization VI. One player is an elder god sleeping beneath the sea: hidden units, a hidden lair, a 4-tier data-driven Omens engine, and five data-driven win conditions (Shadow Cabal, Summoning Ritual, Conquest, The Sunken Age, The Dreaming). Works with AI civs and any number of human players.</Description>
     <Authors>dsledge1</Authors>
     <AffectsSavedGames>1</AffectsSavedGames>
     <CompatibleVersions>1.2,2.0</CompatibleVersions>
@@ -48,6 +48,7 @@
         <LoadOrder>200</LoadOrder>
       </Properties>
       <File>Data/OldOnes_StealthRules.sql</File>
+      <File>Data/OldOnes_R12_VictoryFix.sql</File>
     </UpdateDatabase>
     <UpdateDatabase id="OldOnes_NoReligious" criteria="OldOnesNoReligious">
       <Properties>
@@ -68,6 +69,10 @@
     <UpdateText id="OldOnes_Text">
       <File>Text/OldOnes_Text.xml</File>
     </UpdateText>
+    <ImportFiles id="OldOnes_ScriptImports">
+      <File>Scripts/OldOnes_Omens.lua</File>
+      <File>UI/OldOnes_PrepPanel.lua</File>
+    </ImportFiles>
     <AddGameplayScripts id="OldOnes_Script">
       <File>Scripts/OldOnes_Gameplay.lua</File>
     </AddGameplayScripts>
@@ -77,9 +82,6 @@
       </Properties>
       <File>UI/OldOnes_PrepPanel.xml</File>
     </AddUserInterfaces>
-    <ImportFiles id="OldOnes_UIImports">
-      <File>UI/OldOnes_PrepPanel.lua</File>
-    </ImportFiles>
   </InGameActions>
   <Files>
     <File>Config/OldOnes_Config.sql</File>
@@ -87,11 +89,13 @@
     <File>Data/OldOnes_Civ.sql</File>
     <File>Data/OldOnes_Units.sql</File>
     <File>Data/OldOnes_StealthRules.sql</File>
+    <File>Data/OldOnes_R12_VictoryFix.sql</File>
     <File>Data/OldOnes_NoReligiousVictory.sql</File>
     <File>Data/OldOnes_MountainsFallback.sql</File>
     <File>Data/OldOnes_DefeatFallback.sql</File>
     <File>Data/LorePack_Cthulhu.sql</File>
     <File>Text/OldOnes_Text.xml</File>
+    <File>Scripts/OldOnes_Omens.lua</File>
     <File>Scripts/OldOnes_Gameplay.lua</File>
     <File>UI/OldOnes_PrepPanel.lua</File>
     <File>UI/OldOnes_PrepPanel.xml</File>

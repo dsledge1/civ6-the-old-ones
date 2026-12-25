@@ -1,36 +1,51 @@
 -- =====================================================================================
--- The Old Ones - gameplay script v2 (Gameplay context; runs on EVERY machine in lockstep).
--- UNTESTED: written without access to Civ VI. API names/arguments marked "TO VERIFY" are not
--- confirmed by the sources in docs/DESIGN.md (Research notes). Logs: Lua.log, lines tagged [OldOnes].
+-- The Old Ones - gameplay script v3 (Gameplay context; runs on EVERY machine in lockstep).
+-- UNTESTED in live Civ VI; verified offline against mocked Civ VI APIs (tests/test_gameplay.lua).
+-- API names/arguments marked "TO VERIFY" are not yet confirmed in a live Civ VI session.
+-- Logs: Lua.log, lines tagged [OldOnes].
 --
--- Multiplayer rules followed here (see DESIGN.md section 10):
+-- Multiplayer rules followed here:
 --  * State changes happen only in this context, triggered by GameEvents (synced), never by UI events.
 --  * Randomness only via Game.GetRandNum. No math.random / os.time.
 --  * Fixed iteration order (numeric for-loops / ipairs / GameInfo order); never pairs() for gameplay.
 --  * Persistent state lives in Game/Player properties (saved with the game, same on all machines).
 --
--- Scaling rule (DESIGN.md section 2.3): all authored turn counts and costs are STANDARD speed, ~6 majors.
---   ScaleTurns(n)  = n * GameSpeeds.CostMultiplier / 100            (Online x0.5, Quick x0.67, Epic x1.5, Marathon x3)
---   ScaleByMajors(n) = n * clamp(0.4 + 0.1 * livingMajors, 0.6, 1.6)  (6 majors = x1.0)
+-- Scaling rule: all authored turn counts and costs are STANDARD speed, ~6 majors.
+--   ScaleTurns(n)    = n * GameSpeeds.CostMultiplier / 100          (Online x0.5, Quick x0.67, Epic x1.5, Marathon x3)
+--   ScaleByMajors(n) = n * clamp(0.4 + 0.1 * totalMajors, 0.6, 1.6) (6 majors = x1.0)
 -- =====================================================================================
+
+if include ~= nil then
+    include("OldOnes_Omens.lua")
+end
 
 local OO_CIV = "CIVILIZATION_OLDONES"
 local DEFAULT_AWAKEN_TURN = 200      -- Standard-speed turns; scaled by game speed
 local MAX_PLAYER_SLOTS = 63          -- iterate 0..62; Players[i] is nil for unused slots
 
-local P_AWAKENED   = "OO_AWAKENED"          -- Game: 1 after awakening
-local P_SITES      = "OO_SITES"             -- Game: "plotIndex;plotIndex;..."
-local P_PING       = "OO_PING_COUNT"        -- Game: MP sync test counter
-local P_WHISPERS   = "OO_WHISPERS"          -- Old Ones player: spendable preparation points
-local P_DREAD      = "OO_DREAD"             -- Old Ones player: ritual resource
-local P_EXPOSURE   = "OO_EXPOSURE"          -- Old Ones player: 0-100, how much the world suspects
-local P_USES       = "OO_USES_"             -- Old Ones player: per prep option use counter
-local P_CABAL_HOLD = "OO_CABAL_HOLD"        -- Old Ones player: consecutive turns the Concord has held
-local P_CABAL_DEAD = "OO_CABAL_FORFEIT"     -- Old Ones player: 1 once the Cabal path is lost
-local P_CHAN_START = "OO_CHANNEL_START"     -- Old Ones player: turn the ritual channel began (0 = none)
-local P_CHAN_PLOT  = "OO_CHANNEL_PLOT"      -- Old Ones player: plot index of the channel
-local P_LEADER_FMT = "OO_LEADERSWAY_"       -- Old Ones player: per target civ, 0-30
-local P_SEEN_FMT   = "OO_SEEN_"             -- Old Ones player: 1 once civ N has sighted us
+local P_AWAKENED       = "OO_AWAKENED"          -- Game: 1 after awakening
+local P_AWAKEN_TURN    = "OO_AWAKEN_ACTUAL_TURN"-- Game: turn Awakening occurred
+local P_AWAKEN_WAVE    = "OO_AWAKEN_WAVE_DONE"  -- Game: highest emergence wave spawned (1..AwakenWaveCount)
+local P_AWAKEN_BANNER  = "OO_AWAKEN_BANNER_TURN"-- Game: turn to trigger UI awakening banner/horn
+local P_SITES          = "OO_SITES"             -- Game: "plotIndex;plotIndex;..."
+local P_RIFTS          = "OO_RIFTS"             -- Game: "plotIndex;plotIndex;..." (Abyssal Rifts for Sunken Age)
+local P_SUNKEN_CO2     = "OO_SUNKEN_CO2"        -- Game: accumulated climate/flood pressure from Rifts & Omens
+local P_FLOOD_PCT      = "OO_FLOOD_PCT"         -- Game: 0..100 effective coastal flood percentage
+local P_SUNKEN_HOLD    = "OO_SUNKEN_HOLD"       -- Old Ones player: consecutive turns Sunken Age threshold held
+local P_DREAM_HOLD     = "OO_DREAM_HOLD"        -- Old Ones player: consecutive turns Dreaming threshold held
+local P_PING           = "OO_PING_COUNT"        -- Game: MP sync test counter
+local P_WINNER_TEAM    = "OO_WINNER_TEAM"       -- Game: winning team ID (offline test & victory log)
+local P_WINNER_PATH    = "OO_WINNER_PATH"       -- Game: winning path name
+local P_WHISPERS       = "OO_WHISPERS"          -- Old Ones player: spendable preparation points
+local P_DREAD          = "OO_DREAD"             -- Old Ones player: ritual resource
+local P_EXPOSURE       = "OO_EXPOSURE"          -- Old Ones player: 0-100, how much the world suspects
+local P_USES           = "OO_USES_"             -- Old Ones player: per prep option use counter
+local P_CABAL_HOLD     = "OO_CABAL_HOLD"        -- Old Ones player: consecutive turns the Concord has held
+local P_CABAL_DEAD     = "OO_CABAL_FORFEIT"     -- Old Ones player: 1 once the Cabal path is lost
+local P_CHAN_START     = "OO_CHANNEL_START"     -- Old Ones player: turn the ritual channel began (0 = none)
+local P_CHAN_PLOT      = "OO_CHANNEL_PLOT"      -- Old Ones player: plot index of the channel
+local P_LEADER_FMT     = "OO_LEADERSWAY_"       -- Old Ones player: per target civ, 0-30
+local P_SEEN_FMT       = "OO_SEEN_"             -- Old Ones player: 1 once civ N has sighted us
 
 local g_OldOnesID = -1
 local g_Pack = nil
@@ -93,7 +108,20 @@ local function CfgNumber(key, default)
     return default
 end
 
-local function PathEnabled(key) return CfgNumber(key, 1) ~= 0 end
+local function IsWinPathEnabled(winType)
+    if g_Pack == nil then return false end
+    if GameInfo.OldOnes_WinConditions ~= nil then
+        for row in GameInfo.OldOnes_WinConditions() do
+            if row.LorePackType == g_Pack.LorePackType and row.WinConditionType == winType then
+                if (row.EnabledByDefault or 0) == 0 and CfgNumber(row.ConfigKey, 0) == 0 then return false end
+                return CfgNumber(row.ConfigKey, row.EnabledByDefault or 1) ~= 0
+            end
+        end
+        return false
+    end
+    -- Fallback if OldOnes_WinConditions table not present
+    return CfgNumber("OLDONES_PATH_" .. string.gsub(winType, "^WIN_", ""), 1) ~= 0
+end
 
 local function GetAwakenTurn()
     local v = CfgNumber("OLDONES_AWAKEN_TURN", DEFAULT_AWAKEN_TURN)
@@ -105,18 +133,49 @@ local function IsAwakened() return (Game.GetProperty(P_AWAKENED) or 0) == 1 end
 local function PNum(pPlayer, key) return pPlayer:GetProperty(key) or 0 end
 local function GNum(key) return Game.GetProperty(key) or 0 end
 
-local function SplitSites()
-    local s = Game.GetProperty(P_SITES) or ""
+local function SplitList(propKey)
+    local s = Game.GetProperty(propKey) or ""
     local out = {}
     for token in string.gmatch(s, "[^;]+") do table.insert(out, tonumber(token)) end
     return out
 end
 
-local function AddSite(plotIndex)
-    local s = Game.GetProperty(P_SITES) or ""
-    if s ~= "" then s = s .. ";" end
-    Game.SetProperty(P_SITES, s .. tostring(plotIndex))
+local function SaveList(propKey, list)
+    local parts = {}
+    for i = 1, #list do parts[i] = tostring(list[i]) end
+    Game.SetProperty(propKey, table.concat(parts, ";"))
 end
+
+local function SplitSites() return SplitList(P_SITES) end
+local function SplitRifts() return SplitList(P_RIFTS) end
+
+local function AddToListUnique(propKey, plotIndex)
+    local list = SplitList(propKey)
+    for i = 1, #list do
+        if list[i] == plotIndex then return false end
+    end
+    table.insert(list, plotIndex)
+    SaveList(propKey, list)
+    return true
+end
+
+local function RemoveFromList(propKey, plotIndex)
+    local list = SplitList(propKey)
+    local out = {}
+    local removed = false
+    for i = 1, #list do
+        if list[i] == plotIndex and not removed then
+            removed = true
+        else
+            table.insert(out, list[i])
+        end
+    end
+    if removed then SaveList(propKey, out) end
+    return removed
+end
+
+local function AddSite(plotIndex) return AddToListUnique(P_SITES, plotIndex) end
+local function AddRift(plotIndex) return AddToListUnique(P_RIFTS, plotIndex) end
 
 local function FindUnitOfType(pPlayer, unitTypeName)
     local wanted = GameInfo.Units[unitTypeName]
@@ -160,7 +219,6 @@ local function AddExposure(n, why)
 end
 
 -- ---------- risk A: hidden lair / non-elimination ----------
--- Nearest non-lake water plot to the start, ties broken by plot index (deterministic on all machines).
 local function FindLairPlot(startPlot)
     local sx, sy = startPlot:GetX(), startPlot:GetY()
     local best, bestDist = nil, 999999
@@ -175,7 +233,6 @@ local function FindLairPlot(startPlot)
     return best
 end
 
--- Turn-1 setup: put the lair in the sea and remove the normal starting units (they would stand visibly on land).
 local function EnsureLair()
     if (Game.GetProperty("OO_LAIR_PLACED") or 0) == 1 then return end
     local pPlayer = Players[g_OldOnesID]
@@ -206,8 +263,6 @@ local function AuditAlive()
 end
 
 -- ---------- isolation audit + sightings ----------
--- A "sighting" is the first time another civ has met the Old Ones (adjacent unit saw a hidden unit).
--- Prototype response: log, raise Exposure. The UI later suppresses the diplomacy screens (DESIGN.md section 5).
 local function AuditIsolation()
     if IsAwakened() then return end
     local pPlayer = Players[g_OldOnesID]
@@ -224,13 +279,37 @@ local function AuditIsolation()
     end
 end
 
--- ---------- influence (Cabal path) ----------
+-- ---------- influence (Cabal) & madness (The Dreaming) ----------
 local function InfluenceKey(ownerID, cityID) return "OO_INF_" .. ownerID .. "_" .. cityID end
+local function MadnessKey(ownerID, cityID)   return "OO_MAD_" .. ownerID .. "_" .. cityID end
 
 local function GetInfluence(ownerID, cityID) return GNum(InfluenceKey(ownerID, cityID)) end
+local function GetMadness(ownerID, cityID)   return GNum(MadnessKey(ownerID, cityID)) end
+
+local function AddMadness(ownerID, cityID, delta, why)
+    local cur = GetMadness(ownerID, cityID)
+    local nxt = math.max(0, math.min(100, cur + delta))
+    Game.SetProperty(MadnessKey(ownerID, cityID), nxt)
+    Log("Madness civ " .. ownerID .. " city " .. cityID .. " " .. (delta >= 0 and "+" or "") .. delta ..
+        " (" .. tostring(why) .. ") -> " .. nxt)
+    return nxt
+end
+
+local function CityHasPsychicDistrict(city)
+    -- TO VERIFY: City:GetDistricts():HasDistrict(districtIndex) in Civ VI Gameplay context.
+    local ok, has = pcall(function()
+        local dists = city:GetDistricts()
+        if dists == nil then return false end
+        local theater = GameInfo.Districts and GameInfo.Districts["DISTRICT_THEATER"]
+        local holy = GameInfo.Districts and GameInfo.Districts["DISTRICT_HOLY_SITE"]
+        if theater ~= nil and dists:HasDistrict(theater.Index) then return true end
+        if holy ~= nil and dists:HasDistrict(holy.Index) then return true end
+        return false
+    end)
+    return ok and has == true
+end
 
 local function FindCityNearPlot(plot, capitalOnly)
-    -- Returns ownerID, city of the first (player order, city order) foreign city within 1 tile of the plot.
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
         if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
@@ -246,7 +325,6 @@ local function FindCityNearPlot(plot, capitalOnly)
     return nil, nil
 end
 
--- Sway of one civ: share of its (capital-weighted) influence capacity that is filled, plus decaying leader whispers.
 local function ComputeSway(civID)
     local p = Players[civID]
     local pPlayer = Players[g_OldOnesID]
@@ -264,32 +342,138 @@ local function ComputeSway(civID)
     return math.min(100, sway)
 end
 
-local function TickInfluence()
-    local pPlayer = Players[g_OldOnesID]
-    local tithe = 0
+local function ComputeAverageSway()
+    local sum, cnt = 0, 0
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
         if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
-            -- decay leader whispers by 1 per turn
+            sum = sum + ComputeSway(i)
+            cnt = cnt + 1
+        end
+    end
+    if cnt == 0 then return 0 end
+    return math.floor(sum / cnt)
+end
+
+local function ComputeMadnessStats()
+    local totalCities, dreamingCities, sumMadness = 0, 0, 0
+    local thresh = g_Pack.DreamingCityThreshold or 75
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
+            for _, city in p:GetCities():Members() do
+                totalCities = totalCities + 1
+                local m = GetMadness(i, city:GetID())
+                sumMadness = sumMadness + m
+                if m >= thresh then dreamingCities = dreamingCities + 1 end
+            end
+        end
+    end
+    local avg = (totalCities > 0) and math.floor(sumMadness / totalCities) or 0
+    return totalCities, dreamingCities, avg
+end
+
+local function TickInfluenceAndMadness()
+    local pPlayer = Players[g_OldOnesID]
+    local tithe = 0
+    local decay = g_Pack.DreamingMadnessDecay or 1
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
             local lw = PNum(pPlayer, P_LEADER_FMT .. i)
             if lw > 0 then pPlayer:SetProperty(P_LEADER_FMT .. i, lw - 1) end
             for _, city in p:GetCities():Members() do
-                local lvl = GetInfluence(i, city:GetID())
+                local cid = city:GetID()
+                local lvl = GetInfluence(i, cid)
                 if lvl > 0 then
                     tithe = tithe + lvl * g_Pack.TithePerInfluenceLevel
-                    -- Purge: AI cities are purged by script. Human-owned cities rely on the Investigate action.
+                    -- Synergy: influenced cities passively accumulate eldritch Madness.
+                    AddMadness(i, cid, lvl * 2, "influence spread")
                     if not p:IsHuman() then
                         local chance = g_Pack.PurgeBasePercent + math.floor(PNum(pPlayer, P_EXPOSURE) * g_Pack.PurgePerExposure / 100)
                         if Game.GetRandNum(100, "OldOnes purge") < chance then
-                            Game.SetProperty(InfluenceKey(i, city:GetID()), lvl - 1)
-                            Log("PURGE: AI player " .. i .. " city " .. city:GetID() .. " influence -> " .. (lvl - 1))
+                            Game.SetProperty(InfluenceKey(i, cid), lvl - 1)
+                            Log("PURGE: AI player " .. i .. " city " .. cid .. " influence -> " .. (lvl - 1))
                         end
+                    end
+                else
+                    -- Uninfluenced cities slowly recover sanity unless reinforced by Dream-Weaving or Omens.
+                    local m = GetMadness(i, cid)
+                    if m > 0 then
+                        Game.SetProperty(MadnessKey(i, cid), math.max(0, m - decay))
+                    end
+                end
+                -- AI sanity purge counterplay when Madness is high
+                local curM = GetMadness(i, cid)
+                if not p:IsHuman() and curM >= 40 then
+                    local purgeChance = math.floor(curM / 20) + math.floor(PNum(pPlayer, P_EXPOSURE) / 10)
+                    if Game.GetRandNum(100, "OldOnes AI sanity purge") < purgeChance then
+                        AddMadness(i, cid, -35, "AI sanity purge")
                     end
                 end
             end
         end
     end
     if tithe > 0 then AddDread(tithe, "tithe from influenced cities") end
+end
+
+-- ---------- The Sunken Age (climate / coastal flood progression) ----------
+local function AddClimatePressure(amount, why)
+    local cur = GNum(P_SUNKEN_CO2) + amount
+    Game.SetProperty(P_SUNKEN_CO2, cur)
+    -- TO VERIFY: GameClimate.AddCO2 or equivalent Gathering Storm API.
+    if GameClimate ~= nil and GameClimate.AddCO2 ~= nil then
+        pcall(function() GameClimate.AddCO2(amount) end)
+    end
+    Log("Climate pressure +" .. amount .. " (" .. tostring(why) .. ") -> " .. cur)
+end
+
+local function ComputeCoastalFloodPercent()
+    -- If Gathering Storm exposes flooded coastal tile counts, combine with scripted Abyssal Rift pressure.
+    local totalCoastal, floodedCoastal = 0, 0
+    if Map ~= nil and Map.GetPlotCount ~= nil then
+        for idx = 0, Map.GetPlotCount() - 1 do
+            local plot = Map.GetPlotByIndex(idx)
+            if plot ~= nil and plot:IsCoastalLand() then
+                totalCoastal = totalCoastal + 1
+                local okF, isF = pcall(function() return plot.IsFlooded ~= nil and plot:IsFlooded() end)
+                if okF and isF then floodedCoastal = floodedCoastal + 1 end
+            end
+        end
+    end
+    local enginePct = (totalCoastal > 0) and math.floor(100 * floodedCoastal / totalCoastal) or 0
+    -- Scripted CO2 -> effective coastal flood % (scales cleanly with game speed and table size).
+    local targetCO2 = ScaleByMajors(ScaleTurns(2400))
+    local scriptPct = math.min(100, math.floor(100 * GNum(P_SUNKEN_CO2) / math.max(1, targetCO2)))
+    local eff = math.max(enginePct, scriptPct)
+    Game.SetProperty(P_FLOOD_PCT, eff)
+    return eff
+end
+
+local function TickSunkenAge()
+    if not IsWinPathEnabled("WIN_SUNKEN_AGE") then return end
+    local rifts = SplitRifts()
+    if #rifts > 0 then
+        local perRift = g_Pack.SunkenRiftCO2PerTurn or 18
+        AddClimatePressure(#rifts * perRift, "abyssal rifts (" .. #rifts .. ")")
+        -- AI counterplay: high Exposure or high flood % lets AI navies occasionally seal an unprotected rift.
+        local pPlayer = Players[g_OldOnesID]
+        local exp = PNum(pPlayer, P_EXPOSURE)
+        local floodPct = ComputeCoastalFloodPercent()
+        if floodPct >= 25 then
+            local sealChance = math.floor(exp / 15) + math.floor(floodPct / 25)
+            if Game.GetRandNum(100, "OldOnes AI seal rift") < sealChance then
+                local victimIdx = rifts[Game.GetRandNum(#rifts, "OldOnes AI seal rift pick") + 1]
+                local plot = Map.GetPlotByIndex(victimIdx)
+                if plot == nil or not PlayerHasUnitOnPlot(g_OldOnesID, plot) then
+                    RemoveFromList(P_RIFTS, victimIdx)
+                    AddExposure(5, "AI sealed Abyssal Rift")
+                    Log("AI SEALED RIFT at plot " .. tostring(victimIdx))
+                end
+            end
+        end
+    end
+    ComputeCoastalFloodPercent()
 end
 
 -- ---------- Dread harvesting (Ritual path) ----------
@@ -313,7 +497,7 @@ local function TickHarvest()
     local total = 0
     for _, pUnit in pPlayer:GetUnits():Members() do
         local typeName = GameInfo.Units[pUnit:GetType()].UnitType
-        if typeName == "UNIT_OLDONES_DEEP_ONE" then    -- only Deep Ones harvest in the prototype
+        if typeName == "UNIT_OLDONES_DEEP_ONE" then
             local plot = Map.GetPlot(pUnit:GetX(), pUnit:GetY())
             local row = HarvestSourceFor(plot)
             if row ~= nil then
@@ -329,7 +513,6 @@ local function TickHarvest()
     if total > 0 then AddDread(total, "harvest") end
 end
 
--- Dread from raids. TO VERIFY: GameEvents.OnPillage argument order; we assume the pillager's playerID is first.
 local function OnPillage(playerID)
     if g_OldOnesID < 0 or playerID ~= g_OldOnesID then return end
     for row in GameInfo.OldOnes_DreadEvents() do
@@ -347,12 +530,9 @@ local function GrantWhispers(turn)
     Log("Whispers now", pts, "(cadence every " .. n .. " turns)")
 end
 
-local function SiteCap()
-    return math.max(3, CountLivingMajors())    -- more civs, more targets: scale with table size
-end
+local function SiteCap() return math.max(3, CountLivingMajors()) end
+local function RiftCap() return math.max(3, math.ceil(CountLivingMajors() * 0.75)) end
 
--- Called by UI.RequestPlayerOperation(..., EXECUTE_SCRIPT, {OnStart="OldOnes_DoPrep", ...}); runs on every machine.
--- Validate EVERYTHING: the request comes from a client.
 local function ApplyPrep(playerID, optionType, x, y)
     if playerID ~= g_OldOnesID then Log("DoPrep rejected: not the Old Ones player", playerID); return false end
     if IsAwakened() then Log("DoPrep rejected: already awakened"); return false end
@@ -379,12 +559,25 @@ local function ApplyPrep(playerID, optionType, x, y)
         end
     elseif row.Kind == "MARK_SITE" then
         if plot ~= nil and plot:IsWater() and PlayerHasUnitOnPlot(playerID, plot) then
-            AddSite(plot:GetIndex()); applied = true
+            applied = AddSite(plot:GetIndex())
+            if not applied then Log("DoPrep MARK_SITE rejected: plot already a site") end
         else Log("DoPrep MARK_SITE rejected: need a water plot with one of our units") end
+    elseif row.Kind == "OPEN_RIFT" then
+        if #SplitRifts() >= RiftCap() then
+            Log("DoPrep OPEN_RIFT rejected: active rift cap reached")
+        elseif plot ~= nil and plot:IsWater() and PlayerHasUnitOnPlot(playerID, plot) and IsWinPathEnabled("WIN_SUNKEN_AGE") then
+            applied = AddRift(plot:GetIndex())
+            if applied then
+                AddClimatePressure(40, "new Abyssal Rift")
+                Log("OPEN_RIFT at plot " .. plot:GetIndex())
+            else
+                Log("DoPrep OPEN_RIFT rejected: rift already open on plot")
+            end
+        else Log("DoPrep OPEN_RIFT rejected: Sunken Age off or need unit on water plot") end
     elseif row.Kind == "DREAD" then
         AddDread(row.Amount, "dreams"); applied = true
     elseif row.Kind == "INFILTRATE" then
-        if plot ~= nil and PlayerHasUnitOnPlot(playerID, plot) and PathEnabled("OLDONES_PATH_CABAL") then
+        if plot ~= nil and PlayerHasUnitOnPlot(playerID, plot) and IsWinPathEnabled("WIN_CABAL") then
             local owner, city = FindCityNearPlot(plot, false)
             if city ~= nil then
                 local lvl = GetInfluence(owner, city:GetID())
@@ -404,6 +597,15 @@ local function ApplyPrep(playerID, optionType, x, y)
                 Log("LEADER_DREAM player " .. owner .. " -> " .. PNum(pPlayer, key)); applied = true
             else Log("DoPrep LEADER_DREAM rejected: no foreign capital within 1 tile") end
         end
+    elseif row.Kind == "DREAM_WEAVE" then
+        if plot ~= nil and PlayerHasUnitOnPlot(playerID, plot) and IsWinPathEnabled("WIN_DREAMING") then
+            local owner, city = FindCityNearPlot(plot, false)
+            if city ~= nil then
+                local bonus = CityHasPsychicDistrict(city) and (g_Pack.DreamingDistrictBonus or 10) or 0
+                AddMadness(owner, city:GetID(), (row.Amount or 25) + bonus, "dream-weave")
+                applied = true
+            else Log("DoPrep DREAM_WEAVE rejected: no foreign city within 1 tile") end
+        else Log("DoPrep DREAM_WEAVE rejected: Dreaming path off or no unit on plot") end
     end
 
     if applied then
@@ -419,8 +621,7 @@ local function OnDoPrep(playerID, params)
     ApplyPrep(playerID, params.OptionType, tonumber(params.X), tonumber(params.Y))
 end
 
--- Counterplay for HUMAN civs: pay gold to search one of your own cities. Also called Investigate in the UI.
--- TO VERIFY: Player:GetTreasury():GetGoldBalance() / ChangeGoldBalance(n).
+-- ---------- human counterplay actions (all MP-safe via EXECUTE_SCRIPT) ----------
 local function OnInvestigate(playerID, params)
     if g_OldOnesID < 0 or playerID == g_OldOnesID or IsAwakened() then return end
     local p = Players[playerID]
@@ -429,7 +630,7 @@ local function OnInvestigate(playerID, params)
     if x == nil or y == nil then return end
     for _, city in p:GetCities():Members() do
         if city:GetX() == x and city:GetY() == y then
-            local cost = ScaleTurns(100)   -- gold cost scales with game speed like other costs
+            local cost = ScaleTurns(100)
             local okG, gold = pcall(function() return p:GetTreasury():GetGoldBalance() end)
             if not okG or gold < cost then Log("Investigate rejected: not enough gold", tostring(gold), cost); return end
             pcall(function() p:GetTreasury():ChangeGoldBalance(-cost) end)
@@ -446,7 +647,48 @@ local function OnInvestigate(playerID, params)
     end
 end
 
--- Risk C test hook: any player can press "Ping"; every machine should log the SAME counter and roll.
+local function OnSanityPurge(playerID, params)
+    if g_OldOnesID < 0 or playerID == g_OldOnesID then return end
+    local p = Players[playerID]
+    if p == nil or params == nil then return end
+    local x, y = tonumber(params.X), tonumber(params.Y)
+    if x == nil or y == nil then return end
+    for _, city in p:GetCities():Members() do
+        if city:GetX() == x and city:GetY() == y then
+            local cost = ScaleTurns(80)
+            local okG, gold = pcall(function() return p:GetTreasury():GetGoldBalance() end)
+            if not okG or gold < cost then Log("SanityPurge rejected: not enough gold"); return end
+            pcall(function() p:GetTreasury():ChangeGoldBalance(-cost) end)
+            local m = GetMadness(playerID, city:GetID())
+            if m > 0 then
+                AddMadness(playerID, city:GetID(), -50, "human sanity purge")
+                AddExposure(8, "sanity purge by " .. playerID)
+            end
+            return
+        end
+    end
+end
+
+local function OnSealRift(playerID, params)
+    if g_OldOnesID < 0 or playerID == g_OldOnesID then return end
+    local p = Players[playerID]
+    if p == nil or params == nil then return end
+    local x, y = tonumber(params.X), tonumber(params.Y)
+    if x == nil or y == nil then return end
+    local plot = Map.GetPlot(x, y)
+    if plot == nil then return end
+    local cost = ScaleTurns(120)
+    local okG, gold = pcall(function() return p:GetTreasury():GetGoldBalance() end)
+    if not okG or gold < cost then Log("SealRift rejected: not enough gold"); return end
+    if RemoveFromList(P_RIFTS, plot:GetIndex()) then
+        pcall(function() p:GetTreasury():ChangeGoldBalance(-cost) end)
+        AddExposure(12, "rift sealed by " .. playerID)
+        Log("SEAL_RIFT: player " .. playerID .. " sealed rift at plot " .. plot:GetIndex())
+    else
+        Log("SEAL_RIFT: no rift at", x, y)
+    end
+end
+
 local function OnPing(playerID, params)
     local n = GNum(P_PING) + 1
     Game.SetProperty(P_PING, n)
@@ -455,15 +697,13 @@ local function OnPing(playerID, params)
         " nonce=" .. tostring(params and params.Nonce))
 end
 
--- ---------- AI-controlled Old Ones ("Autopilot", MVP stub; see DESIGN.md section 4.3) ----------
--- If nobody human holds the Old Ones, a deterministic policy spends Whispers in the Lua script.
--- Units are left to the engine AI (TO VERIFY how it treats hidden units). Awakening works as normal.
+-- ---------- AI-controlled Old Ones ("Autopilot", MVP stub) ----------
 local function Autopilot()
     local pPlayer = Players[g_OldOnesID]
     if pPlayer:IsHuman() then return end
     local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
     if lair ~= nil and #SplitSites() == 0 then
-        AddSite(Map.GetPlot(lair:GetX(), lair:GetY()):GetIndex())   -- the lair itself is always a site
+        AddSite(Map.GetPlot(lair:GetX(), lair:GetY()):GetIndex())
     end
     local guard = 0
     while PNum(pPlayer, P_WHISPERS) >= 1 and guard < 5 do
@@ -474,7 +714,7 @@ local function Autopilot()
     end
 end
 
--- ---------- awakening ----------
+-- ---------- Awakening sequence (multi-wave emergence + GS catastrophe) ----------
 local function RaiseLair(pPlayer)
     local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
     if lair == nil then Log("RaiseLair: no lair unit"); return end
@@ -490,34 +730,50 @@ local function RaiseLair(pPlayer)
     if okC and city ~= nil then pcall(function() UnitManager.Kill(lair) end) end
 end
 
-local function EmergeAtSites()
+local function EmergeWave(waveNum)
     local sites = SplitSites()
+    if #sites == 0 then
+        local lair = FindUnitOfType(Players[g_OldOnesID], g_Pack.LairUnitType)
+        if lair ~= nil then sites = { Map.GetPlot(lair:GetX(), lair:GetY()):GetIndex() } end
+    end
+    local spawned = 0
     for _, plotIndex in ipairs(sites) do
         local plot = Map.GetPlotByIndex(plotIndex)
         if plot ~= nil then
-            -- Dread bonus: every 50 Dread stored adds one extra Spawn at the first site (Conquest path synergy).
             for row in GameInfo.OldOnes_EmergenceSpawns() do
-                if row.LorePackType == g_Pack.LorePackType then
+                if row.LorePackType == g_Pack.LorePackType and (row.WaveNumber or 1) == waveNum then
                     for _ = 1, row.CountPerSite do
-                        local ok, err = pcall(function()
+                        local ok, u = pcall(function()
                             return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, row.UnitType, plot:GetX(), plot:GetY())
                         end)
-                        if not ok then
-                            Log("Emerge fallback at site", plotIndex, tostring(err))
-                            SpawnUnit(g_OldOnesID, row.UnitType, plot:GetX(), plot:GetY())
+                        if ok and u ~= nil then
+                            spawned = spawned + 1
+                        else
+                            if SpawnUnit(g_OldOnesID, row.UnitType, plot:GetX(), plot:GetY()) ~= nil then
+                                spawned = spawned + 1
+                            end
                         end
                     end
                 end
             end
         end
     end
-    local bonus = math.floor(PNum(Players[g_OldOnesID], P_DREAD) / 50)
-    if bonus > 0 and #sites > 0 then
-        local plot = Map.GetPlotByIndex(sites[1])
-        for _ = 1, math.min(bonus, 6) do SpawnUnit(g_OldOnesID, "UNIT_OLDONES_SPAWN", plot:GetX(), plot:GetY()) end
-        Log("Dread bonus Spawn at first site:", math.min(bonus, 6))
+    if waveNum == 1 and #sites > 0 then
+        -- Dread synergy: stored Dread converts into extra Spawn at the first site, capped by player count.
+        local bonus = math.min(ScaleByMajors(6), math.floor(PNum(Players[g_OldOnesID], P_DREAD) / 50))
+        if bonus > 0 then
+            local plot = Map.GetPlotByIndex(sites[1])
+            for _ = 1, bonus do
+                if SpawnUnit(g_OldOnesID, "UNIT_OLDONES_SPAWN", plot:GetX(), plot:GetY()) ~= nil then
+                    spawned = spawned + 1
+                end
+            end
+            Log("Dread bonus Spawn at first site:", bonus)
+        end
     end
-    Log("Emergence done at " .. #sites .. " sites")
+    Game.SetProperty(P_AWAKEN_WAVE, waveNum)
+    Log("Emergence wave " .. waveNum .. " spawned " .. spawned .. " units across " .. #sites .. " sites")
+    return spawned
 end
 
 local function UpgradeHiddenUnits(pPlayer)
@@ -540,7 +796,7 @@ local function DeclareWarOnAll(pPlayer)
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
         if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
-            -- TO VERIFY: SetHasMet(otherID), DeclareWarOn(otherID[, warType]), NeverMakePeaceWith(otherID) argument lists.
+            -- TO VERIFY: SetHasMet(otherID), DeclareWarOn(otherID), NeverMakePeaceWith(otherID).
             pcall(function() if not pDiplo:HasMet(i) then pDiplo:SetHasMet(i) end end)
             local ok, err = pcall(function() pDiplo:DeclareWarOn(i) end)
             pcall(function() pDiplo:NeverMakePeaceWith(i) end)
@@ -549,63 +805,119 @@ local function DeclareWarOnAll(pPlayer)
     end
 end
 
-local function Catastrophe()
-    if GameInfo.RandomEvents == nil then Log("No RandomEvents table (no Gathering Storm?) - skipping catastrophe"); return end
+local function CollectCatastropheTargets(kind)
     local targets = {}
+    if kind == "VOLCANO" then
+        local vf = GameInfo.Features and GameInfo.Features["FEATURE_VOLCANO"]
+        if vf ~= nil then
+            for idx = 0, Map.GetPlotCount() - 1 do
+                local plot = Map.GetPlotByIndex(idx)
+                if plot ~= nil and plot:GetFeatureType() == vf.Index then table.insert(targets, plot) end
+            end
+        end
+        return targets
+    end
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
         if i ~= g_OldOnesID and p ~= nil and p:IsAlive() then
             for _, city in p:GetCities():Members() do
                 local plot = Map.GetPlot(city:GetX(), city:GetY())
-                if plot ~= nil and plot:IsCoastalLand() then table.insert(targets, plot) end   -- TO VERIFY: IsCoastalLand
+                if plot ~= nil then
+                    if kind == "COASTAL_CITY" and plot:IsCoastalLand() then
+                        table.insert(targets, plot)
+                    elseif kind == "RIVER_CITY" and (plot.IsRiver == nil or plot:IsRiver()) then
+                        table.insert(targets, plot)
+                    end
+                end
             end
         end
     end
+    return targets
+end
+
+local function Catastrophe()
+    if GameInfo.RandomEvents == nil then
+        Log("No RandomEvents table (no Gathering Storm?) - catastrophe fallback active")
+        return 0
+    end
+    local fired = 0
     for row in GameInfo.OldOnes_Catastrophes() do
         local ev = GameInfo.RandomEvents[row.RandomEventType]
-        if row.LorePackType == g_Pack.LorePackType and ev ~= nil and #targets > 0 then
-            for _ = 1, row.Count do
-                local plot = targets[Game.GetRandNum(#targets, "OldOnes catastrophe") + 1]
-                -- TO VERIFY: the argument table GameRandomEvents.ApplyEvent expects.
-                local kEvent = { EventType = ev.Index, X = plot:GetX(), Y = plot:GetY() }
-                local ok, err = pcall(function() GameRandomEvents.ApplyEvent(kEvent) end)
-                Log("Catastrophe " .. row.RandomEventType .. " at " .. plot:GetX() .. "," .. plot:GetY() .. " ok=" .. tostring(ok), tostring(err))
+        if row.LorePackType == g_Pack.LorePackType and ev ~= nil then
+            local targets = CollectCatastropheTargets(row.TargetKind or "COASTAL_CITY")
+            if #targets > 0 then
+                for k = 1, row.Count do
+                    local plot = targets[((k - 1) % #targets) + 1]
+                    if row.TargetKind ~= "VOLCANO" then
+                        plot = targets[Game.GetRandNum(#targets, "OldOnes catastrophe") + 1]
+                    end
+                    -- TO VERIFY: GameRandomEvents.ApplyEvent argument table in Gathering Storm.
+                    local ok, err = pcall(function()
+                        GameRandomEvents.ApplyEvent({ EventType = ev.Index, X = plot:GetX(), Y = plot:GetY() })
+                    end)
+                    if ok then fired = fired + 1 end
+                    Log("Catastrophe " .. row.RandomEventType .. " at " .. plot:GetX() .. "," .. plot:GetY() .. " ok=" .. tostring(ok), tostring(err))
+                end
             end
         end
     end
+    return fired
 end
 
 local function DoAwaken(reason)
     local pPlayer = Players[g_OldOnesID]
-    Game.SetProperty(P_AWAKENED, 1)             -- first, so a partial failure never re-runs the event
-    pPlayer:SetProperty(P_CABAL_DEAD, 1)        -- manifesting forfeits the Cabal path
+    local turn = Game.GetCurrentGameTurn()
+    Game.SetProperty(P_AWAKENED, 1)
+    Game.SetProperty(P_AWAKEN_TURN, turn)
+    Game.SetProperty(P_AWAKEN_BANNER, turn)
+    pPlayer:SetProperty(P_CABAL_DEAD, 1)
     pPlayer:SetProperty(P_CABAL_HOLD, 0)
     Log("=== THE OLD ONES AWAKEN (" .. tostring(reason) .. "); Cabal path forfeited ===")
-    EmergeAtSites()
+    EmergeWave(1)
     UpgradeHiddenUnits(pPlayer)
     RaiseLair(pPlayer)
     DeclareWarOnAll(pPlayer)
     Catastrophe()
 end
 
--- ---------- win paths (prototype: log only; SetWinningTeam stays disabled until tested) ----------
-local function Win(pathName)
-    Log("*** OLD ONES VICTORY CONDITION MET: " .. pathName .. " ***")
-    -- TO VERIFY: Game.SetWinningTeam(teamID, victoryTypeIndex). Needs a Victories row (milestone 3).
-    -- Game.SetWinningTeam(Players[g_OldOnesID]:GetTeam(), GameInfo.Victories["VICTORY_OLDONES_" .. pathName].Index)
+local function TickAwakeningWaves(turn)
+    if not IsAwakened() then return end
+    local waveDone = GNum(P_AWAKEN_WAVE)
+    local maxWaves = g_Pack.AwakenWaveCount or 3
+    if waveDone >= maxWaves then return end
+    local awakenTurn = GNum(P_AWAKEN_TURN)
+    local interval = ScaleTurns(g_Pack.AwakenWaveIntervalTurns or 5)
+    local nextWave = waveDone + 1
+    if turn >= awakenTurn + (nextWave - 1) * interval then
+        EmergeWave(nextWave)
+    end
+end
+
+-- ---------- 5 Data-Driven Old Ones Win Paths ----------
+local function Win(pathName, winnerTeamID)
+    local teamID = winnerTeamID
+    if teamID == nil then teamID = Players[g_OldOnesID]:GetTeam() end
+    Game.SetProperty(P_WINNER_TEAM, teamID)
+    Game.SetProperty(P_WINNER_PATH, pathName)
+    Log("*** VICTORY CONDITION MET: " .. pathName .. " (team " .. tostring(teamID) .. ") ***")
+    -- TO VERIFY: Game.SetWinningTeam(teamID, victoryTypeIndex) in live Civ VI.
+    if Game.SetWinningTeam ~= nil and GameInfo.Victories ~= nil then
+        local vRow = GameInfo.Victories["VICTORY_OLDONES_" .. pathName] or GameInfo.Victories[pathName]
+        if vRow ~= nil then
+            pcall(function() Game.SetWinningTeam(teamID, vRow.Index) end)
+        end
+    end
 end
 
 local function CheckCabal()
     local pPlayer = Players[g_OldOnesID]
-    if not PathEnabled("OLDONES_PATH_CABAL") or PNum(pPlayer, P_CABAL_DEAD) == 1 or IsAwakened() then return end
+    if not IsWinPathEnabled("WIN_CABAL") or PNum(pPlayer, P_CABAL_DEAD) == 1 or IsAwakened() then return end
     local living, aligned = 0, 0
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
         if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
             living = living + 1
-            local sway = ComputeSway(i)
-            if sway >= g_Pack.CabalAlignedSway then aligned = aligned + 1 end
-            Log("Sway civ " .. i .. " = " .. sway)
+            if ComputeSway(i) >= g_Pack.CabalAlignedSway then aligned = aligned + 1 end
         end
     end
     local need = math.ceil(living * g_Pack.CabalAlignedPercent / 100)
@@ -613,18 +925,15 @@ local function CheckCabal()
     if living > 0 and aligned >= need and exposure < g_Pack.CabalExposureLimit then
         local hold = PNum(pPlayer, P_CABAL_HOLD) + 1
         pPlayer:SetProperty(P_CABAL_HOLD, hold)
-        Log("CONCORD holding " .. hold .. "/" .. ScaleTurns(g_Pack.CabalHoldTurns) .. " (aligned " .. aligned .. "/" .. need .. " needed of " .. living .. ")")
         if hold >= ScaleTurns(g_Pack.CabalHoldTurns) then Win("CABAL") end
     else
-        if PNum(pPlayer, P_CABAL_HOLD) > 0 then Log("CONCORD broken") end
         pPlayer:SetProperty(P_CABAL_HOLD, 0)
-        Log("Cabal: aligned " .. aligned .. "/" .. need .. " needed of " .. living .. ", exposure " .. exposure)
     end
 end
 
 local function CheckRitual()
     local pPlayer = Players[g_OldOnesID]
-    if not PathEnabled("OLDONES_PATH_RITUAL") then return end
+    if not IsWinPathEnabled("WIN_RITUAL") then return end
     local target = ScaleByMajors(ScaleTurns(g_Pack.RitualDreadTarget))
     local dread = PNum(pPlayer, P_DREAD)
     local start = PNum(pPlayer, P_CHAN_START)
@@ -632,17 +941,14 @@ local function CheckRitual()
     if start == 0 then
         if dread >= target then
             local sites = SplitSites()
-            if #sites == 0 then Log("Ritual ready (" .. dread .. "/" .. target .. ") but no site prepared"); return end
+            if #sites == 0 then return end
             pPlayer:SetProperty(P_CHAN_START, turn)
             pPlayer:SetProperty(P_CHAN_PLOT, sites[1])
-            Log("RITUAL CHANNEL BEGINS at plot " .. sites[1] .. " - site is revealed to everyone (UI notification: milestone 3)")
-        else
-            Log("Ritual progress Dread " .. dread .. "/" .. target)
+            Log("RITUAL CHANNEL BEGINS at plot " .. sites[1])
         end
         return
     end
     local plot = Map.GetPlotByIndex(PNum(pPlayer, P_CHAN_PLOT))
-    -- Interruption: any non-Old-Ones unit standing on the channel plot.
     local units = Units.GetUnitsInPlot(plot)
     if units ~= nil then
         for _, u in ipairs(units) do
@@ -655,20 +961,142 @@ local function CheckRitual()
         end
     end
     local need = ScaleTurns(g_Pack.RitualChannelTurns)
-    Log("Ritual channel " .. (turn - start) .. "/" .. need)
     if turn - start >= need and PlayerHasUnitOnPlot(g_OldOnesID, plot) then Win("RITUAL") end
 end
 
 local function CheckConquest()
-    if not PathEnabled("OLDONES_PATH_CONQUEST") or not IsAwakened() then return end
+    if not IsWinPathEnabled("WIN_CONQUEST") or not IsAwakened() then return end
     local own, total = 0, 0
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
-        if p ~= nil and p:IsMajor() and p:GetCities():GetOriginalCapitalCity() ~= nil then
-            total = total + 1   -- TO VERIFY: original-capital lookup; prototype counts current holders
+        if p ~= nil and p:IsMajor() and i ~= g_OldOnesID then
+            -- TO VERIFY: City:IsOriginalCapital() / GetOriginalOwner() in live Civ VI.
+            total = total + 1
         end
     end
-    Log("Conquest check: prototype logs only (capitals held " .. own .. " of " .. total .. ")")
+    local pOO = Players[g_OldOnesID]
+    for _, city in pOO:GetCities():Members() do
+        local okOrig, isOrig = pcall(function() return city:IsOriginalCapital() and city:GetOriginalOwner() ~= g_OldOnesID end)
+        if okOrig and isOrig then own = own + 1 end
+    end
+    local need = math.max(1, math.ceil(total * (g_Pack.ConquestCapitalsPercent or 50) / 100))
+    if total > 0 and own >= need then Win("CONQUEST") end
+end
+
+local function CheckSunkenAge()
+    if not IsWinPathEnabled("WIN_SUNKEN_AGE") then return end
+    local pPlayer = Players[g_OldOnesID]
+    local floodPct = ComputeCoastalFloodPercent()
+    local rifts = SplitRifts()
+    local needPct = g_Pack.SunkenFloodPercent or 40
+    local minRifts = g_Pack.SunkenMinRifts or 2
+    if floodPct >= needPct and #rifts >= minRifts then
+        local hold = PNum(pPlayer, P_SUNKEN_HOLD) + 1
+        pPlayer:SetProperty(P_SUNKEN_HOLD, hold)
+        if hold >= ScaleTurns(g_Pack.SunkenHoldTurns or 8) then Win("SUNKEN_AGE") end
+    else
+        pPlayer:SetProperty(P_SUNKEN_HOLD, 0)
+    end
+end
+
+local function CheckDreaming()
+    if not IsWinPathEnabled("WIN_DREAMING") then return end
+    local pPlayer = Players[g_OldOnesID]
+    local totalCities, dreamingCities = ComputeMadnessStats()
+    local need = math.max(1, math.ceil(totalCities * (g_Pack.DreamingCityPercent or 60) / 100))
+    if totalCities > 0 and dreamingCities >= need then
+        local hold = PNum(pPlayer, P_DREAM_HOLD) + 1
+        pPlayer:SetProperty(P_DREAM_HOLD, hold)
+        if hold >= ScaleTurns(g_Pack.DreamingHoldTurns or 10) then Win("DREAMING") end
+    else
+        pPlayer:SetProperty(P_DREAM_HOLD, 0)
+    end
+end
+
+-- ---------- Risk R12 Mitigation: Non-Old-Ones Domination & Culture Victory ----------
+-- While the Old Ones are unawakened (cityless & hidden), exclude them from Domination & Culture
+-- victory denominators so human/AI players are never soft-locked out of winning.
+-- Once R'lyeh rises on Awakening, the Old Ones rejoin normal victory rules automatically.
+local function CheckNonOldOnesVictories()
+    if IsAwakened() or CfgNumber("OLDONES_R12_MITIGATION", 1) == 0 then return end
+
+    -- 1. R12 Domination: check if any non-Old-Ones major owns every living non-Old-Ones original capital.
+    local nonOOMajors = {}
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
+            table.insert(nonOOMajors, i)
+        end
+    end
+    if #nonOOMajors >= 2 then
+        for _, cid in ipairs(nonOOMajors) do
+            local p = Players[cid]
+            local heldOtherCaps = 0
+            local hasOwnCap = false
+            for _, city in p:GetCities():Members() do
+                local okO, isCap = pcall(function() return city:IsOriginalCapital() end)
+                local okOwner, origOwner = pcall(function() return city:GetOriginalOwner() end)
+                if okO and isCap and okOwner and origOwner ~= g_OldOnesID then
+                    if origOwner == cid then hasOwnCap = true else heldOtherCaps = heldOtherCaps + 1 end
+                end
+            end
+            if hasOwnCap and heldOtherCaps >= (#nonOOMajors - 1) then
+                Win("VICTORY_CONQUEST", p:GetTeam())
+                return
+            end
+        end
+    end
+
+    -- 2. R12 Culture: check if any non-Old-Ones major has Foreign Tourists > max Domestic Tourists of other non-OO majors.
+    -- TO VERIFY: Player:GetCulture():GetTouristsTo() / GetStaycationers() method names in Civ VI.
+    if #nonOOMajors >= 2 then
+        for _, cid in ipairs(nonOOMajors) do
+            local p = Players[cid]
+            local okF, foreign = pcall(function() return p:GetCulture():GetTouristsTo() end)
+            if okF and type(foreign) == "number" and foreign > 0 then
+                local beatsAll = true
+                for _, oid in ipairs(nonOOMajors) do
+                    if oid ~= cid then
+                        local okD, dom = pcall(function() return Players[oid]:GetCulture():GetStaycationers() end)
+                        if not okD or type(dom) ~= "number" or foreign <= dom then
+                            beatsAll = false
+                            break
+                        end
+                    end
+                end
+                if beatsAll then
+                    Win("VICTORY_CULTURE", p:GetTeam())
+                    return
+                end
+            end
+        end
+    end
+end
+
+-- ---------- Deterministic state hash (for MP sync verification & offline tests) ----------
+local function ComputeStateHash()
+    if g_OldOnesID < 0 then return "IDLE" end
+    local p = Players[g_OldOnesID]
+    local parts = {
+        "T=" .. tostring(Game.GetCurrentGameTurn()),
+        "W=" .. tostring(PNum(p, P_WHISPERS)),
+        "D=" .. tostring(PNum(p, P_DREAD)),
+        "E=" .. tostring(PNum(p, P_EXPOSURE)),
+        "A=" .. tostring(GNum(P_AWAKENED)),
+        "AW=" .. tostring(GNum(P_AWAKEN_WAVE)),
+        "S=" .. tostring(Game.GetProperty(P_SITES) or ""),
+        "R=" .. tostring(Game.GetProperty(P_RIFTS) or ""),
+        "CO2=" .. tostring(GNum(P_SUNKEN_CO2)),
+        "FL=" .. tostring(GNum(P_FLOOD_PCT)),
+        "OL=" .. tostring(GNum("OO_OMEN_LEVEL")),
+        "OC=" .. tostring(GNum("OO_OMEN_COUNT")),
+        "OT=" .. tostring(Game.GetProperty("OO_OMEN_LAST_TYPE") or ""),
+        "CH=" .. tostring(PNum(p, P_CABAL_HOLD)),
+        "SH=" .. tostring(PNum(p, P_SUNKEN_HOLD)),
+        "DH=" .. tostring(PNum(p, P_DREAM_HOLD)),
+        "WP=" .. tostring(Game.GetProperty(P_WINNER_PATH) or ""),
+    }
+    return table.concat(parts, "|")
 end
 
 -- ---------- event wiring ----------
@@ -677,27 +1105,65 @@ local function OnGameTurnStarted(turn)
     EnsureLair()
     AuditAlive()
     local pPlayer = Players[g_OldOnesID]
+
     -- Exposure cools slowly
     local ex = PNum(pPlayer, P_EXPOSURE)
     if ex > 0 and (turn % 3) == 0 then pPlayer:SetProperty(P_EXPOSURE, ex - 1) end
+
     if not IsAwakened() then
         AuditIsolation()
         GrantWhispers(turn)
         if not pPlayer:IsHuman() then Autopilot() end
         TickHarvest()
-        TickInfluence()
+        TickInfluenceAndMadness()
+        TickSunkenAge()
+
+        -- Data-driven Omens Engine (pre-awakening only)
+        if CfgNumber("OLDONES_OMENS_ENABLED", 1) ~= 0 and OldOnes_Omens ~= nil then
+            local _, _, avgMadness = ComputeMadnessStats()
+            OldOnes_Omens.TickOmens({
+                turn               = turn,
+                awakenTurn         = GetAwakenTurn(),
+                dread              = PNum(pPlayer, P_DREAD),
+                dreadTarget        = ScaleByMajors(ScaleTurns(g_Pack.RitualDreadTarget)),
+                avgSway            = ComputeAverageSway(),
+                sitesCount         = #SplitSites(),
+                siteCap            = SiteCap(),
+                avgMadness         = avgMadness,
+                exposure           = PNum(pPlayer, P_EXPOSURE),
+                pack               = g_Pack,
+                oldOnesID          = g_OldOnesID,
+                maxSlots           = MAX_PLAYER_SLOTS,
+                scaleTurns         = ScaleTurns,
+                addMadness         = AddMadness,
+                addExposure        = AddExposure,
+                addClimatePressure = AddClimatePressure,
+            })
+        end
+
         CheckCabal()
         CheckRitual()
+        CheckSunkenAge()
+        CheckDreaming()
+        CheckNonOldOnesVictories()
+
         if turn >= GetAwakenTurn() then DoAwaken("scheduled turn " .. GetAwakenTurn()) end
     else
+        TickAwakeningWaves(turn)
+        TickInfluenceAndMadness()
+        TickSunkenAge()
         CheckRitual()
+        CheckSunkenAge()
+        CheckDreaming()
         CheckConquest()
     end
 end
 
 local function Initialize()
-    GameEvents.OldOnes_Ping.Add(OnPing)            -- works even without an Old Ones player (MP sync test)
+    GameEvents.OldOnes_Ping.Add(OnPing)
     GameEvents.OldOnes_Investigate.Add(OnInvestigate)
+    GameEvents.OldOnes_SanityPurge.Add(OnSanityPurge)
+    GameEvents.OldOnes_SealRift.Add(OnSealRift)
     g_OldOnesID = FindOldOnesPlayer()
     g_Pack = FindPack()
     if g_OldOnesID < 0 or g_Pack == nil then
@@ -705,10 +1171,7 @@ local function Initialize()
         return
     end
     if CfgNumber("OLDONES_MODE", 1) == 0 then
-        print("[OldOnes] WARNING: the Old Ones civ is in the game but the 'The Old Ones' setup option is OFF; stealth rules are missing.")
-    end
-    if not Players[g_OldOnesID]:IsHuman() then
-        print("[OldOnes] NOTE: the Old Ones are AI-controlled; Autopilot stub will spend Whispers (boss mode).")
+        print("[OldOnes] WARNING: Old Ones civ present but 'The Old Ones' setup option is OFF.")
     end
     print("[OldOnes] Old Ones player = " .. g_OldOnesID .. ", pack = " .. g_Pack.LorePackType ..
           ", awaken turn = " .. GetAwakenTurn() .. ", speed% = " .. SpeedPercent())
@@ -718,5 +1181,15 @@ local function Initialize()
     local ok, err = pcall(EnsureLair)
     if not ok then Log("EnsureLair at load failed (will retry on turn start):", tostring(err)) end
 end
+
+OldOnes_Gameplay = {
+    ComputeStateHash = ComputeStateHash,
+    ComputeSway = ComputeSway,
+    ComputeMadnessStats = ComputeMadnessStats,
+    ComputeCoastalFloodPercent = ComputeCoastalFloodPercent,
+    ApplyPrep = ApplyPrep,
+    DoAwaken = DoAwaken,
+    GetOldOnesID = function() return g_OldOnesID end,
+}
 
 Initialize()
