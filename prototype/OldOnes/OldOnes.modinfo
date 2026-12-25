@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Old Ones (v0.4 holiday sprint: 2 Lore Packs, AI Boss Mode, Custom Dashboard, Civ VI Art & Audio). -->
-<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="4">
+<!-- The Old Ones (v0.5.1 live-fix: FrontEnd DDS imports, LoadOrder SQL split, 3 Lore Packs, Crises). -->
+<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="5">
   <Properties>
-    <Name>The Old Ones (v0.4 prototype)</Name>
-    <Teaser>Play or fight a hidden Elder God (Cthulhu or Nyarlathotep) across 5 win paths.</Teaser>
-    <Description>A Civilization VI game mode with two data-driven Lore Packs (Cthulhu &amp; Nyarlathotep), 5 win paths (Shadow Cabal, Summoning Ritual, Conquest, The Sunken Age, The Dreaming), a 4-tier Omens engine with 46 total omens, custom Preparation Dashboard UI, AI-Held Boss Mode for co-op play, Civ VI-style DDS icon atlases &amp; 2D overlays, and Wwise-ready WAV audio.</Description>
+    <Name>The Old Ones (v0.5 prototype)</Name>
+    <Teaser>Play or fight a hidden Elder God (Cthulhu, Nyarlathotep, or Hastur) across 5 win paths.</Teaser>
+    <Description>A Civilization VI game mode with three data-driven Lore Packs (Cthulhu, Nyarlathotep, and Hastur), 5 win paths (Shadow Cabal, Summoning Ritual, Conquest, The Sunken Age, The Dreaming), 62 omens, 4 dynamic mid-game World Crises, 3-rank Cultist escalation, custom Preparation Dashboard UI, AI-Held Boss Mode, Civ VI-style DDS atlases &amp; overlays, and Wwise-ready WAV audio.</Description>
     <Authors>dsledge1</Authors>
     <AffectsSavedGames>1</AffectsSavedGames>
     <CompatibleVersions>1.2,2.0</CompatibleVersions>
@@ -26,6 +26,40 @@
     </Criteria>
   </ActionCriteria>
   <FrontEndActions>
+    <ImportFiles id="OldOnes_FrontEndArt">
+      <File>Art/Icons/OldOnes_Actions_22.dds</File>
+      <File>Art/Icons/OldOnes_Actions_256.dds</File>
+      <File>Art/Icons/OldOnes_Actions_32.dds</File>
+      <File>Art/Icons/OldOnes_Actions_38.dds</File>
+      <File>Art/Icons/OldOnes_Actions_50.dds</File>
+      <File>Art/Icons/OldOnes_Actions_64.dds</File>
+      <File>Art/Icons/OldOnes_Actions_80.dds</File>
+      <File>Art/Icons/OldOnes_Civ_22.dds</File>
+      <File>Art/Icons/OldOnes_Civ_256.dds</File>
+      <File>Art/Icons/OldOnes_Civ_30.dds</File>
+      <File>Art/Icons/OldOnes_Civ_32.dds</File>
+      <File>Art/Icons/OldOnes_Civ_36.dds</File>
+      <File>Art/Icons/OldOnes_Civ_44.dds</File>
+      <File>Art/Icons/OldOnes_Civ_45.dds</File>
+      <File>Art/Icons/OldOnes_Civ_48.dds</File>
+      <File>Art/Icons/OldOnes_Civ_50.dds</File>
+      <File>Art/Icons/OldOnes_Civ_64.dds</File>
+      <File>Art/Icons/OldOnes_Civ_80.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_256.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_32.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_45.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_50.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_55.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_64.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_80.dds</File>
+      <File>Art/Icons/OldOnes_Units_22.dds</File>
+      <File>Art/Icons/OldOnes_Units_256.dds</File>
+      <File>Art/Icons/OldOnes_Units_32.dds</File>
+      <File>Art/Icons/OldOnes_Units_38.dds</File>
+      <File>Art/Icons/OldOnes_Units_50.dds</File>
+      <File>Art/Icons/OldOnes_Units_64.dds</File>
+      <File>Art/Icons/OldOnes_Units_80.dds</File>
+    </ImportFiles>
     <UpdateDatabase id="OldOnes_Config">
       <File>Config/OldOnes_Config.sql</File>
     </UpdateDatabase>
@@ -37,13 +71,23 @@
     </UpdateText>
   </FrontEndActions>
   <InGameActions>
-    <UpdateDatabase id="OldOnes_Gameplay">
+    <UpdateDatabase id="OldOnes_Schema">
+      <Properties>
+        <LoadOrder>90</LoadOrder>
+      </Properties>
+      <File>Data/OldOnes_LorePackSchema.sql</File>
+    </UpdateDatabase>
+    <UpdateDatabase id="OldOnes_Core">
       <Properties>
         <LoadOrder>100</LoadOrder>
       </Properties>
-      <File>Data/OldOnes_LorePackSchema.sql</File>
       <File>Data/OldOnes_Civ.sql</File>
       <File>Data/OldOnes_Units.sql</File>
+    </UpdateDatabase>
+    <UpdateDatabase id="OldOnes_LorePacks">
+      <Properties>
+        <LoadOrder>110</LoadOrder>
+      </Properties>
       <File>Data/LorePack_Cthulhu.sql</File>
       <File>Data/LorePack_Nyarlathotep.sql</File>
       <File>Data/LorePack_Hastur.sql</File>

@@ -200,7 +200,7 @@ def check_dds_and_icons():
     icons_root = ET.parse(os.path.join(MOD, "Data", "OldOnes_Icons.xml")).getroot()
     atlas_files = [r.get("Filename") for r in icons_root.find("IconTextureAtlases").findall("Row")]
     for rel in atlas_files:
-        if not os.path.exists(os.path.join(MOD, rel)):
+        if not os.path.exists(os.path.join(MOD, rel)) and not os.path.exists(os.path.join(MOD, "Art", "Icons", rel)):
             bad(f"OldOnes_Icons.xml missing file {rel}")
     ok(f"OldOnes_Icons.xml: all {len(atlas_files)} atlas files exist")
 

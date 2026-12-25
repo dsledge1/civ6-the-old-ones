@@ -11,10 +11,10 @@ local DEBUG_PING_FOR_EVERYONE = true
 local METER_MAX_W = 296
 
 local TIER_OVERLAYS = {
-    [1] = "Art/Overlays/OldOnes_Overlay_T1_Whispers.dds",
-    [2] = "Art/Overlays/OldOnes_Overlay_T2_Portents.dds",
-    [3] = "Art/Overlays/OldOnes_Overlay_T3_Ruptures.dds",
-    [4] = "Art/Overlays/OldOnes_Overlay_T4_Rising.dds",
+    [1] = "OldOnes_Overlay_T1_Whispers.dds",
+    [2] = "OldOnes_Overlay_T2_Portents.dds",
+    [3] = "OldOnes_Overlay_T3_Ruptures.dds",
+    [4] = "OldOnes_Overlay_T4_Rising.dds",
 }
 
 local m_OptionIM = InstanceManager:new("OptionInstance", "Button", Controls.OptionStack)
