@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible DSP audio synthesizer for The Old Ones v0.4 (Wwise 2015.1.9 ready).
+"""Reproducible DSP audio synthesizer for The Old Ones v0.5 (Wwise 2015.1.9 ready).
 
 Generates 8 atmospheric, non-clipping 44.1 kHz 16-bit PCM .wav sound effects
 under prototype/OldOnes/Audio/ plus OldOnes_SFX.ini.
@@ -145,6 +145,43 @@ def synth_all():
     shimmer = fft_bandpass(rng.standard_normal(len(t)), 500, 1800) * 0.14 * pulse
     sig = (drone + shimmer) * fade_env(len(t), 0.35, 0.85)
     normalize_and_write(os.path.join(AUDIO_DIR, "OldOnes_Action_Ritual.wav"), sig)
+
+    # 9. OldOnes_Hastur_Masquerade.wav (~3.6s) - eerie detuned waltz-chime + velvet swell
+    dur = 3.6
+    t = np.linspace(0, dur, int(SR * dur), endpoint=False)
+    chime = np.zeros_like(t)
+    # 3/4 haunted waltz notes (D5, F5, A5, G#5, D5) with slight detuning
+    for t0, f0 in ((0.08, 587.33), (0.62, 698.46), (1.16, 880.0), (1.70, 830.61), (2.24, 587.33)):
+        mask = t >= t0
+        dt = t[mask] - t0
+        chime[mask] += (
+            0.55 * np.sin(2 * np.pi * f0 * dt) +
+            0.35 * np.sin(2 * np.pi * (f0 * 1.008) * dt) +
+            0.20 * np.sin(2 * np.pi * (f0 * 2.003) * dt)
+        ) * np.exp(-dt * 2.4)
+    velvet = (
+        0.42 * np.sin(2 * np.pi * 146.83 * t) +
+        0.28 * np.sin(2 * np.pi * 220.0 * t) +
+        0.18 * np.sin(2 * np.pi * 277.18 * t)
+    ) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.45 * t))
+    air = fft_bandpass(rng.standard_normal(len(t)), 700, 2400) * 0.12
+    sig = (0.65 * chime + 0.50 * velvet + air) * fade_env(len(t), 0.18, 0.95)
+    normalize_and_write(os.path.join(AUDIO_DIR, "OldOnes_Hastur_Masquerade.wav"), sig)
+
+    # 10. OldOnes_Crisis_Alert.wav (~2.6s) - dramatic low brass & bronze bell sting
+    dur = 2.6
+    t = np.linspace(0, dur, int(SR * dur), endpoint=False)
+    brass_f = 65.41 * (1.0 - 0.04 * (t / dur))
+    ph = 2 * np.pi * np.cumsum(brass_f) / SR
+    brass = (0.75 * np.sin(ph) + 0.45 * np.sin(2 * ph) + 0.25 * np.sin(3 * ph)) * np.exp(-t * 0.9)
+    bell = (
+        0.50 * np.sin(2 * np.pi * 392.0 * t) +
+        0.35 * np.sin(2 * np.pi * 587.33 * t) +
+        0.22 * np.sin(2 * np.pi * 830.61 * t)
+    ) * np.exp(-t * 1.8)
+    rumble = fft_bandpass(rng.standard_normal(len(t)), 50, 260) * np.exp(-t * 1.4) * 0.45
+    sig = (0.68 * brass + 0.55 * bell + rumble) * fade_env(len(t), 0.02, 0.65)
+    normalize_and_write(os.path.join(AUDIO_DIR, "OldOnes_Crisis_Alert.wav"), sig)
 
     ini = (
         "; Civ VI Custom Soundbank Loader Template for The Old Ones v0.4\n"

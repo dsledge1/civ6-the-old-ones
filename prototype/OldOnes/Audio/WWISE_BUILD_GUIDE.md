@@ -13,6 +13,8 @@ Civilization VI's audio engine requires **Audiokinetic Wwise 2015.1.9 (build 562
 | `OldOnes_Awakening_Horn.wav` | `Play_OldOnes_Awakening_Horn` | 6.0s | R'lyeh / Awakening climax |
 | `OldOnes_Action_Infiltrate.wav` | `Play_OldOnes_Action_Infiltrate` | 1.6s | Infiltrate / Cultist UI action |
 | `OldOnes_Action_Rift.wav` | `Play_OldOnes_Action_Rift` | 2.2s | Open Abyssal Rift UI action |
+| `OldOnes_Hastur_Masquerade.wav` | `Play_OldOnes_Hastur_Masquerade` | Hastur eerie waltz-chime & velvet swell |
+| `OldOnes_Crisis_Alert.wav` | `Play_OldOnes_Crisis_Alert` | Mid-Game World Crisis brass & bell sting |
 | `OldOnes_Action_Ritual.wav` | `Play_OldOnes_Action_Ritual` | 3.0s | Ritual / Dream-Weave UI action |
 
 ## 5-Minute Packing Steps (Windows PC)

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Reproducible Civ VI visual asset builder for The Old Ones v0.4.
+"""Reproducible Civ VI visual asset builder for The Old Ones v0.5.
 
 Generates:
   - Uncompressed 32-bit B8G8R8A8 .dds icon atlases (128-byte DDS header) + PNG previews:
-      * ICON_ATLAS_OLDONES_LEADERS (2 slots: Cthulhu, Nyarlathotep) at 256,80,64,55,50,45,32
+      * ICON_ATLAS_OLDONES_LEADERS (3 slots: Cthulhu, Nyarlathotep, Hastur) at 256,80,64,55,50,45,32
       * ICON_ATLAS_OLDONES_CIV     (1 slot: Old Ones emblem)       at 256,80,64,50,48,45,44,36,32,30,22
-      * ICON_ATLAS_OLDONES_UNITS   (6 slots: Lair,DeepOne,Cultist,Spawn,StarSpawn,FacelessHerald) at 256,80,64,50,38,32,22
+      * ICON_ATLAS_OLDONES_UNITS   (7 slots: Lair,DeepOne,Cultist,Spawn,StarSpawn,FacelessHerald,PallidMask) at 256,80,64,50,38,32,22
       * ICON_ATLAS_OLDONES_ACTIONS (6 slots: Whispers,Dread,AbyssalRift,DreamWeave,SanityPurge,Infiltrate) at 256,80,64,50,38,32,22
   - Awakening Banner (1024x576 BGRA .dds + PNG preview)
   - 4 atmospheric 2D screen-edge UI overlays (1280x720 BGRA .dds + PNG previews)
@@ -31,6 +31,8 @@ HERO_SOURCES = {
     "oldones_emblem.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/8e1a6ca1a272d575f2fb3a747cdb7cf731c6e3406395a50fda55313ce8e97b69.jpg",
     "nyarlathotep_leader.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/7ffd2322563d70e1396c9f0268067c89f4baf658cdaadf2f5959ffcafe027d17.jpg",
     "rlyeh_awakening_banner.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/304bf4e9741946c6eed26d08e6234d7985c00b4c4d280b9883ecb9ba6d5f40fb.jpg",
+    "hastur_leader.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/b5d1299df479bec82476f88e84883edb1e62df5a732a47acadb1f082f36ea1f8.jpg",
+    "carcosa_awakening_banner.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/13f54fb6f1c031f6c1c701ad211db69c4832d9a9c98298ff007dbb4c233f1c35.jpg",
 }
 
 def write_dds_bgra(img: Image.Image, path: str):
@@ -119,6 +121,7 @@ def make_stylized_icon(kind: str, size: int = 256) -> Image.Image:
         "spawn":     ((52, 26, 28, 255), (176, 92, 82, 255),  (238, 214, 188, 255)),
         "star_spawn":((28, 34, 52, 255), (198, 164, 92, 255), (244, 232, 192, 255)),
         "herald":    ((34, 28, 22, 255), (206, 170, 94, 255), (246, 234, 196, 255)),
+        "pallid_mask": ((36, 30, 18), (212, 168, 62), (246, 232, 178)),
         "whispers":  ((24, 48, 58, 255), (124, 174, 178, 255),(232, 236, 224, 255)),
         "dread":     ((54, 24, 26, 255), (184, 82, 74, 255),  (242, 216, 192, 255)),
         "rift":      ((18, 42, 58, 255), (92, 156, 176, 255), (226, 234, 224, 255)),
@@ -172,6 +175,13 @@ def make_stylized_icon(kind: str, size: int = 256) -> Image.Image:
         d.polygon([(cx, cy - 76*s), (cx - 56*s, cy - 18*s), (cx - 36*s, cy + 64*s), (cx + 36*s, cy + 64*s), (cx + 56*s, cy - 18*s)], fill=mid)
         d.polygon([(cx, cy - 44*s), (cx - 24*s, cy + 44*s), (cx + 24*s, cy + 44*s)], fill=bg)
         d.ellipse((cx - 10*s, cy - 26*s, cx + 10*s, cy - 6*s), fill=hi)
+    elif kind == "pallid_mask":
+        # Hastur's Pallid Mask & Tattered Yellow Hood + Yellow Sign crown
+        d.polygon([(cx, cy - 78*s), (cx - 60*s, cy - 12*s), (cx - 48*s, cy + 72*s), (cx + 48*s, cy + 72*s), (cx + 60*s, cy - 12*s)], fill=mid)
+        d.ellipse((cx - 32*s, cy - 42*s, cx + 32*s, cy + 36*s), fill=hi, outline=bg, width=max(2, int(4*s)))
+        d.ellipse((cx - 18*s, cy - 16*s, cx - 5*s, cy - 4*s), fill=bg)
+        d.ellipse((cx + 5*s, cy - 16*s, cx + 18*s, cy - 4*s), fill=bg)
+        d.arc((cx - 16*s, cy + 4*s, cx + 16*s, cy + 24*s), 15, 165, fill=bg, width=max(2, int(4*s)))
     elif kind == "whispers":
         # Concentric acoustic wave ripples
         for rr in (20, 42, 64):
@@ -269,73 +279,81 @@ def make_overlay(tier: int, w: int = 1280, h: int = 720) -> Image.Image:
     return Image.fromarray(arr, "RGBA").filter(ImageFilter.GaussianBlur(radius=2.0))
 
 def build_contact_sheet(heroes, unit_icons, action_icons, overlays):
-    W, H = 1600, 1080
-    sheet = Image.new("RGBA", (W, H), (11, 16, 22, 255))
+    W, H = 1640, 1140
+    sheet = Image.new("RGBA", (W, H), (14, 18, 24, 255))
     d = ImageDraw.Draw(sheet)
-    d.rectangle((0, 0, W, 62), fill=(18, 28, 36, 255))
-    d.text((24, 18), "THE OLD ONES v0.4 - CIV VI ASSET PACK PREVIEW (DDS ATLASES, HERO ART & 2D OMENS OVERLAYS)", fill=(224, 206, 152, 255))
+    d.rectangle((0, 0, W, 58), fill=(22, 30, 38, 255))
+    d.text((24, 18), "THE OLD ONES v0.5 - CIV VI ASSET PACK PREVIEW (3 ELDER GODS, 2 HISTORIC MOMENT BANNERS, 38 DDS ATLASES & OVERLAYS)", fill=(232, 212, 156, 255))
 
-    # Row 1: Hero portraits, Civ emblem, Awakening Banner
-    y1 = 80
-    p_cth = circular_icon(heroes["cthulhu_leader.png"], 180)
-    p_nya = circular_icon(heroes["nyarlathotep_leader.png"], 180)
-    p_emb = circular_icon(heroes["oldones_emblem.png"], 180)
-    banner = heroes["rlyeh_awakening_banner.png"].resize((540, 180), Image.Resampling.LANCZOS)
+    # Row 1: 3 Leader portraits + Civ Emblem + 2 Historic Moment Banners
+    y1 = 74
+    p_cth = circular_icon(heroes["cthulhu_leader.png"], 156)
+    p_nya = circular_icon(heroes["nyarlathotep_leader.png"], 156)
+    p_has = circular_icon(heroes["hastur_leader.png"], 156)
+    p_emb = circular_icon(heroes["oldones_emblem.png"], 156)
+    b_rlyeh = heroes["rlyeh_awakening_banner.png"].resize((385, 156), Image.Resampling.LANCZOS)
+    b_carc = heroes["carcosa_awakening_banner.png"].resize((385, 156), Image.Resampling.LANCZOS)
 
-    sheet.paste(p_cth, (30, y1), p_cth)
-    d.text((52, y1 + 188), "Cthulhu (Leader 0)", fill=(195, 225, 220, 255))
-    sheet.paste(p_nya, (240, y1), p_nya)
-    d.text((246, y1 + 188), "Nyarlathotep (Leader 1)", fill=(235, 205, 138, 255))
-    sheet.paste(p_emb, (450, y1), p_emb)
-    d.text((472, y1 + 188), "Old Ones Emblem", fill=(195, 225, 220, 255))
-    sheet.paste(banner, (680, y1))
-    d.rectangle((680, y1, 680 + 540, y1 + 180), outline=(188, 162, 104, 200), width=2)
-    d.text((680, y1 + 188), "R'lyeh Awakening Banner (1024x576 DDS)", fill=(235, 175, 165, 255))
+    sheet.paste(p_cth, (24, y1), p_cth)
+    d.text((38, y1 + 162), "Cthulhu (Leader 0)", fill=(195, 225, 220, 255))
+    sheet.paste(p_nya, (204, y1), p_nya)
+    d.text((208, y1 + 162), "Nyarlathotep (Leader 1)", fill=(235, 205, 138, 255))
+    sheet.paste(p_has, (384, y1), p_has)
+    d.text((400, y1 + 162), "Hastur (Leader 2)", fill=(244, 220, 132, 255))
+    sheet.paste(p_emb, (564, y1), p_emb)
+    d.text((582, y1 + 162), "Old Ones Emblem", fill=(195, 225, 220, 255))
 
-    # Row 2: Unit icons & Action icons
-    y2 = 315
-    d.text((30, y2), "UNIT ICON ATLAS (256..22px DDS)", fill=(140, 215, 200, 255))
-    u_labels = ["Sunken Lair", "Deep One", "Cultist", "Spawn", "Star-Spawn", "Faceless Herald"]
+    sheet.paste(b_rlyeh, (756, y1))
+    d.rectangle((756, y1, 756 + 385, y1 + 156), outline=(188, 162, 104, 210), width=2)
+    d.text((756, y1 + 162), "R'lyeh Rising Historic Moment (1024x576 DDS)", fill=(235, 205, 165, 255))
+
+    sheet.paste(b_carc, (1166, y1))
+    d.rectangle((1166, y1, 1166 + 385, y1 + 156), outline=(218, 184, 96, 210), width=2)
+    d.text((1166, y1 + 162), "Carcosa Rising Historic Moment (1024x576 DDS)", fill=(244, 220, 132, 255))
+
+    # Row 2: 7 Unit icons & 6 Action icons
+    y2 = 278
+    d.text((24, y2), "UNIT ICON ATLAS (7 SLOTS, 256..22px DDS)", fill=(140, 215, 200, 255))
+    u_labels = ["Sunken Lair", "Deep One", "Cultist", "Spawn", "Star-Spawn", "Faceless", "Pallid Mask"]
     for i, (ic, lbl) in enumerate(zip(unit_icons, u_labels)):
-        x = 30 + i * 125
-        im100 = ic.resize((100, 100), Image.Resampling.LANCZOS)
-        sheet.paste(im100, (x, y2 + 24), im100)
-        d.text((x + 6, y2 + 130), lbl, fill=(210, 220, 225, 255))
+        x = 24 + i * 116
+        im96 = ic.resize((96, 96), Image.Resampling.LANCZOS)
+        sheet.paste(im96, (x, y2 + 24), im96)
+        d.text((x + 4, y2 + 126), lbl, fill=(215, 224, 228, 255))
 
-    d.text((820, y2), "ACTION / RESOURCE ICON ATLAS (256..22px DDS)", fill=(140, 215, 200, 255))
+    d.text((868, y2), "ACTION / RESOURCE ICON ATLAS (6 SLOTS, 256..22px DDS)", fill=(140, 215, 200, 255))
     a_labels = ["Whispers", "Dread", "Abyssal Rift", "Dream-Weave", "Sanity Purge", "Infiltrate"]
     for i, (ic, lbl) in enumerate(zip(action_icons, a_labels)):
-        x = 820 + i * 125
-        im100 = ic.resize((100, 100), Image.Resampling.LANCZOS)
-        sheet.paste(im100, (x, y2 + 24), im100)
-        d.text((x + 6, y2 + 130), lbl, fill=(210, 220, 225, 255))
+        x = 868 + i * 124
+        im96 = ic.resize((96, 96), Image.Resampling.LANCZOS)
+        sheet.paste(im96, (x, y2 + 24), im96)
+        d.text((x + 4, y2 + 126), lbl, fill=(215, 224, 228, 255))
 
     # Row 3: 4 Translucent 2D Screen-Edge Overlays composited over dark map backdrop
-    y3 = 505
-    d.text((30, y3), "2D SCREEN-EDGE OMEN OVERLAYS (1280x720 BGRA DDS - shown over dark map sample)", fill=(224, 206, 152, 255))
+    y3 = 468
+    d.text((24, y3), "2D SCREEN-EDGE OMEN OVERLAYS (1280x720 BGRA DDS - shown over dark map sample)", fill=(232, 212, 156, 255))
     ov_names = [
         "Tier 1: Whispers (Teal Mist)",
         "Tier 2: Portents (Oceanic Tendrils)",
-        "Tier 3: Ruptures (Violet-Teal Madness)",
-        "Tier 4: The Rising (Crimson Blood-Tide)",
+        "Tier 3: Ruptures (Plum-Teal Madness)",
+        "Tier 4: The Rising (Oxblood Storm)",
     ]
     for i, (ov, lbl) in enumerate(zip(overlays, ov_names)):
         col = i % 2
         row = i // 2
-        x = 30 + col * 780
-        y = y3 + 30 + row * 265
-        # Neutral map-like preview canvas
-        bg = Image.new("RGBA", (740, 225), (34, 48, 56, 255))
+        x = 24 + col * 804
+        y = y3 + 30 + row * 290
+        bg = Image.new("RGBA", (780, 245), (34, 48, 56, 255))
         bd = ImageDraw.Draw(bg)
-        for gx in range(0, 740, 40):
-            bd.line([(gx, 0), (gx, 225)], fill=(44, 60, 68, 255), width=1)
-        for gy in range(0, 225, 40):
-            bd.line([(0, gy), (740, gy)], fill=(44, 60, 68, 255), width=1)
-        ov_r = ov.resize((740, 225), Image.Resampling.LANCZOS)
+        for gx in range(0, 780, 40):
+            bd.line([(gx, 0), (gx, 245)], fill=(44, 60, 68, 255), width=1)
+        for gy in range(0, 245, 40):
+            bd.line([(0, gy), (780, gy)], fill=(44, 60, 68, 255), width=1)
+        ov_r = ov.resize((780, 245), Image.Resampling.LANCZOS)
         comp = Image.alpha_composite(bg, ov_r)
         sheet.paste(comp, (x, y))
-        d.rectangle((x, y, x + 740, y + 225), outline=(110, 130, 140, 200), width=1)
-        d.text((x + 10, y + 230), lbl, fill=(220, 228, 232, 255))
+        d.rectangle((x, y, x + 780, y + 245), outline=(110, 130, 140, 200), width=1)
+        d.text((x + 10, y + 252), lbl, fill=(220, 228, 232, 255))
 
     out_path = os.path.join(REPO, "docs", "ASSET_PREVIEW.png")
     sheet.convert("RGB").save(out_path, "PNG")
@@ -348,6 +366,7 @@ def main():
     leader_icons = [
         circular_icon(heroes["cthulhu_leader.png"], 256),
         circular_icon(heroes["nyarlathotep_leader.png"], 256),
+        circular_icon(heroes["hastur_leader.png"], 256),
     ]
     save_atlas(leader_icons, "OldOnes_Leaders", [256, 80, 64, 55, 50, 45, 32])
 
@@ -355,16 +374,19 @@ def main():
     save_atlas(civ_icons, "OldOnes_Civ", [256, 80, 64, 50, 48, 45, 44, 36, 32, 30, 22])
 
     # 2. Stylized Unit & Action Atlases
-    unit_icons = [make_stylized_icon(k, 256) for k in ("lair", "deep_one", "cultist", "spawn", "star_spawn", "herald")]
+    unit_icons = [make_stylized_icon(k, 256) for k in ("lair", "deep_one", "cultist", "spawn", "star_spawn", "herald", "pallid_mask")]
     save_atlas(unit_icons, "OldOnes_Units", [256, 80, 64, 50, 38, 32, 22])
 
     action_icons = [make_stylized_icon(k, 256) for k in ("whispers", "dread", "rift", "dream", "purge", "infiltrate")]
     save_atlas(action_icons, "OldOnes_Actions", [256, 80, 64, 50, 38, 32, 22])
 
-    # 3. Awakening Banner (1024x576 DDS + PNG)
+    # 3. Awakening Banners (1024x576 DDS + PNG): R'lyeh Rising + Carcosa Rising
     banner = heroes["rlyeh_awakening_banner.png"].resize((1024, 576), Image.Resampling.LANCZOS)
     write_dds_bgra(banner, os.path.join(OVERLAYS_DIR, "OldOnes_Awakening_Banner.dds"))
     banner.save(os.path.join(PREVIEW_DIR, "OldOnes_Awakening_Banner.png"), "PNG")
+    carcosa = heroes["carcosa_awakening_banner.png"].resize((1024, 576), Image.Resampling.LANCZOS)
+    write_dds_bgra(carcosa, os.path.join(OVERLAYS_DIR, "OldOnes_Carcosa_Banner.dds"))
+    carcosa.save(os.path.join(PREVIEW_DIR, "OldOnes_Carcosa_Banner.png"), "PNG")
 
     # 4. 4 Atmospheric 2D Screen-Edge Overlays (1280x720 DDS + PNG)
     ov_files = [
