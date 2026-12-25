@@ -1,35 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Old Ones preparation panel + 2D Omen banner/vignette overlay. UNTESTED in live Civ VI. -->
+<!-- The Old Ones v0.4 Custom Preparation Dashboard + 2D Omen Overlays & Awakening Banner. UNTESTED in live Civ VI. -->
 <Context Name="OldOnes_PrepPanel">
-  <!-- Subtle 2D UI edge-tint overlay for Omens (respects Civ VI limits: 2D UI tint, no 3D shader/camera shake). -->
-  <Box ID="OmenVignette" Anchor="L,T" Size="Full,Full" Color="13,38,43,0" Hidden="1" ConsumeMouse="0"/>
+  <!-- 2D Screen-Edge Omen Overlay Texture (1280x720 BGRA DDS; center 100% transparent, non-blocking). -->
+  <Image ID="OmenVignette" Anchor="L,T" Size="Full,Full" Texture="Art/Overlays/OldOnes_Overlay_T1_Whispers.dds" StretchMode="Fill" Hidden="1" ConsumeMouse="0"/>
 
-  <!-- Non-blocking Omen notification banner (top-center). -->
-  <Container ID="OmenBanner" Anchor="C,T" Offset="0,58" Size="520,76" Hidden="1">
-    <Box ID="OmenBannerBg" Anchor="L,T" Size="520,76" Color="14,18,26,230">
+  <!-- Non-blocking Omen & Awakening Historic Moment Banner (top-center). -->
+  <Container ID="OmenBanner" Anchor="C,T" Offset="0,54" Size="560,128" Hidden="1">
+    <Box ID="OmenBannerBg" Anchor="L,T" Size="560,128" Color="16,22,28,236">
+      <Image ID="AwakeningBannerArt" Anchor="C,T" Offset="0,4" Size="240,120" Texture="Art/Overlays/OldOnes_Awakening_Banner.dds" StretchMode="Fill" Hidden="1"/>
       <Stack ID="OmenBannerStack" Anchor="C,C" StackGrowth="Bottom" Padding="3">
         <Label ID="OmenBannerTitle" Anchor="C,T" String="" Style="FontNormal16"/>
-        <Label ID="OmenBannerBody" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="490"/>
+        <Label ID="OmenBannerBody" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="520"/>
       </Stack>
     </Box>
   </Container>
 
-  <Container ID="Root" Anchor="R,T" Offset="12,140" Size="295,480" Hidden="1">
-    <Box ID="Frame" Anchor="L,T" Size="295,480" Color="10,20,25,225">
+  <!-- Full Custom Old Ones Preparation Dashboard -->
+  <Container ID="Root" Anchor="R,T" Offset="12,110" Size="324,620" Hidden="1">
+    <Box ID="Frame" Anchor="L,T" Size="324,620" Color="12,22,28,236">
       <Stack ID="MainStack" Anchor="C,T" Offset="0,8" StackGrowth="Bottom" Padding="5">
-        <Label ID="Title" Anchor="C,T" String="LOC_OLDONES_PANEL_TITLE" Style="FontNormal16"/>
-        <Label ID="Status" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="270"/>
-        <Label ID="WinStatus" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="270"/>
-        <Stack ID="OptionStack" Anchor="C,T" StackGrowth="Bottom" Padding="4"/>
-        <GridButton ID="InvestigateButton" Anchor="C,T" Size="265,28" Style="ButtonControl" String="LOC_OLDONES_INVESTIGATE_BUTTON"/>
-        <GridButton ID="SanityPurgeButton" Anchor="C,T" Size="265,28" Style="ButtonControl" String="LOC_OLDONES_SANITY_PURGE_BUTTON"/>
-        <GridButton ID="SealRiftButton"    Anchor="C,T" Size="265,28" Style="ButtonControl" String="LOC_OLDONES_SEAL_RIFT_BUTTON"/>
-        <GridButton ID="PingButton"        Anchor="C,T" Size="265,28" Style="ButtonControl" String="Ping (MP sync test)"/>
+        <!-- Header: Dynamic Lore Pack Leader Portrait + Civ Emblem + Title -->
+        <Container ID="HeaderRow" Size="304,54">
+          <Image ID="LeaderPortrait" Anchor="L,C" Offset="2,0" Size="48,48" Texture="Art/Icons/OldOnes_Leaders_80.dds"/>
+          <Image ID="CivEmblem"      Anchor="R,C" Offset="2,0" Size="42,42" Texture="Art/Icons/OldOnes_Civ_48.dds"/>
+          <Stack Anchor="C,C" StackGrowth="Bottom" Padding="1">
+            <Label ID="Title"        Anchor="C,T" String="LOC_OLDONES_PANEL_TITLE" Style="FontNormal16"/>
+            <Label ID="LorePackName" Anchor="C,T" String="" Style="FontNormal12"/>
+          </Stack>
+        </Container>
+
+        <!-- Primary Resource Readout -->
+        <Label ID="Status" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="296"/>
+
+        <!-- Visual Progress Meters (Dread, Exposure, Flood, Dreaming, Omen Tension) -->
+        <Container ID="MeterBox" Size="300,82">
+          <Stack Anchor="L,T" StackGrowth="Bottom" Padding="3">
+            <Label ID="DreadMeterLabel"    String="" Style="FontNormal12"/>
+            <Box   ID="DreadMeterBg"       Size="296,6" Color="30,38,44,220"><Box ID="DreadMeterBar"    Size="1,6" Color="184,82,74,255"/></Box>
+            <Label ID="ExposureMeterLabel" String="" Style="FontNormal12"/>
+            <Box   ID="ExposureMeterBg"    Size="296,6" Color="30,38,44,220"><Box ID="ExposureMeterBar" Size="1,6" Color="204,174,102,255"/></Box>
+            <Label ID="OmenPreviewLabel"   String="" Style="FontNormal12"/>
+            <Box   ID="OmenMeterBg"        Size="296,6" Color="30,38,44,220"><Box ID="OmenMeterBar"     Size="1,6" Color="124,174,178,255"/></Box>
+          </Stack>
+        </Container>
+
+        <!-- Cultist Network Tracker -->
+        <Box ID="NetworkFrame" Size="300,56" Color="18,30,38,220">
+          <Stack Anchor="L,T" Offset="6,4" StackGrowth="Bottom" Padding="2">
+            <Label ID="NetworkTitle" String="LOC_OLDONES_NETWORK_TITLE" Style="FontNormal12"/>
+            <Label ID="NetworkLine1" String="" Style="FontNormal12" WrapWidth="288"/>
+            <Label ID="NetworkLine2" String="" Style="FontNormal12" WrapWidth="288"/>
+          </Stack>
+        </Box>
+
+        <Label ID="WinStatus" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="296"/>
+        <Stack ID="OptionStack" Anchor="C,T" StackGrowth="Bottom" Padding="3"/>
+
+        <!-- Human Counterplay Buttons (non-Old-Ones players) -->
+        <GridButton ID="InvestigateButton" Anchor="C,T" Size="292,26" Style="ButtonControl" String="LOC_OLDONES_INVESTIGATE_BUTTON"/>
+        <GridButton ID="SanityPurgeButton" Anchor="C,T" Size="292,26" Style="ButtonControl" String="LOC_OLDONES_SANITY_PURGE_BUTTON"/>
+        <GridButton ID="SealRiftButton"    Anchor="C,T" Size="292,26" Style="ButtonControl" String="LOC_OLDONES_SEAL_RIFT_BUTTON"/>
+        <GridButton ID="PingButton"        Anchor="C,T" Size="292,26" Style="ButtonControl" String="Ping (MP sync test)"/>
       </Stack>
     </Box>
   </Container>
 
   <Instance Name="OptionInstance">
-    <GridButton ID="Button" Anchor="C,T" Size="265,28" Style="ButtonControl" String=""/>
+    <GridButton ID="Button" Anchor="C,T" Size="292,26" Style="ButtonControl" String=""/>
   </Instance>
 </Context>

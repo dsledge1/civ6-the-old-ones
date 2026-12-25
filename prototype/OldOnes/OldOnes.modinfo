@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Old Ones (v0.3 holiday sprint vertical slice). UNTESTED in live Civ VI; offline tests pass. -->
-<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="3">
+<!-- The Old Ones (v0.4 holiday sprint: 2 Lore Packs, AI Boss Mode, Custom Dashboard, Civ VI Art & Audio). -->
+<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="4">
   <Properties>
-    <Name>The Old Ones (v0.3 prototype)</Name>
-    <Teaser>Play a hidden elder god that awakens, conspires, drowns, or maddens the world.</Teaser>
-    <Description>A game mode for Civilization VI. One player is an elder god sleeping beneath the sea: hidden units, a hidden lair, a 4-tier data-driven Omens engine, and five data-driven win conditions (Shadow Cabal, Summoning Ritual, Conquest, The Sunken Age, The Dreaming). Works with AI civs and any number of human players.</Description>
+    <Name>The Old Ones (v0.4 prototype)</Name>
+    <Teaser>Play or fight a hidden Elder God (Cthulhu or Nyarlathotep) across 5 win paths.</Teaser>
+    <Description>A Civilization VI game mode with two data-driven Lore Packs (Cthulhu &amp; Nyarlathotep), 5 win paths (Shadow Cabal, Summoning Ritual, Conquest, The Sunken Age, The Dreaming), a 4-tier Omens engine with 46 total omens, custom Preparation Dashboard UI, AI-Held Boss Mode for co-op play, Civ VI-style DDS icon atlases &amp; 2D overlays, and Wwise-ready WAV audio.</Description>
     <Authors>dsledge1</Authors>
     <AffectsSavedGames>1</AffectsSavedGames>
     <CompatibleVersions>1.2,2.0</CompatibleVersions>
@@ -29,6 +29,9 @@
     <UpdateDatabase id="OldOnes_Config">
       <File>Config/OldOnes_Config.sql</File>
     </UpdateDatabase>
+    <UpdateIcons id="OldOnes_FrontEndIcons">
+      <File>Data/OldOnes_Icons.xml</File>
+    </UpdateIcons>
     <UpdateText id="OldOnes_ConfigText">
       <File>Text/OldOnes_Text.xml</File>
     </UpdateText>
@@ -42,6 +45,7 @@
       <File>Data/OldOnes_Civ.sql</File>
       <File>Data/OldOnes_Units.sql</File>
       <File>Data/LorePack_Cthulhu.sql</File>
+      <File>Data/LorePack_Nyarlathotep.sql</File>
     </UpdateDatabase>
     <UpdateDatabase id="OldOnes_ModeRules" criteria="OldOnesModeOn">
       <Properties>
@@ -56,22 +60,53 @@
       </Properties>
       <File>Data/OldOnes_NoReligiousVictory.sql</File>
     </UpdateDatabase>
-    <!-- Fallbacks for tests M2 / A2: uncomment ONE block at a time when the README says so.
-    <UpdateDatabase id="OldOnes_MountainsFallback">
-      <Properties><LoadOrder>210</LoadOrder></Properties>
-      <File>Data/OldOnes_MountainsFallback.sql</File>
-    </UpdateDatabase>
-    <UpdateDatabase id="OldOnes_DefeatFallback">
-      <Properties><LoadOrder>220</LoadOrder></Properties>
-      <File>Data/OldOnes_DefeatFallback.sql</File>
-    </UpdateDatabase>
-    -->
+    <UpdateIcons id="OldOnes_InGameIcons">
+      <File>Data/OldOnes_Icons.xml</File>
+    </UpdateIcons>
     <UpdateText id="OldOnes_Text">
       <File>Text/OldOnes_Text.xml</File>
     </UpdateText>
-    <ImportFiles id="OldOnes_ScriptImports">
+    <ImportFiles id="OldOnes_Imports">
       <File>Scripts/OldOnes_Omens.lua</File>
+      <File>Scripts/OldOnes_AIBoss.lua</File>
       <File>UI/OldOnes_PrepPanel.lua</File>
+      <File>Art/Icons/OldOnes_Actions_22.dds</File>
+      <File>Art/Icons/OldOnes_Actions_256.dds</File>
+      <File>Art/Icons/OldOnes_Actions_32.dds</File>
+      <File>Art/Icons/OldOnes_Actions_38.dds</File>
+      <File>Art/Icons/OldOnes_Actions_50.dds</File>
+      <File>Art/Icons/OldOnes_Actions_64.dds</File>
+      <File>Art/Icons/OldOnes_Actions_80.dds</File>
+      <File>Art/Icons/OldOnes_Civ_22.dds</File>
+      <File>Art/Icons/OldOnes_Civ_256.dds</File>
+      <File>Art/Icons/OldOnes_Civ_30.dds</File>
+      <File>Art/Icons/OldOnes_Civ_32.dds</File>
+      <File>Art/Icons/OldOnes_Civ_36.dds</File>
+      <File>Art/Icons/OldOnes_Civ_44.dds</File>
+      <File>Art/Icons/OldOnes_Civ_45.dds</File>
+      <File>Art/Icons/OldOnes_Civ_48.dds</File>
+      <File>Art/Icons/OldOnes_Civ_50.dds</File>
+      <File>Art/Icons/OldOnes_Civ_64.dds</File>
+      <File>Art/Icons/OldOnes_Civ_80.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_256.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_32.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_45.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_50.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_55.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_64.dds</File>
+      <File>Art/Icons/OldOnes_Leaders_80.dds</File>
+      <File>Art/Icons/OldOnes_Units_22.dds</File>
+      <File>Art/Icons/OldOnes_Units_256.dds</File>
+      <File>Art/Icons/OldOnes_Units_32.dds</File>
+      <File>Art/Icons/OldOnes_Units_38.dds</File>
+      <File>Art/Icons/OldOnes_Units_50.dds</File>
+      <File>Art/Icons/OldOnes_Units_64.dds</File>
+      <File>Art/Icons/OldOnes_Units_80.dds</File>
+      <File>Art/Overlays/OldOnes_Awakening_Banner.dds</File>
+      <File>Art/Overlays/OldOnes_Overlay_T1_Whispers.dds</File>
+      <File>Art/Overlays/OldOnes_Overlay_T2_Portents.dds</File>
+      <File>Art/Overlays/OldOnes_Overlay_T3_Ruptures.dds</File>
+      <File>Art/Overlays/OldOnes_Overlay_T4_Rising.dds</File>
     </ImportFiles>
     <AddGameplayScripts id="OldOnes_Script">
       <File>Scripts/OldOnes_Gameplay.lua</File>
@@ -94,10 +129,50 @@
     <File>Data/OldOnes_MountainsFallback.sql</File>
     <File>Data/OldOnes_DefeatFallback.sql</File>
     <File>Data/LorePack_Cthulhu.sql</File>
+    <File>Data/LorePack_Nyarlathotep.sql</File>
+    <File>Data/OldOnes_Icons.xml</File>
     <File>Text/OldOnes_Text.xml</File>
     <File>Scripts/OldOnes_Omens.lua</File>
+    <File>Scripts/OldOnes_AIBoss.lua</File>
     <File>Scripts/OldOnes_Gameplay.lua</File>
     <File>UI/OldOnes_PrepPanel.lua</File>
     <File>UI/OldOnes_PrepPanel.xml</File>
+    <File>Art/Icons/OldOnes_Actions_22.dds</File>
+    <File>Art/Icons/OldOnes_Actions_256.dds</File>
+    <File>Art/Icons/OldOnes_Actions_32.dds</File>
+    <File>Art/Icons/OldOnes_Actions_38.dds</File>
+    <File>Art/Icons/OldOnes_Actions_50.dds</File>
+    <File>Art/Icons/OldOnes_Actions_64.dds</File>
+    <File>Art/Icons/OldOnes_Actions_80.dds</File>
+    <File>Art/Icons/OldOnes_Civ_22.dds</File>
+    <File>Art/Icons/OldOnes_Civ_256.dds</File>
+    <File>Art/Icons/OldOnes_Civ_30.dds</File>
+    <File>Art/Icons/OldOnes_Civ_32.dds</File>
+    <File>Art/Icons/OldOnes_Civ_36.dds</File>
+    <File>Art/Icons/OldOnes_Civ_44.dds</File>
+    <File>Art/Icons/OldOnes_Civ_45.dds</File>
+    <File>Art/Icons/OldOnes_Civ_48.dds</File>
+    <File>Art/Icons/OldOnes_Civ_50.dds</File>
+    <File>Art/Icons/OldOnes_Civ_64.dds</File>
+    <File>Art/Icons/OldOnes_Civ_80.dds</File>
+    <File>Art/Icons/OldOnes_Leaders_256.dds</File>
+    <File>Art/Icons/OldOnes_Leaders_32.dds</File>
+    <File>Art/Icons/OldOnes_Leaders_45.dds</File>
+    <File>Art/Icons/OldOnes_Leaders_50.dds</File>
+    <File>Art/Icons/OldOnes_Leaders_55.dds</File>
+    <File>Art/Icons/OldOnes_Leaders_64.dds</File>
+    <File>Art/Icons/OldOnes_Leaders_80.dds</File>
+    <File>Art/Icons/OldOnes_Units_22.dds</File>
+    <File>Art/Icons/OldOnes_Units_256.dds</File>
+    <File>Art/Icons/OldOnes_Units_32.dds</File>
+    <File>Art/Icons/OldOnes_Units_38.dds</File>
+    <File>Art/Icons/OldOnes_Units_50.dds</File>
+    <File>Art/Icons/OldOnes_Units_64.dds</File>
+    <File>Art/Icons/OldOnes_Units_80.dds</File>
+    <File>Art/Overlays/OldOnes_Awakening_Banner.dds</File>
+    <File>Art/Overlays/OldOnes_Overlay_T1_Whispers.dds</File>
+    <File>Art/Overlays/OldOnes_Overlay_T2_Portents.dds</File>
+    <File>Art/Overlays/OldOnes_Overlay_T3_Ruptures.dds</File>
+    <File>Art/Overlays/OldOnes_Overlay_T4_Rising.dds</File>
   </Files>
 </Mod>

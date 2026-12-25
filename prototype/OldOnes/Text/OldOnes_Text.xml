@@ -174,5 +174,68 @@
     <Row Tag="LOC_OMEN_T4_SLEEPWALKERS_DESC" Language="en_US"><Text>Thousands walk into the surf at midnight chanting in unison before collapsing at the tide line.</Text></Row>
     <Row Tag="LOC_OMEN_T4_FINALE_NAME" Language="en_US"><Text>THE STARS ARE RIGHT</Text></Row>
     <Row Tag="LOC_OMEN_T4_FINALE_DESC" Language="en_US"><Text>Every bell tolls, every shore trembles, and the abyss opens. Something ancient is rising from the deep.</Text></Row>
+
+    <!-- v0.4 Lore Pack 2: Nyarlathotep, Faceless Herald, Dashboard & 16 Omens -->
+    <Row Tag="LOC_LEADER_OLDONES_NYARLATHOTEP_NAME" Language="en_US"><Text>Nyarlathotep</Text></Row>
+    <Row Tag="LOC_LORE_PACK_NYARLATHOTEP_NAME" Language="en_US"><Text>The Crawling Chaos</Text></Row>
+    <Row Tag="LOC_CITY_NAME_OLDONES_KADATH" Language="en_US"><Text>Kadath</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_NYARLATHOTEP_NAME" Language="en_US"><Text>The Thousand Masks</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_NYARLATHOTEP_DESCRIPTION" Language="en_US"><Text>Master of Shadow Cabal and The Dreaming. Gains 30% less Exposure, aligns civilizations more easily, splashes stronger Madness across foreign empires, and unleashes Faceless Heralds upon Awakening.</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_FACELESS_HERALD_NAME" Language="en_US"><Text>Faceless Herald</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_FACELESS_HERALD_DESCRIPTION" Language="en_US"><Text>Swift awakened avatar of Nyarlathotep that traverses ocean and mountains.</Text></Row>
+    <Row Tag="LOC_OLDONES_LORE_PACK_NAME" Language="en_US"><Text>Old Ones Lore Pack</Text></Row>
+    <Row Tag="LOC_OLDONES_LORE_PACK_DESC" Language="en_US"><Text>Select which Elder God lore pack governs preparations, omens, awakening forces, and AI Boss strategy.</Text></Row>
+    <Row Tag="LOC_OLDONES_NETWORK_TITLE" Language="en_US"><Text>Cultist Network &amp; Sites</Text></Row>
+
+    <Row Tag="LOC_PREP_NYAR_CULTIST_NAME" Language="en_US"><Text>Anoint a Mask-Bearer</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_CULTIST_DESC" Language="en_US"><Text>Recruit a hidden Cultist at the lair.</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_DEEP_ONE_NAME" Language="en_US"><Text>Summon a Stalker</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_DEEP_ONE_DESC" Language="en_US"><Text>Spawn a hidden Deep One scout/harvester at the lair.</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_INFILTRATE_NAME" Language="en_US"><Text>Plant a Shadow Lodge</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_INFILTRATE_DESC" Language="en_US"><Text>Select a Cultist next to a foreign city to raise Influence by 1.</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_PHARAOH_MASK_NAME" Language="en_US"><Text>Audience of the Black Pharaoh</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_PHARAOH_MASK_DESC" Language="en_US"><Text>Select a Cultist next to a foreign capital for +25 Leader Sway.</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_DREAM_WEAVE_NAME" Language="en_US"><Text>Broadcast the Crawling Chaos</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_DREAM_WEAVE_DESC" Language="en_US"><Text>Select a Cultist next to a foreign city for +50 Madness (+18 with Theater/Holy Site) and +20 empire resonance.</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_MARK_SITE_NAME" Language="en_US"><Text>Mark Convergence Site</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_MARK_SITE_DESC" Language="en_US"><Text>Mark the water tile under the selected unit for Faceless Herald emergence.</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_DARK_SERMON_NAME" Language="en_US"><Text>Sermon of the Black Wind</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_DARK_SERMON_DESC" Language="en_US"><Text>Gain +16 Dread toward the Summoning Ritual.</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_ABYSSAL_RIFT_NAME" Language="en_US"><Text>Tear an Abyssal Fissure</Text></Row>
+    <Row Tag="LOC_PREP_NYAR_ABYSSAL_RIFT_DESC" Language="en_US"><Text>Open an Abyssal Rift on water (3 Whispers) to drive coastal flooding.</Text></Row>
+
+    <!-- 16 Nyarlathotep Omens -->
+    <Row Tag="LOC_OMEN_NYAR_T1_PLAZA_NAME" Language="en_US"><Text>Impossible Angles in the Plaza</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T1_PLAZA_DESC" Language="en_US"><Text>Masons swear the cobblestones around the city square no longer meet at right angles.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T1_SHOW_NAME" Language="en_US"><Text>The Traveling Polymath</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T1_SHOW_DESC" Language="en_US"><Text>A tall, swarthy showman demonstrates violet sparks and impossible lenses before vanishing at dawn.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T1_SHADOW_NAME" Language="en_US"><Text>Wrong-Way Shadows</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T1_SHADOW_DESC" Language="en_US"><Text>At midday, obelisks cast twin shadows leaning slightly away from the sun.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T1_SCRIBE_NAME" Language="en_US"><Text>The Unseen Scribe</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T1_SCRIBE_DESC" Language="en_US"><Text>Clerks find identical cipher marginalia written in their own handwriting overnight.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T2_ENVOYS_NAME" Language="en_US"><Text>Diplomats Speaking in Unison</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T2_ENVOYS_DESC" Language="en_US"><Text>Foreign ambassadors pause mid-sentence and recite the same three words in perfect chorus.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T2_MASK_NAME" Language="en_US"><Text>The Black Pharaoh's Mask</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T2_MASK_DESC" Language="en_US"><Text>Half a city wakes remembering a golden-striped funerary mask smiling behind their bedroom door.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T2_MAPS_NAME" Language="en_US"><Text>Self-Igniting Charts</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T2_MAPS_DESC" Language="en_US"><Text>Royal archives report border maps curling into ash wherever a certain unknown name is inked.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T2_HUM_NAME" Language="en_US"><Text>The Clockwork Hum</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T2_HUM_DESC" Language="en_US"><Text>Every bell, loom, and harbor crane vibrates to an unseen metronome beneath the streets.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T3_ECLIPSE_NAME" Language="en_US"><Text>The Noon Eclipse</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T3_ECLIPSE_DESC" Language="en_US"><Text>A cold shadow blots out the sun at high noon though astronomers insist the moon is elsewhere.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T3_MOB_NAME" Language="en_US"><Text>Procession of the Faceless</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T3_MOB_DESC" Language="en_US"><Text>Silent crowds march through the capital at midnight wearing smooth blank linen over their faces.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T3_TREATY_NAME" Language="en_US"><Text>The Mirror Treaty</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T3_TREATY_DESC" Language="en_US"><Text>Sealed decrees arrive in every court bearing each ruler's own signet—yet no ruler signed them.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T3_SKYFIRE_NAME" Language="en_US"><Text>Violet Fire Over the Spires</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T3_SKYFIRE_DESC" Language="en_US"><Text>Cold violet meteors rain silently across the night sky without a single sound of thunder.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T4_MASKS_NAME" Language="en_US"><Text>The Thousand Masks Reveal</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T4_MASKS_DESC" Language="en_US"><Text>Advisors, generals, and priests step forward across every continent wearing the same obsidian smile.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T4_BLACKSUN_NAME" Language="en_US"><Text>The Black Sun Rises</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T4_BLACKSUN_DESC" Language="en_US"><Text>Dawn breaks in inverted light as gold-rimmed darkness pours over the horizon.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T4_CROWN_NAME" Language="en_US"><Text>The Shattering of Crowns</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T4_CROWN_DESC" Language="en_US"><Text>Palace stonework splits across every empire as the Crawling Chaos laughs through the marble.</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T4_FINALE_NAME" Language="en_US"><Text>THE CRAWLING CHAOS WALKS</Text></Row>
+    <Row Tag="LOC_OMEN_NYAR_T4_FINALE_DESC" Language="en_US"><Text>Every mask drops at once. Nyarlathotep steps onto the world stage and the Faceless Heralds march.</Text></Row>
   </LocalizedText>
 </GameData>
