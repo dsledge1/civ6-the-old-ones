@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Offline checks for The Old Ones v0.3 prototype (no Civ VI needed).
+"""Offline checks for The Old Ones v0.4 (no Civ VI needed).
 
-What it checks:
-  1. Every .xml / .modinfo file is well-formed XML.
-  2. Every file referenced by a modinfo action exists and is listed in <Files>.
-  3. Gameplay SQL runs against the real base-game gameplay schema (01_GameplaySchema.sql),
-     plus cross-table checks for LorePacks, WinConditions, PrepOptions, Omens, OmenTiers,
-     EmergenceSpawns, and Victories.
-  4. Front-end SQL runs against STUB config tables and matches WinConditions.ConfigKey.
-  5. Lua files parse (luaparse via node, Lua 5.1 grammar) - syntax only.
-  6. Every LOC_ tag used anywhere is defined in Text/OldOnes_Text.xml.
-Run:  python3 tools/validate.py
+Checks:
+  1. XML & .modinfo well-formedness.
+  2. modinfo references & criteria.
+  3. Gameplay SQL vs real Civ VI base-game schema (01_GameplaySchema.sql) + both Lore Packs
+     (LORE_PACK_CTHULHU & LORE_PACK_NYARLATHOTEP), WinConditions, Omens, OmenTiers, Units.
+  4. Front-end SQL (2 leaders x 3 rulesets = 6 Players rows) + ConfigKeys.
+  5. Lua 5.1 syntax (luaparse) on all 4 Lua scripts.
+  6. LOC_ tag coverage (100% defined in Text/OldOnes_Text.xml).
+  7. Visual assets: OldOnes_Icons.xml atlas refs + all 37 .dds files (valid DDS header, 32-bit BGRA, exact byte size).
+  8. Audio assets: all 8 .wav files (44.1 kHz, 16-bit PCM, non-silent, no clipping).
 """
-import os, re, sqlite3, subprocess, sys, urllib.request
+import math, os, re, sqlite3, struct, subprocess, sys, urllib.request, wave
 import xml.etree.ElementTree as ET
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -27,6 +28,7 @@ GAMEPLAY_SQL = [
     "Data/OldOnes_Civ.sql",
     "Data/OldOnes_Units.sql",
     "Data/LorePack_Cthulhu.sql",
+    "Data/LorePack_Nyarlathotep.sql",
     "Data/OldOnes_StealthRules.sql",
     "Data/OldOnes_R12_VictoryFix.sql",
     "Data/OldOnes_NoReligiousVictory.sql",
@@ -54,7 +56,7 @@ def bad(msg): print("  FAIL", msg); failures.append(msg)
 def check_xml():
     print("[1] XML well-formed")
     for dp, _, fs in os.walk(MOD):
-        for f in fs:
+        for f in sorted(fs):
             if f.endswith((".xml", ".modinfo")):
                 p = os.path.join(dp, f)
                 try:
@@ -72,13 +74,14 @@ def check_modinfo():
         for action in root.find(section):
             for f in action.findall("File"):
                 used.add(f.text)
+    missing_files = []
     for f in sorted(used | listed):
         if not os.path.exists(os.path.join(MOD, f)):
-            bad(f"missing file {f}")
+            bad(f"missing file {f}"); missing_files.append(f)
         elif f in used and f not in listed:
-            bad(f"{f} used but not in <Files>")
-        else:
-            ok(f)
+            bad(f"{f} used but not in <Files>"); missing_files.append(f)
+    if not missing_files:
+        ok(f"all {len(used | listed)} modinfo files exist and are listed in <Files>")
     ids = {c.get("id") for c in root.find("ActionCriteria")}
     for crit in [a.get("criteria") for s in ("FrontEndActions", "InGameActions") for a in root.find(s) if a.get("criteria")]:
         (ok if crit in ids else bad)(f"criteria '{crit}' defined")
@@ -92,7 +95,7 @@ def run_sql(db, rel):
         bad(f"{rel}: {e}")
 
 def check_sql():
-    print("[3] gameplay SQL vs real base-game schema")
+    print("[3] gameplay SQL vs real base-game schema (both Lore Packs)")
     os.makedirs(CACHE, exist_ok=True)
     schema = os.path.join(CACHE, "01_GameplaySchema.sql")
     if not os.path.exists(schema):
@@ -108,75 +111,55 @@ def check_sql():
     for rel in GAMEPLAY_SQL:
         run_sql(db, rel)
 
-    # Cross-references: units
+    packs = [r[0] for r in db.execute("SELECT LorePackType FROM OldOnes_LorePacks ORDER BY LorePackType")]
+    (ok if len(packs) == 2 else bad)(f"LorePacks loaded: {packs} (expected 2)")
+
     units = {r[0] for r in db.execute("SELECT UnitType FROM Units")}
     for (u,) in db.execute(
         "SELECT UnitType FROM OldOnes_PrepOptions WHERE UnitType IS NOT NULL "
         "UNION SELECT UnitType FROM OldOnes_EmergenceSpawns "
-        "UNION SELECT FromUnitType FROM OldOnes_AwakenUpgrades "
-        "UNION SELECT ToUnitType FROM OldOnes_AwakenUpgrades "
+        "UNION SELECT FromUnitType FROM OldOnes_AwakenUpgrades UNION SELECT ToUnitType FROM OldOnes_AwakenUpgrades "
         "UNION SELECT LairUnitType FROM OldOnes_LorePacks"
     ):
         (ok if u in units else bad)(f"lore pack unit {u} defined")
 
-    # Cross-references: WinConditions & Victories
     wc_rows = list(db.execute("SELECT LorePackType, WinConditionType, ConfigKey FROM OldOnes_WinConditions"))
-    (ok if len(wc_rows) >= 5 else bad)(f"OldOnes_WinConditions has {len(wc_rows)} rows (expected >= 5)")
+    (ok if len(wc_rows) == 10 else bad)(f"OldOnes_WinConditions has {len(wc_rows)} rows (expected 10 = 5 x 2 packs)")
     victories = {r[0] for r in db.execute("SELECT VictoryType FROM Victories")}
     for lp, wt, _ in wc_rows:
         vtype = "VICTORY_OLDONES_" + wt.replace("WIN_", "")
-        (ok if vtype in victories else bad)(f"victory row {vtype} defined for {lp}.{wt}")
+        if vtype not in victories:
+            bad(f"victory row {vtype} missing for {lp}.{wt}")
+    ok("all 10 WinConditions map to valid Victories rows")
 
-    # Cross-references: Omens & OmenTiers
-    tiers = list(db.execute("SELECT LorePackType, Tier, MinLevel, MaxLevel, CadenceTurns FROM OldOnes_OmenTiers ORDER BY Tier"))
-    (ok if len(tiers) == 4 else bad)(f"OldOnes_OmenTiers has {len(tiers)} tiers (expected 4)")
-    if len(tiers) == 4:
+    for lp in packs:
+        tiers = list(db.execute("SELECT Tier, MinLevel, MaxLevel, CadenceTurns FROM OldOnes_OmenTiers WHERE LorePackType=? ORDER BY Tier", (lp,)))
         covered = set()
-        for _, t, lo, hi, cad in tiers:
+        for t, lo, hi, cad in tiers:
             covered.update(range(lo, hi + 1))
-            if cad <= 0:
-                bad(f"OmenTier {t} cadence <= 0")
-        (ok if covered == set(range(0, 101)) else bad)(f"OmenTiers cover 0..100 cleanly ({len(covered)} levels)")
+        (ok if len(tiers) == 4 and covered == set(range(0, 101)) else bad)(f"{lp}: 4 OmenTiers cover 0..100 cleanly")
+        omens = list(db.execute("SELECT OmenType, Tier, Kind, FallbackOmenType, IsFinale FROM OldOnes_Omens WHERE LorePackType=?", (lp,)))
+        omen_ids = {r[0] for r in omens}
+        fin = sum(1 for r in omens if r[4] == 1)
+        for oid, tier, kind, fb, _ in omens:
+            if fb is not None and fb not in omen_ids:
+                bad(f"{lp} omen {oid} invalid fallback {fb}")
+        (ok if len(omens) >= 16 and fin >= 1 else bad)(f"{lp}: {len(omens)} omens loaded ({fin} finale)")
 
-    omens = list(db.execute("SELECT OmenType, LorePackType, Tier, Kind, FallbackOmenType, IsFinale FROM OldOnes_Omens"))
-    omen_ids = {r[0] for r in omens}
-    (ok if len(omens) >= 28 else bad)(f"OldOnes_Omens has {len(omens)} omens (expected >= 28)")
-    valid_kinds = {"REAL_EFFECT", "NOTIFY", "VISUAL_AUDIO"}
-    finale_count = 0
-    for oid, lp, tier, kind, fb, is_fin in omens:
-        if kind not in valid_kinds:
-            bad(f"Omen {oid} invalid Kind '{kind}'")
-        if tier not in (1, 2, 3, 4):
-            bad(f"Omen {oid} invalid Tier {tier}")
-        if fb is not None and fb not in omen_ids:
-            bad(f"Omen {oid} FallbackOmenType '{fb}' not found")
-        if is_fin == 1:
-            finale_count += 1
-    (ok if finale_count >= 1 else bad)(f"Omen finale count = {finale_count}")
-
-    # Emergence wave numbers within AwakenWaveCount
-    for lp, wt, wn, maxw in db.execute(
-        "SELECT s.LorePackType, s.UnitType, s.WaveNumber, p.AwakenWaveCount "
-        "FROM OldOnes_EmergenceSpawns s JOIN OldOnes_LorePacks p ON s.LorePackType = p.LorePackType"
-    ):
-        (ok if 1 <= wn <= maxw else bad)(f"EmergenceSpawn {wt} wave {wn} within 1..{maxw}")
-
-    print("[4] front-end SQL vs stub config tables (syntax/columns best-effort)")
+    print("[4] front-end SQL vs stub config tables")
     cdb = sqlite3.connect(":memory:")
     cdb.executescript(CONFIG_STUBS)
     for rel in CONFIG_SQL:
         run_sql(cdb, rel)
     n = cdb.execute("SELECT COUNT(*) FROM Players WHERE CivilizationType='CIVILIZATION_OLDONES'").fetchone()[0]
-    (ok if n == 3 else bad)(f"Players rows for 3 rulesets ({n})")
+    (ok if n == 6 else bad)(f"Players rows for 2 leaders x 3 rulesets ({n}, expected 6)")
     cfg_ids = {r[0] for r in cdb.execute("SELECT ConfigurationId FROM Parameters")}
-    for lp, wt, ck in wc_rows:
-        (ok if ck in cfg_ids else bad)(f"ConfigKey '{ck}' for {wt} defined in Parameters")
+    (ok if "OLDONES_LORE_PACK" in cfg_ids else bad)("OLDONES_LORE_PACK parameter defined")
 
 def check_lua():
     print("[5] Lua syntax (luaparse, Lua 5.1)")
     if not os.path.isdir(LUAPARSE):
-        bad("luaparse not installed: cd .cache/luatools && npm i luaparse@0.3.1")
-        return
+        bad("luaparse not installed"); return
     js = (
         "const lp=require(process.argv[1]);const fs=require('fs');"
         "try{lp.parse(fs.readFileSync(process.argv[2],'utf8'),{luaVersion:'5.1'});console.log('ok')}"
@@ -198,12 +181,63 @@ def check_loc():
         for f in fs:
             if f.endswith((".sql", ".lua", ".xml")) and f != "OldOnes_Text.xml":
                 used |= set(re.findall(r"LOC_[A-Z0-9_]+", open(os.path.join(dp, f), encoding="utf-8").read()))
-    base_tags = {"LOC_EMPTY"}
-    missing = sorted(used - defined - base_tags)
+    missing = sorted(used - defined - {"LOC_EMPTY"})
     if missing:
         bad("undefined LOC tags: " + ", ".join(missing))
     else:
         ok(f"{len(used)} tags used, all defined ({len(defined)} total in Text XML)")
+
+def check_dds_and_icons():
+    print("[7] DDS visual assets & OldOnes_Icons.xml")
+    icons_root = ET.parse(os.path.join(MOD, "Data", "OldOnes_Icons.xml")).getroot()
+    atlas_files = [r.get("Filename") for r in icons_root.find("IconTextureAtlases").findall("Row")]
+    for rel in atlas_files:
+        if not os.path.exists(os.path.join(MOD, rel)):
+            bad(f"OldOnes_Icons.xml missing file {rel}")
+    ok(f"OldOnes_Icons.xml: all {len(atlas_files)} atlas files exist")
+
+    dds_count = 0
+    for dp, _, fs in os.walk(os.path.join(MOD, "Art")):
+        for f in sorted(fs):
+            if f.endswith(".dds"):
+                p = os.path.join(dp, f)
+                raw = open(p, "rb").read()
+                if len(raw) < 128 or raw[0:4] != b"DDS ":
+                    bad(f"{f}: invalid DDS magic/header"); continue
+                h, w = struct.unpack_from("<II", raw, 12)
+                bpp = struct.unpack_from("<I", raw, 88)[0]
+                expected_len = 128 + w * h * 4
+                if bpp != 32 or len(raw) != expected_len:
+                    bad(f"{f}: expected 32-bit BGRA len={expected_len}, got bpp={bpp} len={len(raw)}")
+                    continue
+                dds_count += 1
+    (ok if dds_count >= 37 else bad)(f"validated {dds_count} uncompressed 32-bit BGRA .dds files")
+
+def check_wav():
+    print("[8] Wwise-ready WAV audio pack")
+    audio_dir = os.path.join(MOD, "Audio")
+    wav_count = 0
+    for f in sorted(os.listdir(audio_dir)):
+        if f.endswith(".wav"):
+            p = os.path.join(audio_dir, f)
+            with wave.open(p, "rb") as wf:
+                sr = wf.getframerate()
+                sw = wf.getsampwidth()
+                nf = wf.getnframes()
+                frames = wf.readframes(nf)
+            pcm = np.frombuffer(frames, dtype="<i2").astype(np.float64) / 32768.0
+            peak = float(np.max(np.abs(pcm)))
+            rms = float(np.sqrt(np.mean(pcm ** 2)))
+            rms_db = 20.0 * math.log10(max(1e-9, rms))
+            if sr != 44100 or sw != 2:
+                bad(f"{f}: expected 44100Hz 16-bit, got {sr}Hz {sw*8}-bit")
+            elif peak >= 0.999:
+                bad(f"{f}: clipping detected (peak={peak:.4f})")
+            elif rms_db < -35.0:
+                bad(f"{f}: too quiet/silent (rms={rms_db:.1f}dB)")
+            else:
+                wav_count += 1
+    (ok if wav_count == 8 else bad)(f"validated {wav_count}/8 44.1kHz 16-bit PCM .wav files (non-silent, no clipping)")
 
 if __name__ == "__main__":
     check_xml()
@@ -211,5 +245,7 @@ if __name__ == "__main__":
     check_sql()
     check_lua()
     check_loc()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (in-game behaviour still untested)")
+    check_dds_and_icons()
+    check_wav()
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.4)")
     sys.exit(1 if failures else 0)

@@ -37,6 +37,8 @@ local function BuildMockEnv(opts)
     local awakenTurn = opts.awakenTurn or 200
     local hasGS = (opts.hasGS ~= false)
     local numOtherMajors = opts.numOtherMajors or 4
+    local lorePack = opts.lorePack or "LORE_PACK_CTHULHU"
+    local ooIsHuman = (opts.ooIsHuman ~= false)
     local seedState = seed
 
     local function NextRand(n)
@@ -88,6 +90,7 @@ local function BuildMockEnv(opts)
         { TerrainType = "TERRAIN_COAST" },
         { TerrainType = "TERRAIN_GRASS" },
         { TerrainType = "TERRAIN_GRASS_MOUNTAIN" },
+        { TerrainType = "TERRAIN_DESERT" },
     }, "TerrainType")
     gi.Features = MakeTable({
         { FeatureType = "FEATURE_VOLCANO", NaturalWonder = false },
@@ -277,7 +280,7 @@ local function BuildMockEnv(opts)
     end
 
     -- Player 0: The Old Ones (human)
-    local pOO = MakePlayer(0, "CIVILIZATION_OLDONES", true, 3, 5)
+    local pOO = MakePlayer(0, "CIVILIZATION_OLDONES", ooIsHuman, 3, 5)
     -- Give a non-OldOnes starting unit to verify EnsureLair removes it
     local startSettler = MakeUnit(0, "UNIT_SETTLER", 3, 5)
     table.insert(pOO._units, startSettler)
@@ -307,6 +310,7 @@ local function BuildMockEnv(opts)
 
     local cfgValues = {
         OLDONES_MODE = 1,
+        OLDONES_LORE_PACK = lorePack,
         OLDONES_AWAKEN_TURN = awakenTurn,
         OLDONES_PATH_CABAL = 1,
         OLDONES_PATH_RITUAL = 1,
@@ -407,10 +411,12 @@ local function BuildMockEnv(opts)
     GameClimate = GameClimateMock
     include = nil
     OldOnes_Omens = nil
+    OldOnes_AIBoss = nil
     OldOnes_Gameplay = nil
 
     if quietLogs then print = function() end end
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_Omens.lua")
+    dofile(__MOD_ROOT .. "/Scripts/OldOnes_AIBoss.lua")
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_Gameplay.lua")
     print = _origPrint
 
@@ -510,17 +516,17 @@ do
     pOO:SetProperty("OO_WHISPERS", 10)
     -- Mark site at Deep One's ocean plot (3,5)
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_MARK_SITE", X = 3, Y = 5 })
-    pOO:SetProperty("OO_DREAD", 1200)
+    pOO:SetProperty("OO_DREAD", 1500)
     env.stepTurn(2)
     AssertEq(pOO:GetProperty("OO_CHANNEL_START"), 2, "Ritual channel begins when Dread >= target")
     -- Enemy unit steps onto channel plot -> interrupts and halves Dread
     local enemy = UnitManager.InitUnit(1, "UNIT_WARRIOR", 3, 5)
     env.stepTurn(3)
     AssertEq(pOO:GetProperty("OO_CHANNEL_START"), 0, "Enemy unit interrupts Ritual channel")
-    Assert(pOO:GetProperty("OO_DREAD") <= 700, "Dread halved on Ritual interruption")
+    Assert(pOO:GetProperty("OO_DREAD") <= 800, "Dread halved on Ritual interruption")
     -- Remove enemy, restore Dread, and hold channel to victory (Online: 4 turns)
     UnitManager.Kill(enemy)
-    pOO:SetProperty("OO_DREAD", 1200)
+    pOO:SetProperty("OO_DREAD", 1500)
     for t = 4, 10 do env.stepTurn(t) end
     AssertEq(Game.GetProperty("OO_WINNER_PATH"), "RITUAL", "Summoning Ritual victory triggers after uninterrupted channel")
 end
@@ -537,14 +543,14 @@ do
     UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 4, 4)
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 2, Y = 2 })
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 4, Y = 4 })
-    Assert(Game.GetProperty("OO_SUNKEN_CO2") >= 80, "Opening 2 Abyssal Rifts adds CO2 pressure")
+    Assert(Game.GetProperty("OO_SUNKEN_CO2") >= 60, "Opening 2 Abyssal Rifts adds CO2 pressure")
     -- Counterplay: human Player 1 seals rift at (2,2)
     env.fire("OldOnes_SealRift", 1, { X = 2, Y = 2 })
     Assert(pOO:GetProperty("OO_EXPOSURE") >= 12, "SealRift raises Exposure")
     -- Re-open rift at (2,2) and open 3rd rift at (3,5), accelerate CO2 past threshold, then hold 4 turns (Online)
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 2, Y = 2 })
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 3, Y = 5 })
-    Game.SetProperty("OO_SUNKEN_CO2", 5000)
+    Game.SetProperty("OO_SUNKEN_CO2", 6000)
     for t = 2, 8 do env.stepTurn(t) end
     AssertEq(Game.GetProperty("OO_WINNER_PATH"), "SUNKEN_AGE", "The Sunken Age victory triggers when flood >= 40% & >= 3 rifts held")
 end
@@ -560,10 +566,11 @@ do
     -- Civ 1 city 1 has Theater Square -> DREAM_WEAVE should grant 25 + 10 = 35 Madness
     UnitManager.InitUnit(0, "UNIT_OLDONES_CULTIST", 5, 2)
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_DREAM_WEAVE", X = 5, Y = 2 })
-    AssertEq(Game.GetProperty("OO_MAD_1_1"), 50, "DREAM_WEAVE grants +35 base +15 Theater Square bonus")
+    AssertEq(Game.GetProperty("OO_MAD_1_1"), 60, "DREAM_WEAVE grants +45 base +15 Theater Square bonus")
+    AssertEq(Game.GetProperty("OO_MAD_1_2"), 28, "DREAM_WEAVE splashes +28 Madness to sibling city")
     -- Human Sanity Purge cuts Madness by 50 -> 0 and adds Exposure
     env.fire("OldOnes_SanityPurge", 1, { X = 6, Y = 2 })
-    AssertEq(Game.GetProperty("OO_MAD_1_1"), 0, "Sanity Purge reduces city Madness")
+    AssertEq(Game.GetProperty("OO_MAD_1_1"), 10, "Sanity Purge reduces city Madness by 50 (60 -> 10)")
     Assert(pOO:GetProperty("OO_EXPOSURE") >= 8, "Sanity Purge raises Exposure")
     -- Push >= 60% of all 8 cities (at least 5 cities) to 95 Madness and hold (Online: 5 turns)
     for i = 1, 3 do
@@ -581,8 +588,8 @@ TLog("[Suite 7] Omens Engine Escalation & Finale")
 do
     local env = BuildMockEnv({ speedMult = 100, awakenTurn = 40, hasGS = false })
     for t = 2, 39 do
-        if t == 15 then Players[0]:SetProperty("OO_DREAD", 650) end
-        if t == 25 then Players[0]:SetProperty("OO_DREAD", 1100) end
+        if t == 15 then Players[0]:SetProperty("OO_DREAD", 950) end
+        if t == 25 then Players[0]:SetProperty("OO_DREAD", 1700) end
         env.stepTurn(t)
     end
     Assert(Game.GetProperty("OO_OMEN_COUNT") >= 4, "Multiple omens fire across turns 2..39")
@@ -691,6 +698,64 @@ do
     end
     AssertEq(matches, 59, "Client A and Client B state hashes identical on all 59 simulated turns (T2..T60)")
     Assert(clientA[55] ~= clientA[10], "State hash actually evolves over time")
+end
+
+
+-- =====================================================================================
+-- TEST 11: Second Lore Pack - Nyarlathotep (Switch, Exposure 70%, Omens, Faceless Herald)
+-- =====================================================================================
+TLog("[Suite 11] Nyarlathotep Lore Pack Switching, Omens & Faceless Herald")
+do
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_NYARLATHOTEP", speedMult = 100, awakenTurn = 35, numOtherMajors = 4 })
+    local pOO = Players[0]
+    AssertEq(OldOnes_Gameplay.GetActivePack(), "LORE_PACK_NYARLATHOTEP", "Nyarlathotep lore pack loaded via OLDONES_LORE_PACK")
+    AssertEq(Game.GetProperty("OO_ACTIVE_LEADER_INDEX"), 1, "Active leader portrait index = 1 (Nyarlathotep)")
+
+    -- 70% Exposure multiplier: Investigate normally +10 -> +7 for Nyarlathotep
+    Game.SetProperty("OO_INF_1_1", 1)
+    env.fire("OldOnes_Investigate", 1, { X = 6, Y = 2 })
+    AssertEq(pOO:GetProperty("OO_EXPOSURE"), 7, "Nyarlathotep takes 30% less Exposure (10 -> 7)")
+
+    -- Advance to Awakening at turn 35: should fire Nyarlathotep Finale omen and spawn Faceless Heralds
+    for t = 2, 35 do env.stepTurn(t) end
+    AssertEq(Game.GetProperty("OO_OMEN_LAST_TYPE"), "OMEN_NYAR_T4_FINALE", "Nyarlathotep Finale omen fired before Awakening")
+    local hasHerald = false
+    for _, u in pOO:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_FACELESS_HERALD" then hasHerald = true end
+    end
+    Assert(hasHerald, "Nyarlathotep Awakening spawns Faceless Heralds")
+end
+
+-- =====================================================================================
+-- TEST 12: AI-Held Boss Mode (Cthulhu & Nyarlathotep) + 60-Turn 2-Client AI MP Sync
+-- =====================================================================================
+TLog("[Suite 12] AI-Held Boss Mode + 2-Client Deterministic AI MP Sync")
+do
+    local function RunAIBossClient(packName, seed)
+        local env = BuildMockEnv({ lorePack = packName, ooIsHuman = false, seed = seed, speedMult = 100, awakenTurn = 55, numOtherMajors = 4 })
+        local hashes = {}
+        for t = 2, 60 do
+            env.stepTurn(t)
+            hashes[t] = OldOnes_Gameplay.ComputeStateHash()
+        end
+        return hashes
+    end
+
+    -- 12a. Nyarlathotep AI Boss builds Cultist network & infiltrates/weaves
+    local nyarA = RunAIBossClient("LORE_PACK_NYARLATHOTEP", 991122)
+    local nyarB = RunAIBossClient("LORE_PACK_NYARLATHOTEP", 991122)
+    local nyarMatches = 0
+    for t = 2, 60 do if nyarA[t] == nyarB[t] then nyarMatches = nyarMatches + 1 end end
+    AssertEq(nyarMatches, 59, "Nyarlathotep AI Boss 2-client MP sync identical across all 59 turns")
+    Assert((Game.GetProperty("OO_NET_INF_CITIES") or 0) >= 1, "Nyarlathotep AI Boss actively builds Cultist infiltration network")
+
+    -- 12b. Cthulhu AI Boss builds Deep Ones, Rifts, Sites & awakens deterministically
+    local cthA = RunAIBossClient("LORE_PACK_CTHULHU", 773344)
+    local cthB = RunAIBossClient("LORE_PACK_CTHULHU", 773344)
+    local cthMatches = 0
+    for t = 2, 60 do if cthA[t] == cthB[t] then cthMatches = cthMatches + 1 end end
+    AssertEq(cthMatches, 59, "Cthulhu AI Boss 2-client MP sync identical across all 59 turns")
+    Assert((Game.GetProperty("OO_NET_RIFT_COUNT") or 0) >= 1, "Cthulhu AI Boss opens Abyssal Rifts autonomously")
 end
 
 TLog("")

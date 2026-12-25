@@ -17,6 +17,7 @@ GAMEPLAY_SQL = [
     "Data/OldOnes_Civ.sql",
     "Data/OldOnes_Units.sql",
     "Data/LorePack_Cthulhu.sql",
+    "Data/LorePack_Nyarlathotep.sql",
     "Data/OldOnes_StealthRules.sql",
     "Data/OldOnes_R12_VictoryFix.sql",
     "Data/OldOnes_NoReligiousVictory.sql",
