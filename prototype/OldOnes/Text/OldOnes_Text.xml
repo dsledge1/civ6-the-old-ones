@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- English text for The Old Ones prototype. Loaded in both front end and in game. -->
+<!-- English text for The Old Ones v0.3 prototype. Loaded in both front end and in game. -->
 <GameData>
   <LocalizedText>
     <Row Tag="LOC_CIVILIZATION_OLDONES_NAME" Language="en_US"><Text>The Old Ones</Text></Row>
@@ -7,19 +7,20 @@
     <Row Tag="LOC_CIVILIZATION_OLDONES_ADJECTIVE" Language="en_US"><Text>Eldritch</Text></Row>
     <Row Tag="LOC_LEADER_OLDONES_CTHULHU_NAME" Language="en_US"><Text>Cthulhu</Text></Row>
     <Row Tag="LOC_LOREPACK_CTHULHU_NAME" Language="en_US"><Text>The Sleeper of R'lyeh</Text></Row>
+    <Row Tag="LOC_LORE_PACK_CTHULHU_NAME" Language="en_US"><Text>The Sleeper of R'lyeh</Text></Row>
     <Row Tag="LOC_CITY_NAME_OLDONES_RLYEH" Language="en_US"><Text>R'lyeh</Text></Row>
     <Row Tag="LOC_CITY_NAME_OLDONES_YHANTHLEI" Language="en_US"><Text>Y'ha-nthlei</Text></Row>
     <Row Tag="LOC_CITY_NAME_OLDONES_INNSMOUTH" Language="en_US"><Text>Innsmouth</Text></Row>
     <Row Tag="LOC_TRAIT_CIVILIZATION_OLDONES_NAME" Language="en_US"><Text>That Is Not Dead</Text></Row>
     <Row Tag="LOC_TRAIT_CIVILIZATION_OLDONES_DESCRIPTION" Language="en_US"><Text>Begins hidden beneath the sea with no city. Cannot be met, traded with or ranked until the Awakening. Every few turns, choose a preparation.</Text></Row>
     <Row Tag="LOC_TRAIT_LEADER_OLDONES_CTHULHU_NAME" Language="en_US"><Text>Dead Cthulhu Waits Dreaming</Text></Row>
-    <Row Tag="LOC_TRAIT_LEADER_OLDONES_CTHULHU_DESCRIPTION" Language="en_US"><Text>Win by Shadow Cabal (a hidden Concord of world leaders), the Summoning ritual, or Conquest after the Awakening. On the Awakening turn R'lyeh rises, Spawn emerge at every prepared site, storms and floods strike coastal cities, and the Old Ones are at war with everyone.</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_CTHULHU_DESCRIPTION" Language="en_US"><Text>Pursue five data-driven paths to dominion: Shadow Cabal, Summoning Ritual, Conquest, The Sunken Age, or The Dreaming. On the Awakening turn R'lyeh rises, waves of Spawn emerge at prepared sites, global catastrophes strike, and permanent war begins.</Text></Row>
     <Row Tag="LOC_UNIT_OLDONES_LAIR_NAME" Language="en_US"><Text>Sunken R'lyeh</Text></Row>
     <Row Tag="LOC_UNIT_OLDONES_LAIR_DESCRIPTION" Language="en_US"><Text>The hidden lair. While it endures, the Old Ones cannot be eliminated.</Text></Row>
     <Row Tag="LOC_UNIT_OLDONES_DEEP_ONE_NAME" Language="en_US"><Text>Deep One</Text></Row>
     <Row Tag="LOC_UNIT_OLDONES_DEEP_ONE_DESCRIPTION" Language="en_US"><Text>Hidden. Moves through ocean and mountains.</Text></Row>
     <Row Tag="LOC_UNIT_OLDONES_CULTIST_NAME" Language="en_US"><Text>Cultist</Text></Row>
-    <Row Tag="LOC_UNIT_OLDONES_CULTIST_DESCRIPTION" Language="en_US"><Text>Hidden servant who spreads dreams of R'lyeh.</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_CULTIST_DESCRIPTION" Language="en_US"><Text>Hidden servant who spreads dreams and madness of R'lyeh.</Text></Row>
     <Row Tag="LOC_UNIT_OLDONES_SPAWN_NAME" Language="en_US"><Text>Spawn of Cthulhu</Text></Row>
     <Row Tag="LOC_UNIT_OLDONES_SPAWN_DESCRIPTION" Language="en_US"><Text>Awakened horror.</Text></Row>
     <Row Tag="LOC_UNIT_OLDONES_STAR_SPAWN_NAME" Language="en_US"><Text>Star-Spawn</Text></Row>
@@ -28,32 +29,150 @@
     <Row Tag="LOC_ABILITY_OLDONES_HIDDEN_DESCRIPTION" Language="en_US"><Text>Hidden from units more than 1 tile away.</Text></Row>
     <Row Tag="LOC_ABILITY_OLDONES_DEEP_MOVEMENT_NAME" Language="en_US"><Text>Paths Below</Text></Row>
     <Row Tag="LOC_ABILITY_OLDONES_DEEP_MOVEMENT_DESCRIPTION" Language="en_US"><Text>Can enter ocean and mountain tiles. Ignores terrain and embark costs.</Text></Row>
+    <Row Tag="LOC_TECH_OLDONES_MARK_NAME" Language="en_US"><Text>The Mark</Text></Row>
+
+    <!-- Prep Options -->
     <Row Tag="LOC_PREP_CTHULHU_DEEP_ONE_NAME" Language="en_US"><Text>Call a Deep One</Text></Row>
     <Row Tag="LOC_PREP_CTHULHU_DEEP_ONE_DESC" Language="en_US"><Text>A hidden Deep One rises at the lair.</Text></Row>
     <Row Tag="LOC_PREP_CTHULHU_CULTIST_NAME" Language="en_US"><Text>Recruit a Cultist</Text></Row>
-    <Row Tag="LOC_PREP_CTHULHU_CULTIST_DESC" Language="en_US"><Text>A hidden Cultist appears at the lair. Cultists build the Shadow Cabal.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_CULTIST_DESC" Language="en_US"><Text>A hidden Cultist appears at the lair. Cultists build the Shadow Cabal and weave Madness.</Text></Row>
     <Row Tag="LOC_PREP_CTHULHU_SITE_NAME" Language="en_US"><Text>Prepare Emergence Site</Text></Row>
     <Row Tag="LOC_PREP_CTHULHU_SITE_DESC" Language="en_US"><Text>Mark the water tile under the selected unit. Spawn will emerge here at the Awakening.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_MARK_SITE_NAME" Language="en_US"><Text>Prepare Emergence Site</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_MARK_SITE_DESC" Language="en_US"><Text>Mark the water tile under the selected unit. Spawn emerge here in waves at the Awakening.</Text></Row>
     <Row Tag="LOC_PREP_CTHULHU_DREAMS_NAME" Language="en_US"><Text>Send Dreams</Text></Row>
-    <Row Tag="LOC_PREP_CTHULHU_DREAMS_DESC" Language="en_US"><Text>+10 Dread. Dread feeds the Summoning ritual and the strength of the Awakening.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_DREAMS_DESC" Language="en_US"><Text>+15 Dread. Dread feeds the Summoning ritual and extra Awakening Spawn.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_INFILTRATE_NAME" Language="en_US"><Text>Infiltrate a City</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_INFILTRATE_DESC" Language="en_US"><Text>Select a Cultist next to a foreign city. Influence rises by 1 (max 3), paying Dread and spreading Madness.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_LEADER_DREAM_NAME" Language="en_US"><Text>Whisper to a Leader</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_LEADER_DREAM_DESC" Language="en_US"><Text>Select a Cultist next to a foreign capital. +15 leader Sway for that civilization (fades 1 per turn, max 30).</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_ABYSSAL_RIFT_NAME" Language="en_US"><Text>Open Abyssal Rift</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_ABYSSAL_RIFT_DESC" Language="en_US"><Text>Select a unit on water (2 Whispers). Opens an Abyssal Rift that accelerates sea-level rise and coastal flooding toward The Sunken Age.</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_DREAM_WEAVE_NAME" Language="en_US"><Text>Weave the Dream</Text></Row>
+    <Row Tag="LOC_PREP_CTHULHU_DREAM_WEAVE_DESC" Language="en_US"><Text>Select a Cultist next to a foreign city. +25 Madness (+10 extra if the city has a Theater Square or Holy Site).</Text></Row>
+
+    <!-- Setup Parameters -->
     <Row Tag="LOC_OLDONES_MODE_NAME" Language="en_US"><Text>The Old Ones</Text></Row>
     <Row Tag="LOC_OLDONES_MODE_DESC" Language="en_US"><Text>Enable The Old Ones game mode rules (land scouts can no longer reveal hidden units).</Text></Row>
     <Row Tag="LOC_OLDONES_AWAKEN_TURN_NAME" Language="en_US"><Text>Awakening Turn (Standard speed)</Text></Row>
     <Row Tag="LOC_OLDONES_AWAKEN_TURN_DESC" Language="en_US"><Text>The turn on which the Old Ones awaken at Standard speed. Scaled automatically by game speed (Online halves it).</Text></Row>
-    <Row Tag="LOC_OLDONES_PANEL_TITLE" Language="en_US"><Text>Preparations</Text></Row>
-    <Row Tag="LOC_TECH_OLDONES_MARK_NAME" Language="en_US"><Text>The Mark</Text></Row>
-    <Row Tag="LOC_PREP_CTHULHU_INFILTRATE_NAME" Language="en_US"><Text>Infiltrate a City</Text></Row>
-    <Row Tag="LOC_PREP_CTHULHU_INFILTRATE_DESC" Language="en_US"><Text>Select a Cultist standing next to a foreign city. That city's influence rises by 1 (max 3). Influenced cities pay Dread each turn and raise that civilization's Sway.</Text></Row>
-    <Row Tag="LOC_PREP_CTHULHU_LEADER_DREAM_NAME" Language="en_US"><Text>Whisper to a Leader</Text></Row>
-    <Row Tag="LOC_PREP_CTHULHU_LEADER_DREAM_DESC" Language="en_US"><Text>Select a Cultist next to a foreign capital. +15 leader Sway for that civilization (fades 1 per turn, max 30).</Text></Row>
     <Row Tag="LOC_OLDONES_PATH_CABAL_NAME" Language="en_US"><Text>Old Ones path: Shadow Cabal</Text></Row>
     <Row Tag="LOC_OLDONES_PATH_CABAL_DESC" Language="en_US"><Text>Allow the Old Ones to win by quietly aligning most world leaders without ever awakening.</Text></Row>
     <Row Tag="LOC_OLDONES_PATH_RITUAL_NAME" Language="en_US"><Text>Old Ones path: Summoning</Text></Row>
-    <Row Tag="LOC_OLDONES_PATH_RITUAL_DESC" Language="en_US"><Text>Allow the Old Ones to win by gathering Dread and completing the ritual.</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_RITUAL_DESC" Language="en_US"><Text>Allow the Old Ones to win by gathering Dread and completing the interruptible ritual.</Text></Row>
     <Row Tag="LOC_OLDONES_PATH_CONQUEST_NAME" Language="en_US"><Text>Old Ones path: Conquest</Text></Row>
-    <Row Tag="LOC_OLDONES_PATH_CONQUEST_DESC" Language="en_US"><Text>Allow the Old Ones to win by conquest after the Awakening.</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_CONQUEST_DESC" Language="en_US"><Text>Allow the Old Ones to win by holding half of all original capitals after Awakening.</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_SUNKEN_AGE_NAME" Language="en_US"><Text>Old Ones path: The Sunken Age</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_SUNKEN_AGE_DESC" Language="en_US"><Text>Allow the Old Ones to win by opening Abyssal Rifts and drowning the world's coastlines.</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_DREAMING_NAME" Language="en_US"><Text>Old Ones path: The Dreaming</Text></Row>
+    <Row Tag="LOC_OLDONES_PATH_DREAMING_DESC" Language="en_US"><Text>Allow the Old Ones to win by saturating foreign cities with eldritch Madness until the world dreams as one.</Text></Row>
+    <Row Tag="LOC_OLDONES_OMENS_ENABLED_NAME" Language="en_US"><Text>Escalating Omens</Text></Row>
+    <Row Tag="LOC_OLDONES_OMENS_ENABLED_DESC" Language="en_US"><Text>Enable the 4-tier Omens engine that warns other civilizations as the Old Ones grow stronger.</Text></Row>
+    <Row Tag="LOC_OLDONES_R12_MITIGATION_NAME" Language="en_US"><Text>R12 Domination/Culture Protection</Text></Row>
+    <Row Tag="LOC_OLDONES_R12_MITIGATION_DESC" Language="en_US"><Text>Exclude unawakened hidden Old Ones from non-Old-Ones Domination and Culture victory checks until R'lyeh rises.</Text></Row>
     <Row Tag="LOC_OLDONES_NO_RELIGIOUS_NAME" Language="en_US"><Text>Disable Religious victory</Text></Row>
     <Row Tag="LOC_OLDONES_NO_RELIGIOUS_DESC" Language="en_US"><Text>Turns the Religious victory off by default (recommended with The Old Ones).</Text></Row>
+
+    <!-- Win Conditions & Victories -->
+    <Row Tag="LOC_WIN_CABAL_NAME" Language="en_US"><Text>Shadow Cabal</Text></Row>
+    <Row Tag="LOC_WIN_CABAL_DESC" Language="en_US"><Text>Align 75% of living major civilizations at 70+ Sway with Exposure below 60 for 10 turns without awakening.</Text></Row>
+    <Row Tag="LOC_WIN_RITUAL_NAME" Language="en_US"><Text>Summoning Ritual</Text></Row>
+    <Row Tag="LOC_WIN_RITUAL_DESC" Language="en_US"><Text>Accumulate Dread and hold an 8-turn ritual channel at a prepared site without enemy interruption.</Text></Row>
+    <Row Tag="LOC_WIN_CONQUEST_NAME" Language="en_US"><Text>Conquest of the Deep</Text></Row>
+    <Row Tag="LOC_WIN_CONQUEST_DESC" Language="en_US"><Text>After Awakening, conquer and hold at least half of all original capitals.</Text></Row>
+    <Row Tag="LOC_WIN_SUNKEN_AGE_NAME" Language="en_US"><Text>The Sunken Age</Text></Row>
+    <Row Tag="LOC_WIN_SUNKEN_AGE_DESC" Language="en_US"><Text>Open Abyssal Rifts to flood 40% of coastal tiles while maintaining at least 2 active Rifts for 8 turns.</Text></Row>
+    <Row Tag="LOC_WIN_DREAMING_NAME" Language="en_US"><Text>The Dreaming</Text></Row>
+    <Row Tag="LOC_WIN_DREAMING_DESC" Language="en_US"><Text>Push 60% of foreign cities to 75+ Madness simultaneously for 10 turns.</Text></Row>
+
+    <Row Tag="LOC_VICTORY_OLDONES_CABAL_NAME" Language="en_US"><Text>Shadow Cabal Victory</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_CABAL_BLURB" Language="en_US"><Text>The thrones of the world kneel in secret to the Sleeper beneath the waves.</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_RITUAL_NAME" Language="en_US"><Text>Summoning Victory</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_RITUAL_BLURB" Language="en_US"><Text>The stars are right. The Great Old One walks the earth.</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_CONQUEST_NAME" Language="en_US"><Text>Abyssal Conquest Victory</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_CONQUEST_BLURB" Language="en_US"><Text>The great capitals of humankind have fallen into the tide.</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_SUNKEN_AGE_NAME" Language="en_US"><Text>The Sunken Age Victory</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_SUNKEN_AGE_BLURB" Language="en_US"><Text>The oceans have reclaimed the shore; the world belongs to the deep.</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_DREAMING_NAME" Language="en_US"><Text>The Dreaming Victory</Text></Row>
+    <Row Tag="LOC_VICTORY_OLDONES_DREAMING_BLURB" Language="en_US"><Text>Every waking mind now shares the impossible geometry of R'lyeh.</Text></Row>
+
+    <!-- UI Panel & Counterplay -->
+    <Row Tag="LOC_OLDONES_PANEL_TITLE" Language="en_US"><Text>Preparations</Text></Row>
     <Row Tag="LOC_OLDONES_INVESTIGATE_BUTTON" Language="en_US"><Text>Investigate selected city</Text></Row>
+    <Row Tag="LOC_OLDONES_SANITY_PURGE_BUTTON" Language="en_US"><Text>Sanity Purge selected city</Text></Row>
+    <Row Tag="LOC_OLDONES_SEAL_RIFT_BUTTON" Language="en_US"><Text>Seal Abyssal Rift (selected tile)</Text></Row>
+    <Row Tag="LOC_OLDONES_AWAKEN_BANNER_TITLE" Language="en_US"><Text>R'LYEH HAS RISEN</Text></Row>
+    <Row Tag="LOC_OLDONES_AWAKEN_BANNER_BODY" Language="en_US"><Text>The stars are right. Ancient horrors surge from the abyssal trenches, and every nation stands at permanent war.</Text></Row>
+
+    <!-- Omen Tiers -->
+    <Row Tag="LOC_OMEN_TIER_1_NAME" Language="en_US"><Text>Tier I: Whispers</Text></Row>
+    <Row Tag="LOC_OMEN_TIER_2_NAME" Language="en_US"><Text>Tier II: Portents</Text></Row>
+    <Row Tag="LOC_OMEN_TIER_3_NAME" Language="en_US"><Text>Tier III: Ruptures</Text></Row>
+    <Row Tag="LOC_OMEN_TIER_4_NAME" Language="en_US"><Text>Tier IV: The Rising</Text></Row>
+
+    <!-- 30 Cthulhu Omens -->
+    <Row Tag="LOC_OMEN_T1_TREMOR_NAME" Language="en_US"><Text>Faint Subsea Tremor</Text></Row>
+    <Row Tag="LOC_OMEN_T1_TREMOR_DESC" Language="en_US"><Text>Glassware rattles in coastal homes as a low vibration rolls up from the ocean floor.</Text></Row>
+    <Row Tag="LOC_OMEN_T1_DEAD_FISH_NAME" Language="en_US"><Text>Silver Tide of Dead Fish</Text></Row>
+    <Row Tag="LOC_OMEN_T1_DEAD_FISH_DESC" Language="en_US"><Text>Thousands of deep-water fish wash ashore untouched by predators, briefly souring coastal catches.</Text></Row>
+    <Row Tag="LOC_OMEN_T1_BIRDS_FLEE_NAME" Language="en_US"><Text>Empty Skies Over the Coast</Text></Row>
+    <Row Tag="LOC_OMEN_T1_BIRDS_FLEE_DESC" Language="en_US"><Text>Gulls, terns, and shorebirds abandon the harbors overnight and fly far inland.</Text></Row>
+    <Row Tag="LOC_OMEN_T1_ODD_DREAMS_NAME" Language="en_US"><Text>Shared Fever Dreams</Text></Row>
+    <Row Tag="LOC_OMEN_T1_ODD_DREAMS_DESC" Language="en_US"><Text>Poets and dockworkers wake sketching the same cyclopean green spires beneath black water.</Text></Row>
+    <Row Tag="LOC_OMEN_T1_DRIFTWOOD_NAME" Language="en_US"><Text>Carved Driftwood</Text></Row>
+    <Row Tag="LOC_OMEN_T1_DRIFTWOOD_DESC" Language="en_US"><Text>Barnacle-crusted timber bearing impossible angles washes onto the beaches.</Text></Row>
+    <Row Tag="LOC_OMEN_T1_SILENT_TIDE_NAME" Language="en_US"><Text>The Breathless Tide</Text></Row>
+    <Row Tag="LOC_OMEN_T1_SILENT_TIDE_DESC" Language="en_US"><Text>For an entire afternoon the surf goes dead flat, like oil over a sunken mirror.</Text></Row>
+    <Row Tag="LOC_OMEN_T1_COMPASS_SPIN_NAME" Language="en_US"><Text>Wandering Needles</Text></Row>
+    <Row Tag="LOC_OMEN_T1_COMPASS_SPIN_DESC" Language="en_US"><Text>Navigators report compass needles swinging steadily toward an empty patch of open ocean.</Text></Row>
+    <Row Tag="LOC_OMEN_T1_WHALE_SONG_NAME" Language="en_US"><Text>Dirge Beneath the Hull</Text></Row>
+    <Row Tag="LOC_OMEN_T1_WHALE_SONG_DESC" Language="en_US"><Text>Crews hear a slow, rhythmic thrumming through ship timbers—too deep to belong to any whale.</Text></Row>
+
+    <Row Tag="LOC_OMEN_T2_RIVER_BACK_NAME" Language="en_US"><Text>The River Runs Backwards</Text></Row>
+    <Row Tag="LOC_OMEN_T2_RIVER_BACK_DESC" Language="en_US"><Text>Crowds gather in dread as a major river reverses its current for three hours under a cloudless sky.</Text></Row>
+    <Row Tag="LOC_OMEN_T2_EARTHQUAKE_NAME" Language="en_US"><Text>Coastal Earthquake</Text></Row>
+    <Row Tag="LOC_OMEN_T2_EARTHQUAKE_DESC" Language="en_US"><Text>A sharp tremor cracks stonework and damages outlying improvements near the shore.</Text></Row>
+    <Row Tag="LOC_OMEN_T2_STRANGE_FOG_NAME" Language="en_US"><Text>The Pale Sea-Fog</Text></Row>
+    <Row Tag="LOC_OMEN_T2_STRANGE_FOG_DESC" Language="en_US"><Text>A cold, luminous mist rolls inland against the wind, muffling sound and unnerving sentries.</Text></Row>
+    <Row Tag="LOC_OMEN_T2_CITY_GRAFFITI_NAME" Language="en_US"><Text>Chalk Sigils at Dawn</Text></Row>
+    <Row Tag="LOC_OMEN_T2_CITY_GRAFFITI_DESC" Language="en_US"><Text>Streets and granaries wake covered in wet-salt spirals and whispered names no scholar recognizes.</Text></Row>
+    <Row Tag="LOC_OMEN_T2_SUNKEN_BELLS_NAME" Language="en_US"><Text>Bells Beneath the Surf</Text></Row>
+    <Row Tag="LOC_OMEN_T2_SUNKEN_BELLS_DESC" Language="en_US"><Text>Watchmen hear bronze bells tolling steadily from miles beyond the harbor bar.</Text></Row>
+    <Row Tag="LOC_OMEN_T2_CULT_RUMORS_NAME" Language="en_US"><Text>Whispers of a Secret Concord</Text></Row>
+    <Row Tag="LOC_OMEN_T2_CULT_RUMORS_DESC" Language="en_US"><Text>Magistrates intercept coded letters hinting that prominent merchants answer to an unseen lodge.</Text></Row>
+    <Row Tag="LOC_OMEN_T2_LIGHTHOUSE_NAME" Language="en_US"><Text>Abandoned Lighthouses</Text></Row>
+    <Row Tag="LOC_OMEN_T2_LIGHTHOUSE_DESC" Language="en_US"><Text>Keepers vanish from three coastal beacons with their lamps still trimmed and logbooks ending mid-sentence.</Text></Row>
+    <Row Tag="LOC_OMEN_T2_BLACK_CORAL_NAME" Language="en_US"><Text>Black Coral Bloom</Text></Row>
+    <Row Tag="LOC_OMEN_T2_BLACK_CORAL_DESC" Language="en_US"><Text>Warm vents open along the continental shelf, accelerating the rise of the sea.</Text></Row>
+
+    <Row Tag="LOC_OMEN_T3_STARS_SHIFT_NAME" Language="en_US"><Text>The Constellations Drift</Text></Row>
+    <Row Tag="LOC_OMEN_T3_STARS_SHIFT_DESC" Language="en_US"><Text>Astronomers insist the southern stars have moved out of alignment as strange meteors streak the night.</Text></Row>
+    <Row Tag="LOC_OMEN_T3_DREAM_LEAK_NAME" Language="en_US"><Text>The Sleeper Speaks</Text></Row>
+    <Row Tag="LOC_OMEN_T3_DREAM_LEAK_DESC" Language="en_US"><Text>Official dispatches arrive bearing unauthored postscripts: "In his house at R'lyeh, dead Cthulhu waits dreaming."</Text></Row>
+    <Row Tag="LOC_OMEN_T3_ROGUE_STORM_NAME" Language="en_US"><Text>Cyclone Out of Season</Text></Row>
+    <Row Tag="LOC_OMEN_T3_ROGUE_STORM_DESC" Language="en_US"><Text>A violent vortex forms over calm waters and slams the coastline without warning.</Text></Row>
+    <Row Tag="LOC_OMEN_T3_TIDE_SYNC_NAME" Language="en_US"><Text>The Unbound Tides</Text></Row>
+    <Row Tag="LOC_OMEN_T3_TIDE_SYNC_DESC" Language="en_US"><Text>High water arrives four hours early across every ocean simultaneously, swelling coastal lowlands.</Text></Row>
+    <Row Tag="LOC_OMEN_T3_LOST_FLEET_NAME" Language="en_US"><Text>Ghost Ships of the Shelf</Text></Row>
+    <Row Tag="LOC_OMEN_T3_LOST_FLEET_DESC" Language="en_US"><Text>Merchantmen drift into port with sails set, tea warm on the table, and not a soul aboard.</Text></Row>
+    <Row Tag="LOC_OMEN_T3_RIFT_BOIL_NAME" Language="en_US"><Text>The Boiling Trench</Text></Row>
+    <Row Tag="LOC_OMEN_T3_RIFT_BOIL_DESC" Language="en_US"><Text>Columns of sulfurous steam erupt from the deep ocean, driving sea levels higher.</Text></Row>
+    <Row Tag="LOC_OMEN_T3_CITY_RENAMED_NAME" Language="en_US"><Text>The Old Name Returns</Text></Row>
+    <Row Tag="LOC_OMEN_T3_CITY_RENAMED_DESC" Language="en_US"><Text>Citizens casually refer to their own city by a sunken, unpronounceable name as though it were always so.</Text></Row>
+
+    <Row Tag="LOC_OMEN_T4_ALL_VOLCANOES_NAME" Language="en_US"><Text>The Ring of Fire Wakes</Text></Row>
+    <Row Tag="LOC_OMEN_T4_ALL_VOLCANOES_DESC" Language="en_US"><Text>Volcanoes across the globe roar to life in unison as the seafloor heaves upward.</Text></Row>
+    <Row Tag="LOC_OMEN_T4_BLOOD_SEA_NAME" Language="en_US"><Text>The Crimson Sea</Text></Row>
+    <Row Tag="LOC_OMEN_T4_BLOOD_SEA_DESC" Language="en_US"><Text>Coastal waters turn a dark, iron-rich crimson from horizon to horizon beneath a bruised sky.</Text></Row>
+    <Row Tag="LOC_OMEN_T4_GLOBAL_FOG_NAME" Language="en_US"><Text>The Endless Shroud</Text></Row>
+    <Row Tag="LOC_OMEN_T4_GLOBAL_FOG_DESC" Language="en_US"><Text>A cold abyssal fog blankets every continent; lanterns burn dim and shadows lean toward the sea.</Text></Row>
+    <Row Tag="LOC_OMEN_T4_GREAT_QUAKE_NAME" Language="en_US"><Text>The Great Upheaval</Text></Row>
+    <Row Tag="LOC_OMEN_T4_GREAT_QUAKE_DESC" Language="en_US"><Text>Sustained tremors shatter roads and farms as something colossal shifts beneath the crust.</Text></Row>
+    <Row Tag="LOC_OMEN_T4_ABYSSAL_SURGE_NAME" Language="en_US"><Text>The Thousand-Year Surge</Text></Row>
+    <Row Tag="LOC_OMEN_T4_ABYSSAL_SURGE_DESC" Language="en_US"><Text>Walls of black water pour up estuaries and river valleys far inland.</Text></Row>
+    <Row Tag="LOC_OMEN_T4_SLEEPWALKERS_NAME" Language="en_US"><Text>March of the Dreamers</Text></Row>
+    <Row Tag="LOC_OMEN_T4_SLEEPWALKERS_DESC" Language="en_US"><Text>Thousands walk into the surf at midnight chanting in unison before collapsing at the tide line.</Text></Row>
+    <Row Tag="LOC_OMEN_T4_FINALE_NAME" Language="en_US"><Text>THE STARS ARE RIGHT</Text></Row>
+    <Row Tag="LOC_OMEN_T4_FINALE_DESC" Language="en_US"><Text>Every bell tolls, every shore trembles, and the abyss opens. Something ancient is rising from the deep.</Text></Row>
   </LocalizedText>
 </GameData>

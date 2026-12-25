@@ -23,18 +23,26 @@ INSERT INTO Parameters (ParameterId, Name, Description, Domain, DefaultValue, Co
  ('OLDONES_AWAKEN_TURN', 'LOC_OLDONES_AWAKEN_TURN_NAME', 'LOC_OLDONES_AWAKEN_TURN_DESC', 'OldOnesAwakenTurn', 200, 'Game', 'OLDONES_AWAKEN_TURN',
     'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3001);
 
--- Win-path toggles, religious-victory rule and Standard-speed awakening turn (scaled by game speed in Lua).
+-- Win-path toggles, omens toggle, R12 mitigation, religious-victory rule (all Standard-speed baselines scaled in Lua).
 INSERT INTO Parameters (ParameterId, Name, Description, Domain, DefaultValue, ConfigurationGroup, ConfigurationId,
     GroupId, Visible, ReadOnly, SupportsSinglePlayer, SupportsLANMultiplayer, SupportsInternetMultiplayer,
     SupportsHotSeat, SupportsPlayByCloud, ChangeableAfterGameStart, ChangeableAfterPlayByCloudMatchCreate, SortIndex) VALUES
- ('OLDONES_PATH_CABAL',    'LOC_OLDONES_PATH_CABAL_NAME',    'LOC_OLDONES_PATH_CABAL_DESC',    'bool', 1, 'Game', 'OLDONES_PATH_CABAL',
+ ('OLDONES_PATH_CABAL',      'LOC_OLDONES_PATH_CABAL_NAME',      'LOC_OLDONES_PATH_CABAL_DESC',      'bool', 1, 'Game', 'OLDONES_PATH_CABAL',
     'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3002),
- ('OLDONES_PATH_RITUAL',   'LOC_OLDONES_PATH_RITUAL_NAME',   'LOC_OLDONES_PATH_RITUAL_DESC',   'bool', 1, 'Game', 'OLDONES_PATH_RITUAL',
+ ('OLDONES_PATH_RITUAL',     'LOC_OLDONES_PATH_RITUAL_NAME',     'LOC_OLDONES_PATH_RITUAL_DESC',     'bool', 1, 'Game', 'OLDONES_PATH_RITUAL',
     'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3003),
- ('OLDONES_PATH_CONQUEST', 'LOC_OLDONES_PATH_CONQUEST_NAME', 'LOC_OLDONES_PATH_CONQUEST_DESC', 'bool', 1, 'Game', 'OLDONES_PATH_CONQUEST',
+ ('OLDONES_PATH_CONQUEST',   'LOC_OLDONES_PATH_CONQUEST_NAME',   'LOC_OLDONES_PATH_CONQUEST_DESC',   'bool', 1, 'Game', 'OLDONES_PATH_CONQUEST',
     'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3004),
- ('OLDONES_NO_RELIGIOUS',  'LOC_OLDONES_NO_RELIGIOUS_NAME',  'LOC_OLDONES_NO_RELIGIOUS_DESC',  'bool', 1, 'Game', 'OLDONES_NO_RELIGIOUS',
-    'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3005);
+ ('OLDONES_PATH_SUNKEN_AGE', 'LOC_OLDONES_PATH_SUNKEN_AGE_NAME', 'LOC_OLDONES_PATH_SUNKEN_AGE_DESC', 'bool', 1, 'Game', 'OLDONES_PATH_SUNKEN_AGE',
+    'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3005),
+ ('OLDONES_PATH_DREAMING',   'LOC_OLDONES_PATH_DREAMING_NAME',   'LOC_OLDONES_PATH_DREAMING_DESC',   'bool', 1, 'Game', 'OLDONES_PATH_DREAMING',
+    'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3006),
+ ('OLDONES_OMENS_ENABLED',   'LOC_OLDONES_OMENS_ENABLED_NAME',   'LOC_OLDONES_OMENS_ENABLED_DESC',   'bool', 1, 'Game', 'OLDONES_OMENS_ENABLED',
+    'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3007),
+ ('OLDONES_R12_MITIGATION',  'LOC_OLDONES_R12_MITIGATION_NAME',  'LOC_OLDONES_R12_MITIGATION_DESC',  'bool', 1, 'Game', 'OLDONES_R12_MITIGATION',
+    'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3008),
+ ('OLDONES_NO_RELIGIOUS',    'LOC_OLDONES_NO_RELIGIOUS_NAME',    'LOC_OLDONES_NO_RELIGIOUS_DESC',    'bool', 1, 'Game', 'OLDONES_NO_RELIGIOUS',
+    'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3009);
 
 -- Integer range for the awaken-turn picker. TO VERIFY table/columns (DomainRanges is used by base turn-limit options).
 INSERT INTO DomainRanges (Domain, MinimumValue, MaximumValue) VALUES ('OldOnesAwakenTurn', 20, 500);

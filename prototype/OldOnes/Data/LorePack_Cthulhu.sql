@@ -1,48 +1,136 @@
--- Lore pack: Cthulhu (first pack). Pure data; a new Old One = a new file like this one + a civ/leader.
--- Numbers are PLACEHOLDERS authored for Standard speed, 6 majors. Balance after the first playtests.
-INSERT INTO OldOnes_LorePacks (LorePackType, Name, CivilizationType, LeaderType, LairUnitType, RisenTerrainType,
-    WhisperEveryNTurns, WhispersPerStep, RitualDreadTarget, RitualChannelTurns,
-    CabalAlignedSway, CabalAlignedPercent, CabalHoldTurns, CabalExposureLimit, ConquestCapitalsPercent,
-    TithePerInfluenceLevel, MaxInfluenceLevel, PurgeBasePercent, PurgePerExposure) VALUES
- ('LOREPACK_CTHULHU', 'LOC_LOREPACK_CTHULHU_NAME', 'CIVILIZATION_OLDONES', 'LEADER_OLDONES_CTHULHU', 'UNIT_OLDONES_LAIR', 'TERRAIN_GRASS',
-    5, 1, 300, 8,
-    70, 75, 10, 60, 50,
-    1, 3, 2, 20);
+-- First lore pack: Cthulhu (data only; no Lua changes needed to add another Old One). UNTESTED.
+-- All turn counts and costs are authored for STANDARD speed and ~6 major civs; Lua scales them.
 
+INSERT INTO OldOnes_LorePacks (
+    LorePackType, Name, CivilizationType, LeaderType, LairUnitType, RisenTerrainType,
+    WhisperEveryNTurns, WhispersPerStep,
+    RitualDreadTarget, RitualChannelTurns,
+    CabalAlignedSway, CabalAlignedPercent, CabalHoldTurns, CabalExposureLimit,
+    ConquestCapitalsPercent,
+    SunkenFloodPercent, SunkenHoldTurns, SunkenMinRifts, SunkenRiftCO2PerTurn, SunkenRiftFloodRadius,
+    DreamingCityPercent, DreamingHoldTurns, DreamingCityThreshold, DreamingMadnessDecay, DreamingDistrictBonus,
+    TithePerInfluenceLevel, MaxInfluenceLevel, PurgeBasePercent, PurgePerExposure,
+    OmenWeightTime, OmenWeightDread, OmenWeightSway, OmenWeightSites, OmenWeightMadness, OmenExposureBonus,
+    AwakenWaveCount, AwakenWaveIntervalTurns
+) VALUES (
+    'LORE_PACK_CTHULHU', 'LOC_LORE_PACK_CTHULHU_NAME', 'CIVILIZATION_OLDONES', 'LEADER_OLDONES_CTHULHU',
+    'UNIT_OLDONES_LAIR', 'TERRAIN_GRASS',
+    3, 1,
+    1300, 8,
+    65, 75, 10, 60,
+    50,
+    40, 8, 3, 4, 3,
+    60, 10, 75, 1, 15,
+    1, 2, 0, 15,
+    35, 20, 15, 15, 15, 10,
+    3, 5
+);
+
+-- Data-driven Win Conditions registry for Cthulhu (all 5 paths enabled).
+INSERT INTO OldOnes_WinConditions (
+    LorePackType, WinConditionType, ConfigKey, Name, Description, Category,
+    Weight, RequiresAwakened, ForfeitedOnAwaken, EnabledByDefault, SortIndex
+) VALUES
+ ('LORE_PACK_CTHULHU', 'WIN_CABAL',      'OLDONES_PATH_CABAL',      'LOC_WIN_CABAL_NAME',      'LOC_WIN_CABAL_DESC',      'DIPLOMATIC', 100, 0, 1, 1, 1),
+ ('LORE_PACK_CTHULHU', 'WIN_RITUAL',     'OLDONES_PATH_RITUAL',     'LOC_WIN_RITUAL_NAME',     'LOC_WIN_RITUAL_DESC',     'RESOURCE',   100, 0, 0, 1, 2),
+ ('LORE_PACK_CTHULHU', 'WIN_CONQUEST',   'OLDONES_PATH_CONQUEST',   'LOC_WIN_CONQUEST_NAME',   'LOC_WIN_CONQUEST_DESC',   'MILITARY',   100, 1, 0, 1, 3),
+ ('LORE_PACK_CTHULHU', 'WIN_SUNKEN_AGE', 'OLDONES_PATH_SUNKEN_AGE', 'LOC_WIN_SUNKEN_AGE_NAME', 'LOC_WIN_SUNKEN_AGE_DESC', 'ECOLOGICAL', 100, 0, 0, 1, 4),
+ ('LORE_PACK_CTHULHU', 'WIN_DREAMING',   'OLDONES_PATH_DREAMING',   'LOC_WIN_DREAMING_NAME',   'LOC_WIN_DREAMING_DESC',   'PSIONIC',    100, 0, 0, 1, 5);
+
+-- Preparation options offered at each step (cost in Whispers).
 INSERT INTO OldOnes_PrepOptions (PrepOptionType, LorePackType, Name, Description, Kind, Cost, UnitType, Amount, MaxUses, Path, SortIndex) VALUES
- ('PREP_CTHULHU_DEEP_ONE',     'LOREPACK_CTHULHU', 'LOC_PREP_CTHULHU_DEEP_ONE_NAME',     'LOC_PREP_CTHULHU_DEEP_ONE_DESC',     'SPAWN_UNIT',   1, 'UNIT_OLDONES_DEEP_ONE', 0,  0, 'ANY',      10),
- ('PREP_CTHULHU_CULTIST',      'LOREPACK_CTHULHU', 'LOC_PREP_CTHULHU_CULTIST_NAME',      'LOC_PREP_CTHULHU_CULTIST_DESC',      'SPAWN_UNIT',   1, 'UNIT_OLDONES_CULTIST',  0,  0, 'CABAL',    20),
- ('PREP_CTHULHU_INFILTRATE',   'LOREPACK_CTHULHU', 'LOC_PREP_CTHULHU_INFILTRATE_NAME',   'LOC_PREP_CTHULHU_INFILTRATE_DESC',   'INFILTRATE',   1, NULL,                    1,  0, 'CABAL',    30),
- ('PREP_CTHULHU_LEADER_DREAM', 'LOREPACK_CTHULHU', 'LOC_PREP_CTHULHU_LEADER_DREAM_NAME', 'LOC_PREP_CTHULHU_LEADER_DREAM_DESC', 'LEADER_DREAM', 2, NULL,                    15, 0, 'CABAL',    40),
- ('PREP_CTHULHU_DREAMS',       'LOREPACK_CTHULHU', 'LOC_PREP_CTHULHU_DREAMS_NAME',       'LOC_PREP_CTHULHU_DREAMS_DESC',       'DREAD',        1, NULL,                    10, 0, 'RITUAL',   50),
- ('PREP_CTHULHU_SITE',         'LOREPACK_CTHULHU', 'LOC_PREP_CTHULHU_SITE_NAME',         'LOC_PREP_CTHULHU_SITE_DESC',         'MARK_SITE',    2, NULL,                    0,  6, 'RITUAL',   60);
+ ('PREP_CTHULHU_DEEP_ONE',     'LORE_PACK_CTHULHU', 'LOC_PREP_CTHULHU_DEEP_ONE_NAME',     'LOC_PREP_CTHULHU_DEEP_ONE_DESC',     'SPAWN_UNIT',   1, 'UNIT_OLDONES_DEEP_ONE', 0,  0, 'ANY',        1),
+ ('PREP_CTHULHU_CULTIST',      'LORE_PACK_CTHULHU', 'LOC_PREP_CTHULHU_CULTIST_NAME',      'LOC_PREP_CTHULHU_CULTIST_DESC',      'SPAWN_UNIT',   1, 'UNIT_OLDONES_CULTIST',  0,  0, 'CABAL',      2),
+ ('PREP_CTHULHU_MARK_SITE',    'LORE_PACK_CTHULHU', 'LOC_PREP_CTHULHU_MARK_SITE_NAME',    'LOC_PREP_CTHULHU_MARK_SITE_DESC',    'MARK_SITE',    1, NULL,                    0,  0, 'CONQUEST',   3),
+ ('PREP_CTHULHU_INFILTRATE',   'LORE_PACK_CTHULHU', 'LOC_PREP_CTHULHU_INFILTRATE_NAME',   'LOC_PREP_CTHULHU_INFILTRATE_DESC',   'INFILTRATE',   1, NULL,                    1,  0, 'CABAL',      4),
+ ('PREP_CTHULHU_LEADER_DREAM', 'LORE_PACK_CTHULHU', 'LOC_PREP_CTHULHU_LEADER_DREAM_NAME', 'LOC_PREP_CTHULHU_LEADER_DREAM_DESC', 'LEADER_DREAM', 1, NULL,                    15, 0, 'CABAL',      5),
+ ('PREP_CTHULHU_DREAMS',       'LORE_PACK_CTHULHU', 'LOC_PREP_CTHULHU_DREAMS_NAME',       'LOC_PREP_CTHULHU_DREAMS_DESC',       'DREAD',        1, NULL,                    15, 0, 'RITUAL',     6),
+ ('PREP_CTHULHU_ABYSSAL_RIFT', 'LORE_PACK_CTHULHU', 'LOC_PREP_CTHULHU_ABYSSAL_RIFT_NAME', 'LOC_PREP_CTHULHU_ABYSSAL_RIFT_DESC', 'OPEN_RIFT',    2, NULL,                    1,  0, 'SUNKEN_AGE', 7),
+ ('PREP_CTHULHU_DREAM_WEAVE',  'LORE_PACK_CTHULHU', 'LOC_PREP_CTHULHU_DREAM_WEAVE_NAME',  'LOC_PREP_CTHULHU_DREAM_WEAVE_DESC',  'DREAM_WEAVE',  1, NULL,                    35, 0, 'DREAMING',   8);
 
--- Dread harvesting: trenches/open ocean, reefs, mountains, volcanoes, natural wonders.
--- FEATURE_REEF / FEATURE_VOLCANO names are base-game feature types (verify on load: Database.log).
+-- Terrain and features a hidden Deep One can harvest Dread from (Standard-speed depletion turns).
 INSERT INTO OldOnes_HarvestSources (LorePackType, SourceKind, SourceType, DreadPerTurn, DepletionTurns) VALUES
- ('LOREPACK_CTHULHU', 'TERRAIN',       'TERRAIN_OCEAN',          1, 40),
- ('LOREPACK_CTHULHU', 'FEATURE',       'FEATURE_REEF',           2, 30),
- ('LOREPACK_CTHULHU', 'FEATURE',       'FEATURE_VOLCANO',        2, 30),
- ('LOREPACK_CTHULHU', 'TERRAIN',       'TERRAIN_GRASS_MOUNTAIN',  1, 30),
- ('LOREPACK_CTHULHU', 'TERRAIN',       'TERRAIN_PLAINS_MOUNTAIN', 1, 30),
- ('LOREPACK_CTHULHU', 'TERRAIN',       'TERRAIN_DESERT_MOUNTAIN', 1, 30),
- ('LOREPACK_CTHULHU', 'TERRAIN',       'TERRAIN_TUNDRA_MOUNTAIN', 1, 30),
- ('LOREPACK_CTHULHU', 'TERRAIN',       'TERRAIN_SNOW_MOUNTAIN',   1, 30),
- ('LOREPACK_CTHULHU', 'NATURAL_WONDER','ANY',                     4, 25);
+ ('LORE_PACK_CTHULHU', 'TERRAIN',        'TERRAIN_OCEAN',          1, 30),
+ ('LORE_PACK_CTHULHU', 'TERRAIN',        'TERRAIN_GRASS_MOUNTAIN', 2, 20),
+ ('LORE_PACK_CTHULHU', 'TERRAIN',        'TERRAIN_PLAINS_MOUNTAIN',2, 20),
+ ('LORE_PACK_CTHULHU', 'TERRAIN',        'TERRAIN_DESERT_MOUNTAIN',2, 20),
+ ('LORE_PACK_CTHULHU', 'TERRAIN',        'TERRAIN_TUNDRA_MOUNTAIN',2, 20),
+ ('LORE_PACK_CTHULHU', 'TERRAIN',        'TERRAIN_SNOW_MOUNTAIN',  2, 20),
+ ('LORE_PACK_CTHULHU', 'FEATURE',        'FEATURE_REEF',           2, 25),
+ ('LORE_PACK_CTHULHU', 'FEATURE',        'FEATURE_VOLCANO',        3, 15),
+ ('LORE_PACK_CTHULHU', 'NATURAL_WONDER', 'ANY',                    4, 15);
 
 INSERT INTO OldOnes_DreadEvents (LorePackType, EventType, Dread) VALUES
- ('LOREPACK_CTHULHU', 'PILLAGE', 3),
- ('LOREPACK_CTHULHU', 'KILL',    5);
+ ('LORE_PACK_CTHULHU', 'PILLAGE', 15);
 
-INSERT INTO OldOnes_EmergenceSpawns (LorePackType, UnitType, CountPerSite) VALUES
- ('LOREPACK_CTHULHU', 'UNIT_OLDONES_SPAWN', 2),
- ('LOREPACK_CTHULHU', 'UNIT_OLDONES_STAR_SPAWN', 1);
+-- Multi-wave Awakening emergence spawns per prepared site.
+INSERT INTO OldOnes_EmergenceSpawns (LorePackType, UnitType, CountPerSite, WaveNumber) VALUES
+ ('LORE_PACK_CTHULHU', 'UNIT_OLDONES_SPAWN',      2, 1),
+ ('LORE_PACK_CTHULHU', 'UNIT_OLDONES_STAR_SPAWN', 1, 1),
+ ('LORE_PACK_CTHULHU', 'UNIT_OLDONES_SPAWN',      1, 2),
+ ('LORE_PACK_CTHULHU', 'UNIT_OLDONES_STAR_SPAWN', 1, 3);
 
 INSERT INTO OldOnes_AwakenUpgrades (LorePackType, FromUnitType, ToUnitType) VALUES
- ('LOREPACK_CTHULHU', 'UNIT_OLDONES_DEEP_ONE', 'UNIT_OLDONES_SPAWN');
+ ('LORE_PACK_CTHULHU', 'UNIT_OLDONES_DEEP_ONE', 'UNIT_OLDONES_SPAWN');
 
--- Gathering Storm random events (both names appear in the Fandom GS RandomEvents data module).
--- Without Gathering Storm the RandomEvents table has no such rows and the script skips them.
-INSERT INTO OldOnes_Catastrophes (LorePackType, RandomEventType, Count, Target) VALUES
- ('LOREPACK_CTHULHU', 'RANDOM_EVENT_HURRICANE_CAT_5', 4, 'COASTAL_CITIES'),
- ('LOREPACK_CTHULHU', 'RANDOM_EVENT_FLOOD_1000_YEAR', 3, 'COASTAL_CITIES');
+-- Gathering Storm random-event types for Awakening Catastrophe. TO VERIFY exact names in Expansion2 data.
+INSERT INTO OldOnes_Catastrophes (LorePackType, RandomEventType, TargetKind, Count) VALUES
+ ('LORE_PACK_CTHULHU', 'RANDOM_EVENT_VOLCANO_CATASTROPHIC', 'VOLCANO',      4),
+ ('LORE_PACK_CTHULHU', 'RANDOM_EVENT_HURRICANE_CAT_5',      'COASTAL_CITY', 3),
+ ('LORE_PACK_CTHULHU', 'RANDOM_EVENT_FLOOD_1000_YEAR',      'RIVER_CITY',   2);
+
+-- =====================================================================================
+-- Data-Driven Omens Engine: 4 Escalating Tiers & 30 Cthulhu Omens
+-- Respects verified Civ VI engine limits:
+--   * Audio via Wwise 2015.1.9 soundbanks + UI.PlaySound("EventName")
+--   * 2D UI overlays (edge tint/vignette/banners) + GS disasters; no 3D fog/ocean shaders/camera shake
+-- =====================================================================================
+
+INSERT INTO OldOnes_OmenTiers (LorePackType, Tier, Name, MinLevel, MaxLevel, CadenceTurns, OverlayTintHex, OverlayAlpha, SoundEvent) VALUES
+ ('LORE_PACK_CTHULHU', 1, 'LOC_OMEN_TIER_1_NAME', 0,  24, 12, '0D262B', 10, 'Play_OldOnes_Omen_Tier1'),
+ ('LORE_PACK_CTHULHU', 2, 'LOC_OMEN_TIER_2_NAME', 25, 49, 8,  '14383F', 20, 'Play_OldOnes_Omen_Tier2'),
+ ('LORE_PACK_CTHULHU', 3, 'LOC_OMEN_TIER_3_NAME', 50, 74, 5,  '2D162C', 32, 'Play_OldOnes_Omen_Tier3'),
+ ('LORE_PACK_CTHULHU', 4, 'LOC_OMEN_TIER_4_NAME', 75, 100, 3, '5A0F14', 45, 'Play_OldOnes_Omen_Tier4');
+
+INSERT INTO OldOnes_Omens (
+    OmenType, LorePackType, Tier, Kind, Weight, Name, Description, Icon,
+    RequiresExpansion, FallbackOmenType, EffectType, EffectArg, EffectMagnitude, MadnessDelta,
+    OverlayPreset, SoundEvent, IsFinale
+) VALUES
+ -- Tier 1: Whispers (8 omens, Omen Level 0-24)
+ ('OMEN_CTHULHU_T1_TREMOR',       'LORE_PACK_CTHULHU', 1, 'NOTIFY',       12, 'LOC_OMEN_T1_TREMOR_NAME',       'LOC_OMEN_T1_TREMOR_DESC',       'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'NONE',            NULL, 0, 2,  'NONE',       'Play_OldOnes_Low_Rumble',    0),
+ ('OMEN_CTHULHU_T1_DEAD_FISH',    'LORE_PACK_CTHULHU', 1, 'REAL_EFFECT',  12, 'LOC_OMEN_T1_DEAD_FISH_NAME',    'LOC_OMEN_T1_DEAD_FISH_DESC',    'ICON_NOTIFICATION_RESOURCE_DISCOVERED',       NULL, NULL, 'COAST_YIELD_DIP', NULL, 1, 3,  'NONE',       'Play_OldOnes_Coast_Wind',    0),
+ ('OMEN_CTHULHU_T1_BIRDS_FLEE',   'LORE_PACK_CTHULHU', 1, 'NOTIFY',       12, 'LOC_OMEN_T1_BIRDS_FLEE_NAME',   'LOC_OMEN_T1_BIRDS_FLEE_DESC',   'ICON_NOTIFICATION_BARBARIANS_SIGHTED',        NULL, NULL, 'NONE',            NULL, 0, 2,  'NONE',       'Play_OldOnes_Gull_Scatter',  0),
+ ('OMEN_CTHULHU_T1_ODD_DREAMS',   'LORE_PACK_CTHULHU', 1, 'REAL_EFFECT',  14, 'LOC_OMEN_T1_ODD_DREAMS_NAME',   'LOC_OMEN_T1_ODD_DREAMS_DESC',   'ICON_NOTIFICATION_SPY_ENEMY_CAPTURED',        NULL, NULL, 'MADNESS_SURGE',   NULL, 5, 6,  'SUBTLE_FOG', 'Play_OldOnes_Whisper_Soft',  0),
+ ('OMEN_CTHULHU_T1_DRIFTWOOD',    'LORE_PACK_CTHULHU', 1, 'NOTIFY',       10, 'LOC_OMEN_T1_DRIFTWOOD_NAME',    'LOC_OMEN_T1_DRIFTWOOD_DESC',    'ICON_NOTIFICATION_GOODY_HUT_DISCOVERED',      NULL, NULL, 'NONE',            NULL, 0, 3,  'NONE',       'Play_OldOnes_Whisper_Soft',  0),
+ ('OMEN_CTHULHU_T1_SILENT_TIDE',  'LORE_PACK_CTHULHU', 1, 'NOTIFY',       10, 'LOC_OMEN_T1_SILENT_TIDE_NAME',  'LOC_OMEN_T1_SILENT_TIDE_DESC',  'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'NONE',            NULL, 0, 2,  'NONE',       'Play_OldOnes_Coast_Wind',    0),
+ ('OMEN_CTHULHU_T1_COMPASS_SPIN', 'LORE_PACK_CTHULHU', 1, 'NOTIFY',       10, 'LOC_OMEN_T1_COMPASS_SPIN_NAME', 'LOC_OMEN_T1_COMPASS_SPIN_DESC', 'ICON_NOTIFICATION_DISCOVER_CONTINENT',        NULL, NULL, 'NONE',            NULL, 0, 2,  'NONE',       'Play_OldOnes_Low_Rumble',    0),
+ ('OMEN_CTHULHU_T1_WHALE_SONG',   'LORE_PACK_CTHULHU', 1, 'VISUAL_AUDIO', 10, 'LOC_OMEN_T1_WHALE_SONG_NAME',   'LOC_OMEN_T1_WHALE_SONG_DESC',   'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'NONE',            NULL, 0, 4,  'SUBTLE_FOG', 'Play_OldOnes_Deep_Chord',    0),
+
+ -- Tier 2: Portents (8 omens, Omen Level 25-49)
+ ('OMEN_CTHULHU_T2_RIVER_BACK',   'LORE_PACK_CTHULHU', 2, 'NOTIFY',       15, 'LOC_OMEN_T2_RIVER_BACK_NAME',   'LOC_OMEN_T2_RIVER_BACK_DESC',   'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'MADNESS_SURGE',   NULL, 6, 8,  'SUBTLE_FOG', 'Play_OldOnes_River_Dread',   0),
+ ('OMEN_CTHULHU_T2_EARTHQUAKE',   'LORE_PACK_CTHULHU', 2, 'REAL_EFFECT',  14, 'LOC_OMEN_T2_EARTHQUAKE_NAME',   'LOC_OMEN_T2_EARTHQUAKE_DESC',   'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'SCRIPT_QUAKE',    NULL, 1, 6,  'ABYSSAL_PULSE','Play_OldOnes_Quake_Crack', 0),
+ ('OMEN_CTHULHU_T2_STRANGE_FOG',  'LORE_PACK_CTHULHU', 2, 'VISUAL_AUDIO', 14, 'LOC_OMEN_T2_STRANGE_FOG_NAME',  'LOC_OMEN_T2_STRANGE_FOG_DESC',  'ICON_NOTIFICATION_BARBARIANS_SIGHTED',        NULL, NULL, 'MADNESS_SURGE',   NULL, 5, 7,  'DEEP_FOG',   'Play_OldOnes_Fog_Drone',     0),
+ ('OMEN_CTHULHU_T2_CITY_GRAFFITI','LORE_PACK_CTHULHU', 2, 'NOTIFY',       12, 'LOC_OMEN_T2_CITY_GRAFFITI_NAME','LOC_OMEN_T2_CITY_GRAFFITI_DESC','ICON_NOTIFICATION_SPY_ENEMY_CAPTURED',        NULL, NULL, 'EXPOSURE_WHISPER',NULL, 3, 7,  'SUBTLE_FOG', 'Play_OldOnes_Whisper_Choir', 0),
+ ('OMEN_CTHULHU_T2_SUNKEN_BELLS', 'LORE_PACK_CTHULHU', 2, 'VISUAL_AUDIO', 10, 'LOC_OMEN_T2_SUNKEN_BELLS_NAME', 'LOC_OMEN_T2_SUNKEN_BELLS_DESC', 'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'NONE',            NULL, 0, 6,  'SUBTLE_FOG', 'Play_OldOnes_Sunken_Bell',   0),
+ ('OMEN_CTHULHU_T2_CULT_RUMORS',  'LORE_PACK_CTHULHU', 2, 'REAL_EFFECT',  12, 'LOC_OMEN_T2_CULT_RUMORS_NAME',  'LOC_OMEN_T2_CULT_RUMORS_DESC',  'ICON_NOTIFICATION_SPY_ENEMY_CAPTURED',        NULL, NULL, 'EXPOSURE_WHISPER',NULL, 4, 5,  'NONE',       'Play_OldOnes_Whisper_Choir', 0),
+ ('OMEN_CTHULHU_T2_LIGHTHOUSE',   'LORE_PACK_CTHULHU', 2, 'NOTIFY',       10, 'LOC_OMEN_T2_LIGHTHOUSE_NAME',   'LOC_OMEN_T2_LIGHTHOUSE_DESC',   'ICON_NOTIFICATION_BARBARIANS_SIGHTED',        NULL, NULL, 'NONE',            NULL, 0, 6,  'DEEP_FOG',   'Play_OldOnes_Fog_Drone',     0),
+ ('OMEN_CTHULHU_T2_BLACK_CORAL',  'LORE_PACK_CTHULHU', 2, 'REAL_EFFECT',  10, 'LOC_OMEN_T2_BLACK_CORAL_NAME',  'LOC_OMEN_T2_BLACK_CORAL_DESC',  'ICON_NOTIFICATION_RESOURCE_DISCOVERED',       NULL, NULL, 'RIFT_SURGE',      NULL, 10, 5, 'SUBTLE_FOG', 'Play_OldOnes_Deep_Chord',    0),
+
+ -- Tier 3: Ruptures (7 omens, Omen Level 50-74)
+ ('OMEN_CTHULHU_T3_STARS_SHIFT',  'LORE_PACK_CTHULHU', 3, 'REAL_EFFECT',  14, 'LOC_OMEN_T3_STARS_SHIFT_NAME',  'LOC_OMEN_T3_STARS_SHIFT_DESC',  'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', 'EXPANSION2', 'OMEN_CTHULHU_T3_DREAM_LEAK', 'GS_DISASTER', 'RANDOM_EVENT_METEOR_SHOWER', 1, 10, 'ABYSSAL_PULSE', 'Play_OldOnes_Star_Chime', 0),
+ ('OMEN_CTHULHU_T3_DREAM_LEAK',   'LORE_PACK_CTHULHU', 3, 'REAL_EFFECT',  15, 'LOC_OMEN_T3_DREAM_LEAK_NAME',   'LOC_OMEN_T3_DREAM_LEAK_DESC',   'ICON_NOTIFICATION_SPY_ENEMY_CAPTURED',        NULL, NULL, 'MADNESS_SURGE',   NULL, 12, 12, 'DEEP_FOG',   'Play_OldOnes_Dream_Leak',    0),
+ ('OMEN_CTHULHU_T3_ROGUE_STORM',  'LORE_PACK_CTHULHU', 3, 'REAL_EFFECT',  14, 'LOC_OMEN_T3_ROGUE_STORM_NAME',  'LOC_OMEN_T3_ROGUE_STORM_DESC',  'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          'EXPANSION2', 'OMEN_CTHULHU_T3_TIDE_SYNC',  'GS_DISASTER', 'RANDOM_EVENT_HURRICANE_CAT_4', 1, 8, 'DEEP_FOG', 'Play_OldOnes_Storm_Roar', 0),
+ ('OMEN_CTHULHU_T3_TIDE_SYNC',    'LORE_PACK_CTHULHU', 3, 'REAL_EFFECT',  12, 'LOC_OMEN_T3_TIDE_SYNC_NAME',    'LOC_OMEN_T3_TIDE_SYNC_DESC',    'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'RIFT_SURGE',      NULL, 18, 8,  'DEEP_FOG',   'Play_OldOnes_Sunken_Bell',   0),
+ ('OMEN_CTHULHU_T3_LOST_FLEET',   'LORE_PACK_CTHULHU', 3, 'NOTIFY',       11, 'LOC_OMEN_T3_LOST_FLEET_NAME',   'LOC_OMEN_T3_LOST_FLEET_DESC',   'ICON_NOTIFICATION_BARBARIANS_SIGHTED',        NULL, NULL, 'MADNESS_SURGE',   NULL, 8, 9,   'DEEP_FOG',   'Play_OldOnes_Fog_Drone',     0),
+ ('OMEN_CTHULHU_T3_RIFT_BOIL',    'LORE_PACK_CTHULHU', 3, 'REAL_EFFECT',  12, 'LOC_OMEN_T3_RIFT_BOIL_NAME',    'LOC_OMEN_T3_RIFT_BOIL_DESC',    'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'RIFT_SURGE',      NULL, 22, 9,  'ABYSSAL_PULSE','Play_OldOnes_Quake_Crack', 0),
+ ('OMEN_CTHULHU_T3_CITY_RENAMED', 'LORE_PACK_CTHULHU', 3, 'NOTIFY',       12, 'LOC_OMEN_T3_CITY_RENAMED_NAME', 'LOC_OMEN_T3_CITY_RENAMED_DESC', 'ICON_NOTIFICATION_SPY_ENEMY_CAPTURED',        NULL, NULL, 'MADNESS_SURGE',   NULL, 10, 11, 'ABYSSAL_PULSE','Play_OldOnes_Whisper_Choir',0),
+
+ -- Tier 4: The Rising (7 omens, Omen Level 75-100, including scripted pre-awakening finale)
+ ('OMEN_CTHULHU_T4_ALL_VOLCANOES','LORE_PACK_CTHULHU', 4, 'REAL_EFFECT',  16, 'LOC_OMEN_T4_ALL_VOLCANOES_NAME','LOC_OMEN_T4_ALL_VOLCANOES_DESC','ICON_NOTIFICATION_CITY_UNDER_SIEGE',          'EXPANSION2', 'OMEN_CTHULHU_T4_GREAT_QUAKE','GS_ALL_VOLCANOES', 'RANDOM_EVENT_VOLCANO_CATASTROPHIC', 4, 14, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Volcano_Chorus', 0),
+ ('OMEN_CTHULHU_T4_BLOOD_SEA',    'LORE_PACK_CTHULHU', 4, 'VISUAL_AUDIO', 15, 'LOC_OMEN_T4_BLOOD_SEA_NAME',    'LOC_OMEN_T4_BLOOD_SEA_DESC',    'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'MADNESS_SURGE',   NULL, 14, 15, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Blood_Tide',     0),
+ ('OMEN_CTHULHU_T4_GLOBAL_FOG',   'LORE_PACK_CTHULHU', 4, 'VISUAL_AUDIO', 14, 'LOC_OMEN_T4_GLOBAL_FOG_NAME',   'LOC_OMEN_T4_GLOBAL_FOG_DESC',   'ICON_NOTIFICATION_BARBARIANS_SIGHTED',        NULL, NULL, 'MADNESS_SURGE',   NULL, 12, 14, 'DEEP_FOG',         'Play_OldOnes_Fog_Drone',      0),
+ ('OMEN_CTHULHU_T4_GREAT_QUAKE',  'LORE_PACK_CTHULHU', 4, 'REAL_EFFECT',  14, 'LOC_OMEN_T4_GREAT_QUAKE_NAME',  'LOC_OMEN_T4_GREAT_QUAKE_DESC',  'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'SCRIPT_QUAKE',    NULL, 2,  12, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Quake_Crack',    0),
+ ('OMEN_CTHULHU_T4_ABYSSAL_SURGE','LORE_PACK_CTHULHU', 4, 'REAL_EFFECT',  13, 'LOC_OMEN_T4_ABYSSAL_SURGE_NAME','LOC_OMEN_T4_ABYSSAL_SURGE_DESC','ICON_NOTIFICATION_CITY_UNDER_SIEGE',          'EXPANSION2', 'OMEN_CTHULHU_T4_GREAT_QUAKE','GS_DISASTER', 'RANDOM_EVENT_FLOOD_1000_YEAR', 2, 12, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Storm_Roar', 0),
+ ('OMEN_CTHULHU_T4_SLEEPWALKERS', 'LORE_PACK_CTHULHU', 4, 'REAL_EFFECT',  13, 'LOC_OMEN_T4_SLEEPWALKERS_NAME', 'LOC_OMEN_T4_SLEEPWALKERS_DESC', 'ICON_NOTIFICATION_SPY_ENEMY_CAPTURED',        NULL, NULL, 'MADNESS_SURGE',   NULL, 16, 16, 'ABYSSAL_PULSE',    'Play_OldOnes_Dream_Leak',     0),
+ ('OMEN_CTHULHU_T4_FINALE',       'LORE_PACK_CTHULHU', 4, 'VISUAL_AUDIO', 100,'LOC_OMEN_T4_FINALE_NAME',       'LOC_OMEN_T4_FINALE_DESC',       'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'RIFT_SURGE',      NULL, 30, 18, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Awakening_Horn', 1);
