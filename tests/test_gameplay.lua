@@ -1,0 +1,698 @@
+-- =====================================================================================
+-- Offline Lua Unit & Integration Test Suite for The Old Ones v0.3
+-- Executes the REAL Scripts/OldOnes_Omens.lua and Scripts/OldOnes_Gameplay.lua against
+-- a faithful deterministic Civ VI API mock hydrated from the real SQL database.
+-- =====================================================================================
+
+local passed = 0
+local failed = 0
+local quietLogs = true
+
+local _origPrint = print
+local function TLog(msg) _origPrint(msg) end
+
+local function Assert(cond, msg)
+    if cond then
+        passed = passed + 1
+    else
+        failed = failed + 1
+        _origPrint("  [FAIL] " .. tostring(msg))
+    end
+end
+
+local function AssertEq(actual, expected, msg)
+    if actual == expected then
+        passed = passed + 1
+    else
+        failed = failed + 1
+        _origPrint("  [FAIL] " .. tostring(msg) .. " (expected=" .. tostring(expected) .. ", actual=" .. tostring(actual) .. ")")
+    end
+end
+
+-- Build a clean, deterministic Civ VI environment around the SQL-exported GameInfo tables.
+local function BuildMockEnv(opts)
+    opts = opts or {}
+    local seed = opts.seed or 1337
+    local speedMult = opts.speedMult or 100
+    local awakenTurn = opts.awakenTurn or 200
+    local hasGS = (opts.hasGS ~= false)
+    local numOtherMajors = opts.numOtherMajors or 4
+    local seedState = seed
+
+    local function NextRand(n)
+        -- Deterministic LCG matching integer 0..n-1 range
+        seedState = (seedState * 1103515245 + 12345) % 2147483648
+        if n <= 1 then return 0 end
+        return math.floor((seedState / 2147483648) * n)
+    end
+
+    -- Hydrate GameInfo from __SQL_DATA (injected by runner)
+    local gi = {}
+    local function MakeTable(rows, keyField)
+        local t = {}
+        local list = {}
+        for i = 1, #rows do
+            local r = {}
+            for k, v in pairs(rows[i]) do r[k] = v end
+            r.Index = i - 1
+            list[i] = r
+            if keyField and r[keyField] ~= nil then t[r[keyField]] = r end
+            t[r.Index] = r
+        end
+        setmetatable(t, {
+            __call = function()
+                local idx = 0
+                return function()
+                    idx = idx + 1
+                    return list[idx]
+                end
+            end
+        })
+        return t
+    end
+
+    gi.OldOnes_LorePacks       = MakeTable(__SQL_DATA.OldOnes_LorePacks, "LorePackType")
+    gi.OldOnes_WinConditions   = MakeTable(__SQL_DATA.OldOnes_WinConditions, "WinConditionType")
+    gi.OldOnes_PrepOptions     = MakeTable(__SQL_DATA.OldOnes_PrepOptions, "PrepOptionType")
+    gi.OldOnes_HarvestSources  = MakeTable(__SQL_DATA.OldOnes_HarvestSources, nil)
+    gi.OldOnes_DreadEvents     = MakeTable(__SQL_DATA.OldOnes_DreadEvents, "EventType")
+    gi.OldOnes_EmergenceSpawns = MakeTable(__SQL_DATA.OldOnes_EmergenceSpawns, nil)
+    gi.OldOnes_AwakenUpgrades  = MakeTable(__SQL_DATA.OldOnes_AwakenUpgrades, "FromUnitType")
+    gi.OldOnes_Catastrophes    = MakeTable(__SQL_DATA.OldOnes_Catastrophes, "RandomEventType")
+    gi.OldOnes_OmenTiers       = MakeTable(__SQL_DATA.OldOnes_OmenTiers, nil)
+    gi.OldOnes_Omens           = MakeTable(__SQL_DATA.OldOnes_Omens, "OmenType")
+    gi.Units                   = MakeTable(__SQL_DATA.Units, "UnitType")
+    gi.Victories               = MakeTable(__SQL_DATA.Victories, "VictoryType")
+    gi.Terrains = MakeTable({
+        { TerrainType = "TERRAIN_OCEAN" },
+        { TerrainType = "TERRAIN_COAST" },
+        { TerrainType = "TERRAIN_GRASS" },
+        { TerrainType = "TERRAIN_GRASS_MOUNTAIN" },
+    }, "TerrainType")
+    gi.Features = MakeTable({
+        { FeatureType = "FEATURE_VOLCANO", NaturalWonder = false },
+        { FeatureType = "FEATURE_REEF", NaturalWonder = false },
+    }, "FeatureType")
+    gi.Districts = MakeTable({
+        { DistrictType = "DISTRICT_THEATER" },
+        { DistrictType = "DISTRICT_HOLY_SITE" },
+    }, "DistrictType")
+    gi.GameSpeeds = MakeTable({
+        { GameSpeedType = "GAMESPEED_STANDARD", CostMultiplier = speedMult },
+    }, "GameSpeedType")
+    if hasGS then
+        gi.RandomEvents = MakeTable({
+            { RandomEventType = "RANDOM_EVENT_VOLCANO_CATASTROPHIC" },
+            { RandomEventType = "RANDOM_EVENT_HURRICANE_CAT_5" },
+            { RandomEventType = "RANDOM_EVENT_HURRICANE_CAT_4" },
+            { RandomEventType = "RANDOM_EVENT_FLOOD_1000_YEAR" },
+            { RandomEventType = "RANDOM_EVENT_METEOR_SHOWER" },
+        }, "RandomEventType")
+    else
+        gi.RandomEvents = nil
+    end
+
+    -- Build a 12x12 deterministic map (water on x<=5, coastal land on x=6, inland land x>=7, 2 volcanoes)
+    local W, H = 12, 12
+    local plots = {}
+    local unitGrid = {}
+    for y = 0, H - 1 do
+        for x = 0, W - 1 do
+            local idx = y * W + x
+            local isWater = (x <= 5)
+            local isCoast = (x == 6)
+            local terrainIdx = isWater and gi.Terrains["TERRAIN_OCEAN"].Index or gi.Terrains["TERRAIN_GRASS"].Index
+            local featIdx = -1
+            if (x == 8 and y == 2) or (x == 9 and y == 7) then
+                featIdx = gi.Features["FEATURE_VOLCANO"].Index
+            end
+            local plot = {
+                _idx = idx, _x = x, _y = y, _water = isWater, _lake = false, _coastal = isCoast,
+                _terrain = terrainIdx, _feature = featIdx, _flooded = false, _pillaged = false, _river = (x == 7),
+                GetIndex = function(s) return s._idx end,
+                GetX = function(s) return s._x end,
+                GetY = function(s) return s._y end,
+                IsWater = function(s) return s._water end,
+                IsLake = function(s) return s._lake end,
+                IsCoastalLand = function(s) return s._coastal end,
+                IsRiver = function(s) return s._river end,
+                IsFlooded = function(s) return s._flooded end,
+                GetTerrainType = function(s) return s._terrain end,
+                GetFeatureType = function(s) return s._feature end,
+            }
+            plots[idx] = plot
+            unitGrid[idx] = {}
+        end
+    end
+
+    local MapMock = {
+        GetPlotCount = function() return W * H end,
+        GetPlotByIndex = function(idx) return plots[idx] end,
+        GetPlot = function(x, y)
+            if x < 0 or y < 0 or x >= W or y >= H then return nil end
+            return plots[y * W + x]
+        end,
+        GetPlotDistance = function(x1, y1, x2, y2)
+            return math.max(math.abs(x1 - x2), math.abs(y1 - y2))
+        end,
+    }
+
+    local nextUnitID = 1
+    local function MakeUnit(owner, unitTypeName, x, y)
+        local row = gi.Units[unitTypeName]
+        local u = {
+            _id = nextUnitID, _owner = owner, _type = row.Index, _x = x, _y = y, _alive = true,
+            GetID = function(s) return s._id end,
+            GetOwner = function(s) return s._owner end,
+            GetType = function(s) return s._type end,
+            GetX = function(s) return s._x end,
+            GetY = function(s) return s._y end,
+        }
+        nextUnitID = nextUnitID + 1
+        local pIdx = y * W + x
+        table.insert(unitGrid[pIdx], u)
+        return u
+    end
+
+    local function MakeCity(owner, cityID, x, y, isOrigCap, origOwner, hasPsychic)
+        local c = {
+            _owner = owner, _id = cityID, _x = x, _y = y,
+            _isOrigCap = isOrigCap, _origOwner = origOwner or owner,
+            _hasPsychic = hasPsychic or false,
+            GetID = function(s) return s._id end,
+            GetX = function(s) return s._x end,
+            GetY = function(s) return s._y end,
+            IsOriginalCapital = function(s) return s._isOrigCap end,
+            GetOriginalOwner = function(s) return s._origOwner end,
+            GetDistricts = function(s)
+                return {
+                    HasDistrict = function(_, dIdx)
+                        return s._hasPsychic and (dIdx == gi.Districts["DISTRICT_THEATER"].Index)
+                    end
+                }
+            end,
+        }
+        return c
+    end
+
+    local PlayersMock = {}
+    local PlayerConfigsMock = {}
+    local function MakePlayer(id, civName, isHuman, startX, startY)
+        local props = {}
+        local units = {}
+        local cities = {}
+        local met = {}
+        local wars = {}
+        local neverPeace = {}
+        local gold = 1000
+        local foreignTourists = 0
+        local domesticTourists = 50
+        local p = {
+            _id = id, _alive = true, _major = true, _human = isHuman, _team = id,
+            _units = units, _cities = cities, _wars = wars, _neverPeace = neverPeace, _met = met,
+            GetTeam = function(s) return s._team end,
+            IsAlive = function(s) return s._alive end,
+            IsMajor = function(s) return s._major end,
+            IsHuman = function(s) return s._human end,
+            GetStartingPlot = function() return MapMock.GetPlot(startX, startY) end,
+            GetProperty = function(_, k) return props[k] end,
+            SetProperty = function(_, k, v) props[k] = v end,
+            GetUnits = function()
+                return {
+                    Members = function()
+                        local idx = 0
+                        return function()
+                            idx = idx + 1
+                            if units[idx] ~= nil then return idx, units[idx] end
+                            return nil
+                        end
+                    end,
+                    GetCount = function() return #units end,
+                }
+            end,
+            GetCities = function()
+                return {
+                    Members = function()
+                        local idx = 0
+                        return function()
+                            idx = idx + 1
+                            if cities[idx] ~= nil then return idx, cities[idx] end
+                            return nil
+                        end
+                    end,
+                    GetCount = function() return #cities end,
+                    GetCapitalCity = function() return cities[1] end,
+                    Create = function(_, cx, cy)
+                        local nc = MakeCity(id, #cities + 1, cx, cy, true, id, false)
+                        table.insert(cities, nc)
+                        return nc
+                    end,
+                }
+            end,
+            GetDiplomacy = function()
+                return {
+                    HasMet = function(_, o) return met[o] == true end,
+                    SetHasMet = function(_, o) met[o] = true end,
+                    DeclareWarOn = function(_, o) wars[o] = true end,
+                    NeverMakePeaceWith = function(_, o) neverPeace[o] = true end,
+                }
+            end,
+            GetTreasury = function()
+                return {
+                    GetGoldBalance = function() return gold end,
+                    ChangeGoldBalance = function(_, d) gold = gold + d end,
+                }
+            end,
+            GetCulture = function()
+                return {
+                    GetTouristsTo = function() return foreignTourists end,
+                    GetStaycationers = function() return domesticTourists end,
+                    _setTourists = function(f, d) foreignTourists = f; domesticTourists = d end,
+                }
+            end,
+        }
+        PlayersMock[id] = p
+        PlayerConfigsMock[id] = { GetCivilizationTypeName = function() return civName end }
+        return p
+    end
+
+    -- Player 0: The Old Ones (human)
+    local pOO = MakePlayer(0, "CIVILIZATION_OLDONES", true, 3, 5)
+    -- Give a non-OldOnes starting unit to verify EnsureLair removes it
+    local startSettler = MakeUnit(0, "UNIT_SETTLER", 3, 5)
+    table.insert(pOO._units, startSettler)
+
+    -- Other major civs (Player 1 = human, Players 2..N = AI)
+    for i = 1, numOtherMajors do
+        local p = MakePlayer(i, "CIVILIZATION_TEST_" .. i, (i == 1), 6, i * 2)
+        local c1 = MakeCity(i, 1, 6, i * 2, true, i, (i == 1))
+        local c2 = MakeCity(i, 2, 7, i * 2, false, i, false)
+        table.insert(p._cities, c1)
+        table.insert(p._cities, c2)
+    end
+
+    local gameProps = {}
+    local curTurn = 1
+    local winningCalls = {}
+    local disasterCalls = {}
+    local co2Added = 0
+
+    local GameMock = {
+        GetCurrentGameTurn = function() return curTurn end,
+        GetProperty = function(k) return gameProps[k] end,
+        SetProperty = function(k, v) gameProps[k] = v end,
+        GetRandNum = function(n, _) return NextRand(n) end,
+        SetWinningTeam = function(team, vIdx) table.insert(winningCalls, { team = team, vIdx = vIdx }) end,
+    }
+
+    local cfgValues = {
+        OLDONES_MODE = 1,
+        OLDONES_AWAKEN_TURN = awakenTurn,
+        OLDONES_PATH_CABAL = 1,
+        OLDONES_PATH_RITUAL = 1,
+        OLDONES_PATH_CONQUEST = 1,
+        OLDONES_PATH_SUNKEN_AGE = 1,
+        OLDONES_PATH_DREAMING = 1,
+        OLDONES_OMENS_ENABLED = 1,
+        OLDONES_R12_MITIGATION = 1,
+    }
+    local GameConfigMock = {
+        GetValue = function(k) return cfgValues[k] end,
+        GetGameSpeedType = function() return "GAMESPEED_STANDARD" end,
+    }
+
+    local function MakeEvent()
+        local handlers = {}
+        return {
+            Add = function(fn) table.insert(handlers, fn) end,
+            Fire = function(...)
+                for i = 1, #handlers do handlers[i](...) end
+            end,
+        }
+    end
+
+    local GameEventsMock = {
+        OnGameTurnStarted   = MakeEvent(),
+        OldOnes_DoPrep      = MakeEvent(),
+        OldOnes_Ping        = MakeEvent(),
+        OldOnes_Investigate = MakeEvent(),
+        OldOnes_SanityPurge = MakeEvent(),
+        OldOnes_SealRift    = MakeEvent(),
+        OnPillage           = MakeEvent(),
+    }
+
+    local UnitManagerMock = {
+        InitUnit = function(owner, unitTypeName, x, y)
+            local u = MakeUnit(owner, unitTypeName, x, y)
+            table.insert(PlayersMock[owner]._units, u)
+            return u
+        end,
+        InitUnitValidAdjacentHex = function(owner, unitTypeName, x, y)
+            local u = MakeUnit(owner, unitTypeName, x, y)
+            table.insert(PlayersMock[owner]._units, u)
+            return u
+        end,
+        Kill = function(u)
+            u._alive = false
+            local p = PlayersMock[u._owner]
+            for i = #p._units, 1, -1 do
+                if p._units[i] == u then table.remove(p._units, i) end
+            end
+            local grid = unitGrid[u._y * W + u._x]
+            for i = #grid, 1, -1 do
+                if grid[i] == u then table.remove(grid, i) end
+            end
+        end,
+    }
+
+    local UnitsMock = {
+        GetUnitsInPlot = function(plot)
+            if plot == nil then return {} end
+            return unitGrid[plot:GetIndex()] or {}
+        end,
+    }
+
+    local TerrainBuilderMock = {
+        SetTerrainType = function(plot, tIdx)
+            plot._terrain = tIdx
+            plot._water = false
+        end,
+    }
+
+    local ImprovementBuilderMock = {
+        SetImprovementPillaged = function(plot, val) plot._pillaged = val end,
+    }
+
+    local GameRandomEventsMock = {
+        ApplyEvent = function(ev) table.insert(disasterCalls, ev) end,
+    }
+
+    local GameClimateMock = {
+        AddCO2 = function(amt) co2Added = co2Added + amt end,
+    }
+
+    -- Install globals and load real scripts
+    GameInfo = gi
+    Map = MapMock
+    Players = PlayersMock
+    PlayerConfigurations = PlayerConfigsMock
+    Game = GameMock
+    GameConfiguration = GameConfigMock
+    GameEvents = GameEventsMock
+    UnitManager = UnitManagerMock
+    Units = UnitsMock
+    TerrainBuilder = TerrainBuilderMock
+    ImprovementBuilder = ImprovementBuilderMock
+    GameRandomEvents = GameRandomEventsMock
+    GameClimate = GameClimateMock
+    include = nil
+    OldOnes_Omens = nil
+    OldOnes_Gameplay = nil
+
+    if quietLogs then print = function() end end
+    dofile(__MOD_ROOT .. "/Scripts/OldOnes_Omens.lua")
+    dofile(__MOD_ROOT .. "/Scripts/OldOnes_Gameplay.lua")
+    print = _origPrint
+
+    local env = {
+        stepTurn = function(t)
+            curTurn = t or (curTurn + 1)
+            if quietLogs then print = function() end end
+            GameEventsMock.OnGameTurnStarted.Fire(curTurn)
+            print = _origPrint
+        end,
+        fire = function(evName, ...)
+            if quietLogs then print = function() end end
+            GameEventsMock[evName].Fire(...)
+            print = _origPrint
+        end,
+        getTurn = function() return curTurn end,
+        setTurn = function(t) curTurn = t end,
+        winningCalls = winningCalls,
+        disasterCalls = disasterCalls,
+        getCO2 = function() return co2Added end,
+        plots = plots,
+        cfg = cfgValues,
+    }
+    return env
+end
+
+-- =====================================================================================
+-- TEST 1: Turn 1 Lair Setup & Non-Elimination
+-- =====================================================================================
+TLog("[Suite 1] Turn 1 Lair Setup & Non-Elimination")
+do
+    local env = BuildMockEnv()
+    local pOO = Players[0]
+    AssertEq(Game.GetProperty("OO_LAIR_PLACED"), 1, "Lair placed on init")
+    AssertEq(pOO:GetCities():GetCount(), 0, "Old Ones start with 0 cities")
+    AssertEq(pOO:IsAlive(), true, "Old Ones remain alive with 0 cities")
+    local hasLair, hasDeepOne, hasSettler = false, false, false
+    for _, u in pOO:GetUnits():Members() do
+        local ut = GameInfo.Units[u:GetType()].UnitType
+        if ut == "UNIT_OLDONES_LAIR" then hasLair = true end
+        if ut == "UNIT_OLDONES_DEEP_ONE" then hasDeepOne = true end
+        if ut == "UNIT_SETTLER" then hasSettler = true end
+    end
+    Assert(hasLair, "Lair unit spawned")
+    Assert(hasDeepOne, "Starting Deep One spawned")
+    Assert(not hasSettler, "Starting land Settler removed")
+end
+
+-- =====================================================================================
+-- TEST 2: Speed Scaling, Whispers, Dread Harvest, Exposure Cooling
+-- =====================================================================================
+TLog("[Suite 2] Speed-Scaled Whispers, Dread Harvest & Exposure")
+do
+    local env = BuildMockEnv({ speedMult = 50 }) -- Online speed: WhisperEveryNTurns 5 -> 3 (rounded)
+    env.stepTurn(2)
+    Assert(Players[0]:GetProperty("OO_WHISPERS") >= 1, "Online speed grants Whisper by turn 2")
+    Assert(Players[0]:GetProperty("OO_DREAD") >= 1, "Deep One harvests Dread from ocean plot")
+    Players[0]:SetProperty("OO_EXPOSURE", 10)
+    env.stepTurn(6)
+    AssertEq(Players[0]:GetProperty("OO_EXPOSURE"), 9, "Exposure cools by 1 on multiples of 3")
+end
+
+-- =====================================================================================
+-- TEST 3: Win Condition 1 - Shadow Cabal + Investigate Counterplay
+-- =====================================================================================
+TLog("[Suite 3] Shadow Cabal Win + Investigate Counterplay")
+do
+    local env = BuildMockEnv({ speedMult = 50, numOtherMajors = 4 })
+    local pOO = Players[0]
+    pOO:SetProperty("OO_WHISPERS", 50)
+    -- Place Cultist adjacent to all 4 civs' capitals and second cities and infiltrate to level 3
+    for i = 1, 4 do
+        local u = UnitManager.InitUnit(0, "UNIT_OLDONES_CULTIST", 5, i * 2)
+        for _ = 1, 3 do env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_INFILTRATE", X = 5, Y = i * 2 }) end
+        env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_LEADER_DREAM", X = 5, Y = i * 2 })
+        local u2 = UnitManager.InitUnit(0, "UNIT_OLDONES_CULTIST", 7, i * 2)
+        for _ = 1, 3 do env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_INFILTRATE", X = 7, Y = i * 2 }) end
+    end
+    Assert(OldOnes_Gameplay.ComputeSway(1) >= 70, "Civ 1 Sway reaches >= 70 after infiltration")
+    -- Test human Investigate counterplay on Player 1's capital
+    env.fire("OldOnes_Investigate", 1, { X = 6, Y = 2 })
+    AssertEq(Game.GetProperty("OO_INF_1_1"), 0, "Investigate purges city influence to 0")
+    Assert(pOO:GetProperty("OO_EXPOSURE") >= 10, "Investigate raises Exposure when cell found")
+    -- Re-infiltrate Player 1 capital and hold Concord for scaled turns (Online: 5 turns)
+    for _ = 1, 3 do env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_INFILTRATE", X = 5, Y = 2 }) end
+    for t = 2, 10 do env.stepTurn(t) end
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "CABAL", "Shadow Cabal victory triggers after Concord hold")
+end
+
+-- =====================================================================================
+-- TEST 4: Win Condition 2 - Summoning Ritual + Interruption Counterplay
+-- =====================================================================================
+TLog("[Suite 4] Summoning Ritual + Enemy Interruption")
+do
+    local env = BuildMockEnv({ speedMult = 50, numOtherMajors = 4 })
+    local pOO = Players[0]
+    pOO:SetProperty("OO_WHISPERS", 10)
+    -- Mark site at Deep One's ocean plot (3,5)
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_MARK_SITE", X = 3, Y = 5 })
+    pOO:SetProperty("OO_DREAD", 1200)
+    env.stepTurn(2)
+    AssertEq(pOO:GetProperty("OO_CHANNEL_START"), 2, "Ritual channel begins when Dread >= target")
+    -- Enemy unit steps onto channel plot -> interrupts and halves Dread
+    local enemy = UnitManager.InitUnit(1, "UNIT_WARRIOR", 3, 5)
+    env.stepTurn(3)
+    AssertEq(pOO:GetProperty("OO_CHANNEL_START"), 0, "Enemy unit interrupts Ritual channel")
+    Assert(pOO:GetProperty("OO_DREAD") <= 700, "Dread halved on Ritual interruption")
+    -- Remove enemy, restore Dread, and hold channel to victory (Online: 4 turns)
+    UnitManager.Kill(enemy)
+    pOO:SetProperty("OO_DREAD", 1200)
+    for t = 4, 10 do env.stepTurn(t) end
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "RITUAL", "Summoning Ritual victory triggers after uninterrupted channel")
+end
+
+-- =====================================================================================
+-- TEST 5: Win Condition 4 - The Sunken Age + Seal Rift Counterplay
+-- =====================================================================================
+TLog("[Suite 5] The Sunken Age + Seal Rift Counterplay")
+do
+    local env = BuildMockEnv({ speedMult = 50, numOtherMajors = 4 })
+    local pOO = Players[0]
+    pOO:SetProperty("OO_WHISPERS", 20)
+    UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 2, 2)
+    UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 4, 4)
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 2, Y = 2 })
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 4, Y = 4 })
+    Assert(Game.GetProperty("OO_SUNKEN_CO2") >= 80, "Opening 2 Abyssal Rifts adds CO2 pressure")
+    -- Counterplay: human Player 1 seals rift at (2,2)
+    env.fire("OldOnes_SealRift", 1, { X = 2, Y = 2 })
+    Assert(pOO:GetProperty("OO_EXPOSURE") >= 12, "SealRift raises Exposure")
+    -- Re-open rift at (2,2) and open 3rd rift at (3,5), accelerate CO2 past threshold, then hold 4 turns (Online)
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 2, Y = 2 })
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 3, Y = 5 })
+    Game.SetProperty("OO_SUNKEN_CO2", 5000)
+    for t = 2, 8 do env.stepTurn(t) end
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "SUNKEN_AGE", "The Sunken Age victory triggers when flood >= 40% & >= 3 rifts held")
+end
+
+-- =====================================================================================
+-- TEST 6: Win Condition 5 - The Dreaming + Sanity Purge Counterplay
+-- =====================================================================================
+TLog("[Suite 6] The Dreaming + Sanity Purge Counterplay")
+do
+    local env = BuildMockEnv({ speedMult = 50, numOtherMajors = 4 })
+    local pOO = Players[0]
+    pOO:SetProperty("OO_WHISPERS", 50)
+    -- Civ 1 city 1 has Theater Square -> DREAM_WEAVE should grant 25 + 10 = 35 Madness
+    UnitManager.InitUnit(0, "UNIT_OLDONES_CULTIST", 5, 2)
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_DREAM_WEAVE", X = 5, Y = 2 })
+    AssertEq(Game.GetProperty("OO_MAD_1_1"), 50, "DREAM_WEAVE grants +35 base +15 Theater Square bonus")
+    -- Human Sanity Purge cuts Madness by 50 -> 0 and adds Exposure
+    env.fire("OldOnes_SanityPurge", 1, { X = 6, Y = 2 })
+    AssertEq(Game.GetProperty("OO_MAD_1_1"), 0, "Sanity Purge reduces city Madness")
+    Assert(pOO:GetProperty("OO_EXPOSURE") >= 8, "Sanity Purge raises Exposure")
+    -- Push >= 60% of all 8 cities (at least 5 cities) to 95 Madness and hold (Online: 5 turns)
+    for i = 1, 3 do
+        Game.SetProperty("OO_MAD_" .. i .. "_1", 95)
+        Game.SetProperty("OO_MAD_" .. i .. "_2", 95)
+    end
+    for t = 2, 10 do env.stepTurn(t) end
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "DREAMING", "The Dreaming victory triggers after holding 60%+ Dreaming cities")
+end
+
+-- =====================================================================================
+-- TEST 7: Omens Engine Escalation, GS Fallback, and Scripted Finale
+-- =====================================================================================
+TLog("[Suite 7] Omens Engine Escalation & Finale")
+do
+    local env = BuildMockEnv({ speedMult = 100, awakenTurn = 40, hasGS = false })
+    for t = 2, 39 do
+        if t == 15 then Players[0]:SetProperty("OO_DREAD", 650) end
+        if t == 25 then Players[0]:SetProperty("OO_DREAD", 1100) end
+        env.stepTurn(t)
+    end
+    Assert(Game.GetProperty("OO_OMEN_COUNT") >= 4, "Multiple omens fire across turns 2..39")
+    AssertEq(Game.GetProperty("OO_OMEN_FINALE_FIRED"), 1, "Scripted pre-awakening Finale omen fires before AwakenTurn")
+    AssertEq(Game.GetProperty("OO_OMEN_LAST_TYPE"), "OMEN_CTHULHU_T4_FINALE", "Finale omen recorded cleanly")
+    Assert(Game.GetProperty("OO_OMEN_MAX_TIER") >= 3, "Omen tier escalates monotonically to Tier 3+")
+end
+
+-- =====================================================================================
+-- TEST 8: Awakening Multi-Wave Catastrophe & Win Condition 3 (Conquest)
+-- =====================================================================================
+TLog("[Suite 8] Multi-Wave Awakening, GS Catastrophe & Conquest Victory")
+do
+    local env = BuildMockEnv({ speedMult = 100, awakenTurn = 20, hasGS = true, numOtherMajors = 4 })
+    local pOO = Players[0]
+    pOO:SetProperty("OO_WHISPERS", 10)
+    pOO:SetProperty("OO_DREAD", 150)
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_MARK_SITE", X = 3, Y = 5 })
+    env.stepTurn(20)
+    AssertEq(Game.GetProperty("OO_AWAKENED"), 1, "Awakening fires on scheduled turn 20")
+    AssertEq(pOO:GetCities():GetCount(), 1, "R'lyeh raised as a real city")
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE"), 1, "Emergence Wave 1 completed")
+    Assert(pOO._wars[1] and pOO._wars[2] and pOO._wars[3] and pOO._wars[4], "Permanent war declared on all living majors")
+    Assert(pOO._neverPeace[1] and pOO._neverPeace[2], "NeverMakePeaceWith applied")
+    Assert(#env.disasterCalls >= 3, "Gathering Storm catastrophes fired on Awakening")
+    -- Advance to Wave 2 (turn 25) and Wave 3 (turn 30)
+    env.stepTurn(25)
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE"), 2, "Emergence Wave 2 spawned at interval")
+    env.stepTurn(30)
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE"), 3, "Emergence Wave 3 spawned at interval")
+    -- Capture 2 of 4 foreign original capitals -> 50% -> CONQUEST win
+    table.insert(pOO._cities, {
+        GetID = function() return 91 end, GetX = function() return 6 end, GetY = function() return 2 end,
+        IsOriginalCapital = function() return true end, GetOriginalOwner = function() return 1 end,
+    })
+    table.insert(pOO._cities, {
+        GetID = function() return 92 end, GetX = function() return 6 end, GetY = function() return 4 end,
+        IsOriginalCapital = function() return true end, GetOriginalOwner = function() return 2 end,
+    })
+    env.stepTurn(31)
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "CONQUEST", "Conquest victory triggers at 50% foreign original capitals")
+end
+
+-- =====================================================================================
+-- TEST 9: Risk R12 Victory Check Behavior (Domination & Culture while hidden)
+-- =====================================================================================
+TLog("[Suite 9] Risk R12 Non-Old-Ones Domination & Culture Protection")
+do
+    -- 9a. Domination while Old Ones hidden
+    local env = BuildMockEnv({ numOtherMajors = 3 })
+    local p1 = Players[1]
+    -- Give Player 1 the original capitals of Player 2 and Player 3
+    table.insert(p1._cities, {
+        GetID = function() return 20 end, GetX = function() return 6 end, GetY = function() return 4 end,
+        IsOriginalCapital = function() return true end, GetOriginalOwner = function() return 2 end,
+    })
+    table.insert(p1._cities, {
+        GetID = function() return 21 end, GetX = function() return 6 end, GetY = function() return 6 end,
+        IsOriginalCapital = function() return true end, GetOriginalOwner = function() return 3 end,
+    })
+    env.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "VICTORY_CONQUEST", "R12 allows non-OO Domination while Old Ones hide")
+    AssertEq(Game.GetProperty("OO_WINNER_TEAM"), 1, "Player 1 team wins R12 Domination")
+
+    -- 9b. Culture while Old Ones hidden
+    local env2 = BuildMockEnv({ numOtherMajors = 3 })
+    Players[1]:GetCulture()._setTourists(120, 40)
+    Players[2]:GetCulture()._setTourists(10, 60)
+    Players[3]:GetCulture()._setTourists(15, 80)
+    env2.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "VICTORY_CULTURE", "R12 allows non-OO Culture while Old Ones hide")
+    AssertEq(Game.GetProperty("OO_WINNER_TEAM"), 1, "Player 1 team wins R12 Culture")
+end
+
+-- =====================================================================================
+-- TEST 10: 2-Client Deterministic Multiplayer Sync Test (60 turns)
+-- =====================================================================================
+TLog("[Suite 10] 2-Client Deterministic MP Sync (60 turns)")
+do
+    local function RunClientSim(seed)
+        local env = BuildMockEnv({ seed = seed, speedMult = 100, awakenTurn = 50, numOtherMajors = 4 })
+        local hashes = {}
+        for t = 2, 60 do
+            if t == 6 then
+                env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_MARK_SITE", X = 3, Y = 5 })
+            elseif t == 11 then
+                env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_CULTIST", X = -1, Y = -1 })
+            elseif t == 16 then
+                env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_DREAMS", X = -1, Y = -1 })
+            elseif t == 25 then
+                env.fire("OldOnes_Ping", 1, { Nonce = "sync25" })
+            elseif t == 31 then
+                env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 3, Y = 5 })
+            end
+            env.stepTurn(t)
+            hashes[t] = OldOnes_Gameplay.ComputeStateHash()
+        end
+        return hashes
+    end
+
+    local clientA = RunClientSim(424242)
+    local clientB = RunClientSim(424242)
+    local matches = 0
+    for t = 2, 60 do
+        if clientA[t] == clientB[t] then matches = matches + 1 end
+    end
+    AssertEq(matches, 59, "Client A and Client B state hashes identical on all 59 simulated turns (T2..T60)")
+    Assert(clientA[55] ~= clientA[10], "State hash actually evolves over time")
+end
+
+TLog("")
+TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
+if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
