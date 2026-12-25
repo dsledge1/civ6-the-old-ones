@@ -105,7 +105,43 @@ function M.TakeTurn(ctx)
         local cultCount = CountUnitsOfType(pPlayer, "UNIT_OLDONES_CULTIST")
         local applied = false
 
-        if style == "MANIPULATOR" then
+        if style == "THEATRICAL" then
+            -- Hastur (THEATRICAL) AI Boss: prioritizes Cultists, Yellow Play (Dream-Weave), Infiltrate, Pallid Masquerade, and Carcosa Shores
+            if cultCount < 2 then
+                local opt = FindPrepByKind(pack.LorePackType, "SPAWN_UNIT", "UNIT_OLDONES_CULTIST")
+                if opt ~= nil then applied = ctx.applyPrep(ctx.oldOnesID, opt.PrepOptionType, -1, -1) end
+            end
+            if not applied then
+                local target = PickTargetForeignCity(ctx.oldOnesID, ctx.maxSlots, "DREAM_WEAVE", ctx.getInfluence, ctx.getMadness, pack.MaxInfluenceLevel)
+                local opt = FindPrepByKind(pack.LorePackType, "DREAM_WEAVE", nil)
+                if target ~= nil and opt ~= nil then
+                    applied = ctx.applyBossCityOp(opt.PrepOptionType, target.owner, target.city)
+                end
+            end
+            if not applied and exposure < 55 then
+                local target = PickTargetForeignCity(ctx.oldOnesID, ctx.maxSlots, "INFILTRATE", ctx.getInfluence, ctx.getMadness, pack.MaxInfluenceLevel)
+                local opt = FindPrepByKind(pack.LorePackType, "INFILTRATE", nil)
+                if target ~= nil and opt ~= nil then
+                    applied = ctx.applyBossCityOp(opt.PrepOptionType, target.owner, target.city)
+                end
+            end
+            if not applied then
+                local target = PickTargetForeignCity(ctx.oldOnesID, ctx.maxSlots, "INFILTRATE", ctx.getInfluence, ctx.getMadness, pack.MaxInfluenceLevel)
+                local opt = FindPrepByKind(pack.LorePackType, "LEADER_DREAM", nil)
+                if target ~= nil and opt ~= nil then
+                    applied = ctx.applyBossCityOp(opt.PrepOptionType, target.owner, target.city)
+                end
+            end
+            if not applied and ctx.getSiteCount() < ctx.siteCap() then
+                local opt = FindPrepByKind(pack.LorePackType, "MARK_SITE", nil)
+                local wp = FindWaterPlotNearLair(lair)
+                if opt ~= nil and wp ~= nil then applied = ctx.applyBossWaterOp(opt.PrepOptionType, wp) end
+            end
+            if not applied then
+                local opt = FindPrepByKind(pack.LorePackType, "DREAD", nil)
+                if opt ~= nil then applied = ctx.applyPrep(ctx.oldOnesID, opt.PrepOptionType, -1, -1) end
+            end
+        elseif style == "MANIPULATOR" then
             -- Nyarlathotep AI Boss: prioritizes Cultist network, Shadow Cabal (if Exposure < 45), & The Dreaming
             if cultCount < 3 then
                 local opt = FindPrepByKind(pack.LorePackType, "SPAWN_UNIT", "UNIT_OLDONES_CULTIST")

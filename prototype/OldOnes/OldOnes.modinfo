@@ -46,6 +46,8 @@
       <File>Data/OldOnes_Units.sql</File>
       <File>Data/LorePack_Cthulhu.sql</File>
       <File>Data/LorePack_Nyarlathotep.sql</File>
+      <File>Data/LorePack_Hastur.sql</File>
+      <File>Data/OldOnes_Crises.sql</File>
     </UpdateDatabase>
     <UpdateDatabase id="OldOnes_ModeRules" criteria="OldOnesModeOn">
       <Properties>
@@ -69,6 +71,7 @@
     <ImportFiles id="OldOnes_Imports">
       <File>Scripts/OldOnes_Omens.lua</File>
       <File>Scripts/OldOnes_AIBoss.lua</File>
+      <File>Scripts/OldOnes_Crises.lua</File>
       <File>UI/OldOnes_PrepPanel.lua</File>
       <File>Art/Icons/OldOnes_Actions_22.dds</File>
       <File>Art/Icons/OldOnes_Actions_256.dds</File>
@@ -103,6 +106,7 @@
       <File>Art/Icons/OldOnes_Units_64.dds</File>
       <File>Art/Icons/OldOnes_Units_80.dds</File>
       <File>Art/Overlays/OldOnes_Awakening_Banner.dds</File>
+      <File>Art/Overlays/OldOnes_Carcosa_Banner.dds</File>
       <File>Art/Overlays/OldOnes_Overlay_T1_Whispers.dds</File>
       <File>Art/Overlays/OldOnes_Overlay_T2_Portents.dds</File>
       <File>Art/Overlays/OldOnes_Overlay_T3_Ruptures.dds</File>
@@ -130,10 +134,13 @@
     <File>Data/OldOnes_DefeatFallback.sql</File>
     <File>Data/LorePack_Cthulhu.sql</File>
     <File>Data/LorePack_Nyarlathotep.sql</File>
+    <File>Data/LorePack_Hastur.sql</File>
+    <File>Data/OldOnes_Crises.sql</File>
     <File>Data/OldOnes_Icons.xml</File>
     <File>Text/OldOnes_Text.xml</File>
     <File>Scripts/OldOnes_Omens.lua</File>
     <File>Scripts/OldOnes_AIBoss.lua</File>
+    <File>Scripts/OldOnes_Crises.lua</File>
     <File>Scripts/OldOnes_Gameplay.lua</File>
     <File>UI/OldOnes_PrepPanel.lua</File>
     <File>UI/OldOnes_PrepPanel.xml</File>
@@ -170,6 +177,7 @@
     <File>Art/Icons/OldOnes_Units_64.dds</File>
     <File>Art/Icons/OldOnes_Units_80.dds</File>
     <File>Art/Overlays/OldOnes_Awakening_Banner.dds</File>
+    <File>Art/Overlays/OldOnes_Carcosa_Banner.dds</File>
     <File>Art/Overlays/OldOnes_Overlay_T1_Whispers.dds</File>
     <File>Art/Overlays/OldOnes_Overlay_T2_Portents.dds</File>
     <File>Art/Overlays/OldOnes_Overlay_T3_Ruptures.dds</File>

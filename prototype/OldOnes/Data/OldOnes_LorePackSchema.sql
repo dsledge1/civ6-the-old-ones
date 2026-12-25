@@ -50,7 +50,9 @@ CREATE TABLE IF NOT EXISTS OldOnes_LorePacks (
     -- Awakening multi-wave pacing & AI Boss strategy profile
     AwakenWaveCount         INTEGER NOT NULL DEFAULT 3,
     AwakenWaveIntervalTurns INTEGER NOT NULL DEFAULT 5,
-    AIBossStyle             TEXT NOT NULL DEFAULT 'ABYSSAL' -- ABYSSAL | MANIPULATOR
+    AIBossStyle             TEXT NOT NULL DEFAULT 'ABYSSAL', -- ABYSSAL | MANIPULATOR | THEATRICAL
+    MadnessContagionPerTurn INTEGER NOT NULL DEFAULT 0,      -- Passive Madness spread to linked cities (Hastur Yellow Sign)
+    AwakeningBannerDDS      TEXT NOT NULL DEFAULT 'OldOnes_Awakening_Banner.dds'
 );
 
 CREATE TABLE IF NOT EXISTS OldOnes_WinConditions (
@@ -152,4 +154,28 @@ CREATE TABLE IF NOT EXISTS OldOnes_Omens (
     OverlayPreset     TEXT NOT NULL DEFAULT 'NONE',
     SoundEvent        TEXT,
     IsFinale          INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS OldOnes_Crises (
+    CrisisType         TEXT NOT NULL PRIMARY KEY,
+    Name               TEXT NOT NULL,
+    Description        TEXT NOT NULL,
+    TriggerKind        TEXT NOT NULL, -- EXPOSURE | FLOOD | MADNESS | CULT_NETWORK
+    TriggerThreshold   INTEGER NOT NULL,
+    SuppressName       TEXT NOT NULL,
+    SuppressDesc       TEXT NOT NULL,
+    EscalateName       TEXT NOT NULL,
+    EscalateDesc       TEXT NOT NULL,
+    WorldResponseName  TEXT NOT NULL,
+    SoundEvent         TEXT NOT NULL DEFAULT 'Play_OldOnes_Crisis_Alert',
+    SortIndex          INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS OldOnes_CultistRanks (
+    RankLevel       INTEGER NOT NULL PRIMARY KEY,
+    Name            TEXT NOT NULL,
+    MinXP           INTEGER NOT NULL,
+    SwayBonusPct    INTEGER NOT NULL DEFAULT 0,
+    MadnessBonusPct INTEGER NOT NULL DEFAULT 0,
+    ExposureExtra   INTEGER NOT NULL DEFAULT 0
 );

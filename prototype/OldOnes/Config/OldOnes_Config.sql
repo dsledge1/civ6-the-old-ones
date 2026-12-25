@@ -1,4 +1,4 @@
--- Front-end (configuration database): Cthulhu + Nyarlathotep leaders & setup options (v0.4). UNTESTED.
+-- Front-end (configuration database): Cthulhu + Nyarlathotep + Hastur leaders & setup options (v0.5). UNTESTED.
 INSERT INTO Players (Domain, CivilizationType, LeaderType, CivilizationName, CivilizationIcon, LeaderName, LeaderIcon,
     CivilizationAbilityName, CivilizationAbilityDescription, CivilizationAbilityIcon,
     LeaderAbilityName, LeaderAbilityDescription, LeaderAbilityIcon, Portrait, PortraitBackground)
@@ -23,6 +23,19 @@ FROM (SELECT 'Players:StandardPlayers' AS Domain
       UNION ALL SELECT 'Players:Expansion1_Players'
       UNION ALL SELECT 'Players:Expansion2_Players') d;
 
+
+INSERT INTO Players (Domain, CivilizationType, LeaderType, CivilizationName, CivilizationIcon, LeaderName, LeaderIcon,
+    CivilizationAbilityName, CivilizationAbilityDescription, CivilizationAbilityIcon,
+    LeaderAbilityName, LeaderAbilityDescription, LeaderAbilityIcon, Portrait, PortraitBackground)
+SELECT d.Domain, 'CIVILIZATION_OLDONES', 'LEADER_OLDONES_HASTUR', 'LOC_CIVILIZATION_OLDONES_NAME',
+    'ICON_CIVILIZATION_OLDONES', 'LOC_LEADER_OLDONES_HASTUR_NAME', 'ICON_LEADER_OLDONES_HASTUR',
+    'LOC_TRAIT_CIVILIZATION_OLDONES_NAME', 'LOC_TRAIT_CIVILIZATION_OLDONES_DESCRIPTION', 'ICON_CIVILIZATION_OLDONES',
+    'LOC_TRAIT_LEADER_OLDONES_HASTUR_NAME', 'LOC_TRAIT_LEADER_OLDONES_HASTUR_DESCRIPTION', 'ICON_LEADER_OLDONES_HASTUR',
+    'OldOnes_Leaders_256.dds', 'LEADER_DEFAULT_BACKGROUND'
+FROM (SELECT 'Players:StandardPlayers' AS Domain
+      UNION ALL SELECT 'Players:Expansion1_Players'
+      UNION ALL SELECT 'Players:Expansion2_Players') d;
+
 INSERT INTO Parameters (ParameterId, Name, Description, Domain, DefaultValue, ConfigurationGroup, ConfigurationId,
     GroupId, Visible, ReadOnly, SupportsSinglePlayer, SupportsLANMultiplayer, SupportsInternetMultiplayer,
     SupportsHotSeat, SupportsPlayByCloud, ChangeableAfterGameStart, ChangeableAfterPlayByCloudMatchCreate, SortIndex) VALUES
@@ -39,3 +52,8 @@ INSERT INTO Parameters (ParameterId, Name, Description, Domain, DefaultValue, Co
  ('OLDONES_NO_RELIGIOUS',    'LOC_OLDONES_NO_RELIGIOUS_NAME',    'LOC_OLDONES_NO_RELIGIOUS_DESC',    'bool', 1, 'Game', 'OLDONES_NO_RELIGIOUS',    'AdvancedOptions', 1, 0, 1, 1, 1, 0, 0, 0, 0, 3010);
 
 INSERT INTO DomainRanges (Domain, MinimumValue, MaximumValue) VALUES ('OldOnesAwakenTurn', 20, 500);
+
+INSERT INTO DomainValues (Domain, Value, Name, Description, SortIndex) VALUES
+ ('OldOnesLorePack', 'LORE_PACK_CTHULHU',      'LOC_LORE_PACK_CTHULHU_NAME',      'LOC_LORE_PACK_CTHULHU_DESC',      1),
+ ('OldOnesLorePack', 'LORE_PACK_NYARLATHOTEP', 'LOC_LORE_PACK_NYARLATHOTEP_NAME', 'LOC_LORE_PACK_NYARLATHOTEP_DESC', 2),
+ ('OldOnesLorePack', 'LORE_PACK_HASTUR',       'LOC_LORE_PACK_HASTUR_NAME',       'LOC_LORE_PACK_HASTUR_DESC',       3);

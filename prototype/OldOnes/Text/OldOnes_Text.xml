@@ -237,5 +237,106 @@
     <Row Tag="LOC_OMEN_NYAR_T4_CROWN_DESC" Language="en_US"><Text>Palace stonework splits across every empire as the Crawling Chaos laughs through the marble.</Text></Row>
     <Row Tag="LOC_OMEN_NYAR_T4_FINALE_NAME" Language="en_US"><Text>THE CRAWLING CHAOS WALKS</Text></Row>
     <Row Tag="LOC_OMEN_NYAR_T4_FINALE_DESC" Language="en_US"><Text>Every mask drops at once. Nyarlathotep steps onto the world stage and the Faceless Heralds march.</Text></Row>
+
+    <!-- v0.5: Hastur (The King in Yellow), Crises & Cultist Ranks -->
+    <Row Tag="LOC_LORE_PACK_CTHULHU_DESC"><Text>The Sleeper of R'lyeh: abyssal rifts, coastal flooding, Deep One swarms, and Star-Spawn awakening waves.</Text></Row>
+    <Row Tag="LOC_LORE_PACK_NYARLATHOTEP_DESC"><Text>The Crawling Chaos: reduced Exposure, potent Shadow Cabal &amp; Dreaming leverage, and Faceless Herald awakening waves.</Text></Row>
+    <Row Tag="LOC_LORE_PACK_HASTUR_NAME"><Text>Hastur, The King in Yellow</Text></Row>
+    <Row Tag="LOC_LORE_PACK_HASTUR_DESC"><Text>The Play in Two Acts: bonus Madness from Theater Squares and Holy Sites, passive Yellow Sign Contagion between linked cities, and Pallid Mask awakening waves.</Text></Row>
+    <Row Tag="LOC_LEADER_OLDONES_HASTUR_NAME"><Text>Hastur</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_HASTUR_NAME"><Text>The Play in Two Acts</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_HASTUR_DESCRIPTION"><Text>Dream-Weaves gain massive bonus Madness from Theater Squares and Holy Sites, and Madness spreads passively between linked foreign cities each turn. Awakenings raise Carcosa and summon Pallid Masks.</Text></Row>
+    <Row Tag="LOC_CITY_NAME_OLDONES_CARCOSA"><Text>Carcosa</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_PALLID_MASK_NAME"><Text>Pallid Mask</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_PALLID_MASK_DESC"><Text>Hastur's awakened terror unit (Combat 74, Moves 5). Radiates psionic dread across Carcosa's emerging shores.</Text></Row>
+
+    <Row Tag="LOC_PREP_HAS_CULTIST_NAME"><Text>Summon Yellow Cultist</Text></Row>
+    <Row Tag="LOC_PREP_HAS_CULTIST_DESC"><Text>Spawn a hidden Cultist to stage the Forbidden Play in rival Theater Squares.</Text></Row>
+    <Row Tag="LOC_PREP_HAS_DEEP_ONE_NAME"><Text>Summon Lake Hali Scout</Text></Row>
+    <Row Tag="LOC_PREP_HAS_DEEP_ONE_DESC"><Text>Spawn a stealthy scout that moves unseen beneath waters and peaks.</Text></Row>
+    <Row Tag="LOC_PREP_HAS_YELLOW_PLAY_NAME"><Text>Stage the Yellow Play</Text></Row>
+    <Row Tag="LOC_PREP_HAS_YELLOW_PLAY_DESC"><Text>Channel potent Madness into an infiltrated city, splashing Yellow Sign contagion to sister cities.</Text></Row>
+    <Row Tag="LOC_PREP_HAS_INFILTRATE_NAME"><Text>Infiltrate Patronage</Text></Row>
+    <Row Tag="LOC_PREP_HAS_INFILTRATE_DESC"><Text>Establish a hidden Cult cell inside a foreign city's court and salons.</Text></Row>
+    <Row Tag="LOC_PREP_HAS_MASQUERADE_NAME"><Text>Pallid Masquerade</Text></Row>
+    <Row Tag="LOC_PREP_HAS_MASQUERADE_DESC"><Text>Sway a foreign leader with haunted visions of twin suns over Carcosa.</Text></Row>
+    <Row Tag="LOC_PREP_HAS_MARK_SITE_NAME"><Text>Mark Carcosa Shore</Text></Row>
+    <Row Tag="LOC_PREP_HAS_MARK_SITE_DESC"><Text>Designate an emergence site where Pallid Masks will step forth on Awakening.</Text></Row>
+    <Row Tag="LOC_PREP_HAS_CARCOSA_HYMN_NAME"><Text>Cassilda's Hymn</Text></Row>
+    <Row Tag="LOC_PREP_HAS_CARCOSA_HYMN_DESC"><Text>Distill Whispers into pure Dread to accelerate the Summoning Ritual.</Text></Row>
+    <Row Tag="LOC_PREP_HAS_LAKE_HALI_NAME"><Text>Open Rift of Lake Hali</Text></Row>
+    <Row Tag="LOC_PREP_HAS_LAKE_HALI_DESC"><Text>Tear open a misty rift that raises tides and floods nearby lowlands.</Text></Row>
+
+    <!-- 16 Hastur Omens -->
+    <Row Tag="LOC_OMEN_HAS_T1_FOLIO_NAME"><Text>Act I Folios Circulate</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T1_FOLIO_DESC"><Text>Anonymous gilded pamphlets of an unfinished play pass hand-to-hand through university salons.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T1_SIGN_NAME"><Text>Chalked Yellow Signs</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T1_SIGN_DESC"><Text>Watchmen scrub strange swirling ochre emblems from theater doors, only to find them redrawn by dawn.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T1_HALI_NAME"><Text>Mists of Lake Hali</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T1_HALI_DESC"><Text>Amber fog lingers over inland lakes long after sunrise, carrying distant strings in 3/4 time.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T1_INK_NAME"><Text>Gilded Margin Notes</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T1_INK_DESC"><Text>Playwrights wake to find Act II written in their own handwriting in shimmering ochre ink.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T2_ENCORE_NAME"><Text>The Unending Encore</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T2_ENCORE_DESC"><Text>Audiences across major Theater Squares applaud for three days without sleep or food.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T2_TROUPE_NAME"><Text>The Pallid Troupe</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T2_TROUPE_DESC"><Text>Masked actors arrive without passports, perform to weeping crowds, and vanish before the curtain falls.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T2_SUNS_NAME"><Text>Mirage of Twin Suns</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T2_SUNS_DESC"><Text>At dusk a second pale sun hangs above the horizon, casting double shadows across every square.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T2_HYADES_NAME"><Text>Choir of the Hyades</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T2_HYADES_DESC"><Text>Astronomers report the Hyades cluster humming audibly through brass telescope tubes.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T3_ACTTWO_NAME"><Text>Act II Opens Across the World</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T3_ACTTWO_DESC"><Text>Every opera house stages the forbidden second act on the same night; magistrates cannot stop the curtain.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T3_BALL_NAME"><Text>The Masquerade Without Masks</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T3_BALL_DESC"><Text>Nobles demand the Stranger remove his mask — only to hear the whisper: "I wear no mask."</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T3_STARS_NAME"><Text>Black Stars Rise</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T3_STARS_DESC"><Text>Dark holes punch through the constellations as tremors shake every grand amphitheater.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T3_TEMPEST_NAME"><Text>Golden Tempest</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T3_TEMPEST_DESC"><Text>A saffron hurricane tears across the coast, scattering gilded pages for a hundred leagues.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T4_KING_NAME"><Text>The Tattered King Walks</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T4_KING_DESC"><Text>Yellow silk banners unfurl on empty battlements; guards salute a sovereign nobody dares name.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T4_SHORES_NAME"><Text>Shores of Dim Carcosa</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T4_SHORES_DESC"><Text>Golden spires shimmer through the fog just beyond every harbor, closer with every tide.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T4_SONG_NAME"><Text>Cassilda's Final Song</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T4_SONG_DESC"><Text>Along the shore the cloud waves break, the twin suns sink behind the lake, the shadows lengthen in Carcosa.</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T4_FINALE_NAME"><Text>Carcosa Rises</Text></Row>
+    <Row Tag="LOC_OMEN_HAS_T4_FINALE_DESC"><Text>The curtain parts forever. The King in Yellow claims his stage and Pallid Masks march into the world!</Text></Row>
+
+    <!-- v0.5: 4 Dynamic Mid-Game World Crises -->
+    <Row Tag="LOC_CRISIS_INNSMOUTH_NAME"><Text>Crisis: The Innsmouth Investigation</Text></Row>
+    <Row Tag="LOC_CRISIS_INNSMOUTH_DESC"><Text>Foreign magistrates have uncovered your coastal smuggling rings and cult ledgers (Exposure &gt;= 35).</Text></Row>
+    <Row Tag="LOC_CRISIS_INNSMOUTH_SUPPRESS_NAME"><Text>Suppress &amp; Conceal</Text></Row>
+    <Row Tag="LOC_CRISIS_INNSMOUTH_SUPPRESS_DESC"><Text>Burn the ledgers and bribe the inspectors: -14 Exposure, -1 Whisper.</Text></Row>
+    <Row Tag="LOC_CRISIS_INNSMOUTH_ESCALATE_NAME"><Text>Escalate &amp; Harvest</Text></Row>
+    <Row Tag="LOC_CRISIS_INNSMOUTH_ESCALATE_DESC"><Text>Turn the raid into a blood-ritual: +140 Dread, +12 Exposure, rival Inquisition Sweep triggered.</Text></Row>
+
+    <Row Tag="LOC_CRISIS_LEVIATHANS_NAME"><Text>Crisis: Tide of Dead Leviathans</Text></Row>
+    <Row Tag="LOC_CRISIS_LEVIATHANS_DESC"><Text>Colossal abyssal carcasses wash onto flooded beaches worldwide (Coastal Flood &gt;= 20%).</Text></Row>
+    <Row Tag="LOC_CRISIS_LEVIATHANS_SUPPRESS_NAME"><Text>Drag Back to the Deep</Text></Row>
+    <Row Tag="LOC_CRISIS_LEVIATHANS_SUPPRESS_DESC"><Text>Pull the evidence beneath the waves: -10 Exposure, +5% Flood stabilization.</Text></Row>
+    <Row Tag="LOC_CRISIS_LEVIATHANS_ESCALATE_NAME"><Text>Surge the Abyssal Tides</Text></Row>
+    <Row Tag="LOC_CRISIS_LEVIATHANS_ESCALATE_DESC"><Text>Let the rot poison every harbor: +12% Coastal Flood, +100 Dread, rival Coastal Quarantine triggered.</Text></Row>
+
+    <Row Tag="LOC_CRISIS_PLAY_NAME"><Text>Crisis: The Forbidden Play Opens</Text></Row>
+    <Row Tag="LOC_CRISIS_PLAY_DESC"><Text>Madness has swept a quarter of the world's cities; royal censors rally to ban your dream-craft.</Text></Row>
+    <Row Tag="LOC_CRISIS_PLAY_SUPPRESS_NAME"><Text>Veil the Performance</Text></Row>
+    <Row Tag="LOC_CRISIS_PLAY_SUPPRESS_DESC"><Text>Disguise the cult as benign mystics: -12 Exposure, +8 Sway to lowest-Sway rival.</Text></Row>
+    <Row Tag="LOC_CRISIS_PLAY_ESCALATE_NAME"><Text>Command Performance</Text></Row>
+    <Row Tag="LOC_CRISIS_PLAY_ESCALATE_DESC"><Text>Force every theater to play Act II: +18 Madness to all foreign cities, +10 Exposure, rival Censors mobilize.</Text></Row>
+
+    <Row Tag="LOC_CRISIS_SCHISM_NAME"><Text>Crisis: Schism of the Hidden Choir</Text></Row>
+    <Row Tag="LOC_CRISIS_SCHISM_DESC"><Text>Rival high priests within your own Cultist network vie for dominance, risking exposure.</Text></Row>
+    <Row Tag="LOC_CRISIS_SCHISM_SUPPRESS_NAME"><Text>Enforce Silent Discipline</Text></Row>
+    <Row Tag="LOC_CRISIS_SCHISM_SUPPRESS_DESC"><Text>Purge the loud zealots: -15 Exposure, +20 XP to all Cultists.</Text></Row>
+    <Row Tag="LOC_CRISIS_SCHISM_ESCALATE_NAME"><Text>Unleash Zealot Fervor</Text></Row>
+    <Row Tag="LOC_CRISIS_SCHISM_ESCALATE_DESC"><Text>Reward the most fanatical cell: +15 Sway across all rivals, +35 XP to Cultists, +14 Exposure.</Text></Row>
+
+    <Row Tag="LOC_WORLD_RESP_INQUISITION_NAME"><Text>World Response: Inquisition Sweep</Text></Row>
+    <Row Tag="LOC_WORLD_RESP_QUARANTINE_NAME"><Text>World Response: Coastal Quarantine</Text></Row>
+    <Row Tag="LOC_WORLD_RESP_CENSOR_PLAY_NAME"><Text>World Response: Censor the Play</Text></Row>
+
+    <!-- v0.5: 3-Rank Cultist Faction Escalation -->
+    <Row Tag="LOC_CULTIST_RANK_1_NAME"><Text>Initiate</Text></Row>
+    <Row Tag="LOC_CULTIST_RANK_2_NAME"><Text>Acolyte</Text></Row>
+    <Row Tag="LOC_CULTIST_RANK_3_NAME"><Text>High Priest</Text></Row>
   </LocalizedText>
 </GameData>

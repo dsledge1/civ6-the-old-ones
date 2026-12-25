@@ -7,6 +7,7 @@
 if include ~= nil then
     include("OldOnes_Omens.lua")
     include("OldOnes_AIBoss.lua")
+    include("OldOnes_Crises.lua")
 end
 
 local OO_CIV = "CIVILIZATION_OLDONES"
@@ -42,8 +43,9 @@ local P_SEEN_FMT       = "OO_SEEN_"
 local g_OldOnesID = -1
 local g_Pack = nil
 
+local function I(v) return string.format("%d", math.floor(tonumber(v) or 0)) end
 local function Log(...)
-    print("[OldOnes]", "T" .. tostring(Game.GetCurrentGameTurn()), ...)
+    print("[OldOnes]", "T" .. I(Game.GetCurrentGameTurn()), ...)
 end
 
 -- ---------- scaling ----------
@@ -449,6 +451,29 @@ local function TickInfluenceAndMadness(turn)
             end
         end
     end
+    -- Hastur Yellow Sign Contagion: passive Madness spread between linked cities of the same civ
+    local contagion = g_Pack.MadnessContagionPerTurn or 0
+    if contagion > 0 then
+        for i = 0, MAX_PLAYER_SLOTS - 1 do
+            local p = Players[i]
+            if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
+                local hasCarrier = false
+                for _, city in p:GetCities():Members() do
+                    if GetInfluence(i, city:GetID()) > 0 or GetMadness(i, city:GetID()) >= 40 then
+                        hasCarrier = true; break
+                    end
+                end
+                if hasCarrier then
+                    for _, city in p:GetCities():Members() do
+                        local m = GetMadness(i, city:GetID())
+                        if m < 100 then
+                            AddMadness(i, city:GetID(), contagion, "yellow sign contagion")
+                        end
+                    end
+                end
+            end
+        end
+    end
     if tithe > 0 then AddDread(tithe, "tithe from influenced cities") end
 end
 
@@ -564,7 +589,13 @@ local function RiftCap() return math.max(3, math.ceil(CountLivingMajors() * 0.75
 
 local function ApplyDreamWeaveToCity(owner, city, baseAmount)
     local bonus = CityHasPsychicDistrict(city) and (g_Pack.DreamingDistrictBonus or 15) or 0
-    AddMadness(owner, city:GetID(), baseAmount + bonus, "dream-weave")
+    local rank = (OldOnes_Crises ~= nil) and OldOnes_Crises.GetCurrentCultistRank() or { madnessBonusPct = 0, exposureExtra = 0 }
+    local scaled = math.floor((baseAmount + bonus) * (100 + (rank.madnessBonusPct or 0)) / 100)
+    AddMadness(owner, city:GetID(), scaled, "dream-weave")
+    if OldOnes_Crises ~= nil then
+        OldOnes_Crises.AwardCultistXP(15, "dream-weave")
+        if (rank.exposureExtra or 0) > 0 then AddExposure(rank.exposureExtra, "high-rank cultist dream-weave") end
+    end
     -- Collective Dream resonance: splash Madness to other cities of the same civ
     local splash = g_Pack.DreamWeaveSplash or 15
     if splash > 0 then
@@ -1062,29 +1093,128 @@ local function CheckNonOldOnesVictories()
     end
 end
 
+local function BuildCrisisContext()
+    local pPlayer = Players[g_OldOnesID]
+    local totalCities, madCities = ComputeMadnessStats()
+    local cultists = 0
+    for _, u in pPlayer:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_CULTIST" then cultists = cultists + 1 end
+    end
+    local maxSway = 0
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
+            local sw = ComputeSway(i)
+            if sw > maxSway then maxSway = sw end
+        end
+    end
+    return {
+        oldOnesID          = g_OldOnesID,
+        exposure           = PNum(pPlayer, P_EXPOSURE),
+        floodPct           = ComputeCoastalFloodPercent(),
+        totalForeignCities = totalCities,
+        madCities          = madCities,
+        cultistCount       = cultists,
+        maxSway            = maxSway,
+        addDread           = AddDread,
+        addExposure        = function(delta, why)
+            if delta >= 0 then AddExposure(delta, why)
+            else pPlayer:SetProperty(P_EXPOSURE, math.max(0, PNum(pPlayer, P_EXPOSURE) + delta)) end
+        end,
+        spendWhisper       = function(n)
+            pPlayer:SetProperty(P_WHISPERS, math.max(0, PNum(pPlayer, P_WHISPERS) - n))
+        end,
+        addClimatePressure = AddClimatePressure,
+        addGlobalMadness   = function(delta, why)
+            for i = 0, MAX_PLAYER_SLOTS - 1 do
+                local p = Players[i]
+                if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
+                    for _, city in p:GetCities():Members() do AddMadness(i, city:GetID(), delta, why) end
+                end
+            end
+        end,
+        addLeaderSwayLowest = function(delta)
+            local bestID, bestSw = -1, 999999
+            for i = 0, MAX_PLAYER_SLOTS - 1 do
+                local p = Players[i]
+                if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
+                    local sw = ComputeSway(i)
+                    if sw < bestSw then bestSw = sw; bestID = i end
+                end
+            end
+            if bestID >= 0 then
+                Game.SetProperty(P_LEADER_FMT .. bestID, GNum(P_LEADER_FMT .. bestID) + delta)
+            end
+        end,
+        addLeaderSwayAll = function(delta)
+            for i = 0, MAX_PLAYER_SLOTS - 1 do
+                local p = Players[i]
+                if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
+                    Game.SetProperty(P_LEADER_FMT .. i, GNum(P_LEADER_FMT .. i) + delta)
+                end
+            end
+        end,
+        worldInquisitionSweep = function()
+            for i = 0, MAX_PLAYER_SLOTS - 1 do
+                local p = Players[i]
+                if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
+                    for _, city in p:GetCities():Members() do
+                        local lvl = GetInfluence(i, city:GetID())
+                        if lvl > 0 then Game.SetProperty(InfluenceKey(i, city:GetID()), lvl - 1); break end
+                    end
+                end
+            end
+        end,
+        worldCensorPlay = function()
+            for i = 0, MAX_PLAYER_SLOTS - 1 do
+                local p = Players[i]
+                if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
+                    for _, city in p:GetCities():Members() do
+                        if GetMadness(i, city:GetID()) > 0 then AddMadness(i, city:GetID(), -8, "world censor play"); break end
+                    end
+                end
+            end
+        end,
+    }
+end
+
+local function ResolveCrisisOp(crisisType, choice)
+    if OldOnes_Crises == nil or g_OldOnesID < 0 then return false end
+    return OldOnes_Crises.ResolveCrisis(BuildCrisisContext(), crisisType, choice)
+end
+
+local function OnResolveCrisis(playerID, params)
+    if playerID ~= g_OldOnesID or params == nil then return end
+    ResolveCrisisOp(params.CrisisType, params.Choice)
+end
+
 local function ComputeStateHash()
     if g_OldOnesID < 0 then return "IDLE" end
     local p = Players[g_OldOnesID]
     return table.concat({
         "P=" .. tostring(g_Pack and g_Pack.LorePackType or ""),
-        "T=" .. tostring(Game.GetCurrentGameTurn()),
-        "W=" .. tostring(PNum(p, P_WHISPERS)),
-        "D=" .. tostring(PNum(p, P_DREAD)),
-        "E=" .. tostring(PNum(p, P_EXPOSURE)),
-        "A=" .. tostring(GNum(P_AWAKENED)),
-        "AW=" .. tostring(GNum(P_AWAKEN_WAVE)),
+        "T=" .. I(Game.GetCurrentGameTurn()),
+        "W=" .. I(PNum(p, P_WHISPERS)),
+        "D=" .. I(PNum(p, P_DREAD)),
+        "E=" .. I(PNum(p, P_EXPOSURE)),
+        "A=" .. I(GNum(P_AWAKENED)),
+        "AW=" .. I(GNum(P_AWAKEN_WAVE)),
         "S=" .. tostring(Game.GetProperty(P_SITES) or ""),
         "R=" .. tostring(Game.GetProperty(P_RIFTS) or ""),
-        "CO2=" .. tostring(GNum(P_SUNKEN_CO2)),
-        "FL=" .. tostring(GNum(P_FLOOD_PCT)),
-        "OL=" .. tostring(GNum("OO_OMEN_LEVEL")),
-        "OC=" .. tostring(GNum("OO_OMEN_COUNT")),
+        "CO2=" .. I(GNum(P_SUNKEN_CO2)),
+        "FL=" .. I(GNum(P_FLOOD_PCT)),
+        "OL=" .. I(GNum("OO_OMEN_LEVEL")),
+        "OC=" .. I(GNum("OO_OMEN_COUNT")),
         "OT=" .. tostring(Game.GetProperty("OO_OMEN_LAST_TYPE") or ""),
-        "CH=" .. tostring(PNum(p, P_CABAL_HOLD)),
-        "SH=" .. tostring(PNum(p, P_SUNKEN_HOLD)),
-        "DH=" .. tostring(PNum(p, P_DREAM_HOLD)),
-        "INF=" .. tostring(GNum("OO_NET_INF_CITIES")),
-        "DRM=" .. tostring(GNum("OO_NET_DREAM_CITIES")),
+        "CH=" .. I(PNum(p, P_CABAL_HOLD)),
+        "SH=" .. I(PNum(p, P_SUNKEN_HOLD)),
+        "DH=" .. I(PNum(p, P_DREAM_HOLD)),
+        "INF=" .. I(GNum("OO_NET_INF_CITIES")),
+        "DRM=" .. I(GNum("OO_NET_DREAM_CITIES")),
+        "AC=" .. tostring(Game.GetProperty("OO_ACTIVE_CRISIS") or ""),
+        "CR=" .. I(GNum("OO_CRISES_RESOLVED")),
+        "CXP=" .. I(GNum("OO_CULTIST_XP")),
+        "CRK=" .. I(GNum("OO_CULTIST_RANK")),
         "WP=" .. tostring(Game.GetProperty(P_WINNER_PATH) or ""),
     }, "|")
 end
@@ -1118,12 +1248,16 @@ local function OnGameTurnStarted(turn)
                 applyPrep        = ApplyPrep,
                 applyBossCityOp  = ApplyBossCityOp,
                 applyBossWaterOp = ApplyBossWaterOp,
+                resolveCrisis    = ResolveCrisisOp,
             })
         end
         TickHarvest()
         TickInfluenceAndMadness(turn)
         TickSunkenAge()
         PublishNetworkSummary()
+        if OldOnes_Crises ~= nil then
+            OldOnes_Crises.CheckAndTriggerCrises(BuildCrisisContext())
+        end
 
         if CfgNumber("OLDONES_OMENS_ENABLED", 1) ~= 0 and OldOnes_Omens ~= nil then
             local _, _, avgMadness = ComputeMadnessStats()
@@ -1147,6 +1281,7 @@ local function OnGameTurnStarted(turn)
             })
         end
 
+        PublishNetworkSummary()
         CheckCabal()
         CheckRitual()
         CheckSunkenAge()
@@ -1178,11 +1313,16 @@ local function Initialize()
         return
     end
     Game.SetProperty(P_ACTIVE_PACK, g_Pack.LorePackType)
-    Game.SetProperty(P_ACTIVE_LEADER, (g_Pack.LorePackType == "LORE_PACK_NYARLATHOTEP") and 1 or 0)
+    local lIdx = 0
+    if g_Pack.LorePackType == "LORE_PACK_NYARLATHOTEP" then lIdx = 1
+    elseif g_Pack.LorePackType == "LORE_PACK_HASTUR" then lIdx = 2 end
+    Game.SetProperty(P_ACTIVE_LEADER, lIdx)
+    Game.SetProperty("OO_AWAKEN_BANNER_DDS", g_Pack.AwakeningBannerDDS or "OldOnes_Awakening_Banner.dds")
     print("[OldOnes] Old Ones player = " .. g_OldOnesID .. ", pack = " .. g_Pack.LorePackType ..
           ", bossAI = " .. tostring(not Players[g_OldOnesID]:IsHuman()) .. ", awaken turn = " .. GetAwakenTurn())
     GameEvents.OnGameTurnStarted.Add(OnGameTurnStarted)
     GameEvents.OldOnes_DoPrep.Add(OnDoPrep)
+    GameEvents.OldOnes_ResolveCrisis.Add(OnResolveCrisis)
     GameEvents.OnPillage.Add(OnPillage)
     local ok, err = pcall(EnsureLair)
     if not ok then Log("EnsureLair at load failed:", tostring(err)) end
@@ -1196,6 +1336,7 @@ OldOnes_Gameplay = {
     ComputeCoastalFloodPercent = ComputeCoastalFloodPercent,
     ApplyPrep = ApplyPrep,
     DoAwaken = DoAwaken,
+    ResolveCrisis = ResolveCrisisOp,
     GetOldOnesID = function() return g_OldOnesID end,
     GetActivePack = function() return g_Pack and g_Pack.LorePackType or nil end,
 }
