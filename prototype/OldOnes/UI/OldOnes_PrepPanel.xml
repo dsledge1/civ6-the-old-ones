@@ -33,10 +33,11 @@
           </Stack>
         </Stack>
 
-        <!-- Tab Switcher: [Actions] | [Network & Sway] -->
-        <Stack ID="TabRow" Anchor="C,T" StackGrowth="Right" Padding="6">
-          <GridButton ID="TabActionsBtn" Size="140,24" Style="ButtonControl" String="Actions"/>
-          <GridButton ID="TabNetworkBtn" Size="140,24" Style="ButtonControl" String="Network &amp; Sway"/>
+        <!-- Tab Switcher: [Actions] | [Network] | [Chronicle] -->
+        <Stack ID="TabRow" Anchor="C,T" StackGrowth="Right" Padding="4">
+          <GridButton ID="TabActionsBtn" Size="92,24" Style="ButtonControl" String="Actions"/>
+          <GridButton ID="TabNetworkBtn" Size="96,24" Style="ButtonControl" String="Network"/>
+          <GridButton ID="TabChronicleBtn" Size="96,24" Style="ButtonControl" String="Chronicle"/>
         </Stack>
 
         <!-- TAB 1: ACTIONS -->
@@ -81,6 +82,7 @@
           <GridButton ID="SanityPurgeButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SANITY_PURGE_BUTTON"/>
           <GridButton ID="SealRiftButton"    Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SEAL_RIFT_BUTTON"/>
           <GridButton ID="CleanseWonderButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="Cleanse Corrupted Wonder" Hidden="1"/>
+          <GridButton ID="ChannelCounterRitualButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_CHANNEL_COALITION_BUTTON" Hidden="1"/>
           <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
         </Stack>
 
@@ -105,6 +107,27 @@
             <Stack Anchor="L,T" Offset="6,4" StackGrowth="Bottom" Padding="3">
               <Label ID="ReactionsHeader" String="Crisis &amp; World Reactions Chronicle" Style="FontNormal12"/>
               <Label ID="ReactionsText" String="The mortal world remains oblivious." Style="FontNormal12" WrapWidth="280"/>
+            </Stack>
+          </Box>
+        </Stack>
+        <!-- TAB 3: LIVE FAMILY-TRIAL CHRONICLE, VICTORY RACE & ARCANE COALITION -->
+        <Stack ID="ChronicleTab" Anchor="C,T" StackGrowth="Bottom" Padding="4" Hidden="1">
+          <Box ID="VictoryRaceBox" Size="292,76" Color="18,30,38,225">
+            <Stack Anchor="L,T" Offset="6,4" StackGrowth="Bottom" Padding="2">
+              <Label ID="VictoryRaceHeader" String="Victory Race &amp; Awakening Telemetry" Style="FontNormal12"/>
+              <Label ID="VictoryRaceText" String="Preparing beneath the waves..." Style="FontNormal12" WrapWidth="280"/>
+            </Stack>
+          </Box>
+          <Box ID="CoalitionBox" Size="292,58" Color="22,28,44,225">
+            <Stack Anchor="L,T" Offset="6,4" StackGrowth="Bottom" Padding="2">
+              <Label ID="CoalitionHeader" String="Arcane Coalition Counter-Ritual" Style="FontNormal12"/>
+              <Label ID="CoalitionText" String="Unlocks at 50% Exposure or Awakening." Style="FontNormal12" WrapWidth="280"/>
+            </Stack>
+          </Box>
+          <Box ID="RecapBox" Size="292,246" Color="16,24,32,225">
+            <Stack Anchor="L,T" Offset="6,4" StackGrowth="Bottom" Padding="2">
+              <Label ID="RecapHeader" String="Live Campaign Milestone Recap" Style="FontNormal12"/>
+              <Label ID="RecapText" String="No major milestones recorded yet." Style="FontNormal12" WrapWidth="280"/>
             </Stack>
           </Box>
         </Stack>

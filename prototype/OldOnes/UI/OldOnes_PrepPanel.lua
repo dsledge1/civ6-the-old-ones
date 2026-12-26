@@ -75,17 +75,18 @@ local function SendScriptOp(onStart, extra)
 end
 
 local function ApplyTabVisibility(isOldOnes)
-    if Controls.TabRow then Controls.TabRow:SetHide(not isOldOnes) end
-    if not isOldOnes then
-        if Controls.ActionsTab then Controls.ActionsTab:SetHide(false) end
-        if Controls.NetworkTab then Controls.NetworkTab:SetHide(true) end
-        return
-    end
+    if Controls.TabRow then Controls.TabRow:SetHide(false) end
+    if Controls.TabNetworkBtn then Controls.TabNetworkBtn:SetHide(not isOldOnes) end
+    if not isOldOnes and m_ActiveTab == "NETWORK" then m_ActiveTab = "ACTIONS" end
     local showActions = (m_ActiveTab == "ACTIONS")
+    local showNetwork = isOldOnes and (m_ActiveTab == "NETWORK")
+    local showChronicle = (m_ActiveTab == "CHRONICLE")
     if Controls.ActionsTab then Controls.ActionsTab:SetHide(not showActions) end
-    if Controls.NetworkTab then Controls.NetworkTab:SetHide(showActions) end
+    if Controls.NetworkTab then Controls.NetworkTab:SetHide(not showNetwork) end
+    if Controls.ChronicleTab then Controls.ChronicleTab:SetHide(not showChronicle) end
     if Controls.TabActionsBtn then Controls.TabActionsBtn:SetText(showActions and "[Actions]" or "Actions") end
-    if Controls.TabNetworkBtn then Controls.TabNetworkBtn:SetText(showActions and "Network & Sway" or "[Network & Sway]") end
+    if Controls.TabNetworkBtn then Controls.TabNetworkBtn:SetText(showNetwork and "[Network]" or "Network") end
+    if Controls.TabChronicleBtn then Controls.TabChronicleBtn:SetText(showChronicle and "[Chronicle]" or "Chronicle") end
 end
 
 local function OnTabActionsClicked()
@@ -95,6 +96,11 @@ end
 
 local function OnTabNetworkClicked()
     m_ActiveTab = "NETWORK"
+    ApplyTabVisibility(IsLocalOldOnes())
+end
+
+local function OnTabChronicleClicked()
+    m_ActiveTab = "CHRONICLE"
     ApplyTabVisibility(IsLocalOldOnes())
 end
 
@@ -174,6 +180,11 @@ end
 
 local function OnCleanseWonderClicked()
     SendScriptOp("OldOnes_CleanseWonder", nil)
+end
+
+local function OnChannelCounterRitualClicked()
+    PlaySoundSafe("Play_OldOnes_Action_Ritual")
+    SendScriptOp("OldOnes_ChannelCounterRitual", nil)
 end
 
 local function ResponseWindowText()
@@ -291,12 +302,45 @@ local function Refresh()
 
     Controls.OptionStack:SetHide(not show)
     Controls.MeterBox:SetHide(not show)
-    Controls.InvestigateButton:SetHide(not (showCounterplay and not awakened))
+    Controls.InvestigateButton:SetHide(not showCounterplay)
     Controls.SanityPurgeButton:SetHide(not showCounterplay)
     Controls.SealRiftButton:SetHide(not showCounterplay)
     if Controls.CleanseWonderButton then
         local cw = tonumber(Game.GetProperty("OO_CORRUPT_WONDERS") or 0) or 0
         Controls.CleanseWonderButton:SetHide(not (showCounterplay and awakened and cw > 0))
+    end
+    local ooPlayer = (ooID >= 0) and Players[ooID] or nil
+    local ooExp = (ooPlayer ~= nil and (ooPlayer:GetProperty("OO_EXPOSURE") or 0)) or 0
+    local coalitionActive = awakened or ooExp >= 50
+    if Controls.ChannelCounterRitualButton then
+        Controls.ChannelCounterRitualButton:SetHide(not (showCounterplay and coalitionActive))
+    end
+    -- Update Live Chronicle Tab (available to BOTH Old Ones & Defenders)
+    if Controls.VictoryRaceText then
+        local flood = tonumber(Game.GetProperty("OO_FLOOD_PCT") or 0) or 0
+        local inf = tonumber(Game.GetProperty("OO_NET_INF_CITIES") or 0) or 0
+        local totC = tonumber(Game.GetProperty("OO_NET_TOTAL_CITIES") or 0) or 0
+        local drm = tonumber(Game.GetProperty("OO_NET_DREAM_CITIES") or 0) or 0
+        local rwTxt = ResponseWindowText()
+        local line = "Infiltrated " .. inf .. "/" .. totC .. " | Dreaming " .. drm .. "/" .. totC .. " | Flood " .. flood .. "%"
+        if rwTxt ~= "" then line = line .. "[NEWLINE]" .. rwTxt end
+        Controls.VictoryRaceText:SetText(line)
+    end
+    if Controls.CoalitionText then
+        local res = tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0
+        local casts = tonumber(Game.GetProperty("OO_COALITION_CASTS") or 0) or 0
+        local cdUntil = tonumber(Game.GetProperty("OO_COALITION_CD_UNTIL") or 0) or 0
+        local remCd = math.max(0, cdUntil - Game.GetCurrentGameTurn())
+        if coalitionActive then
+            local cdTxt = remCd > 0 and (" | Recharging " .. remCd .. "t") or " | Ready"
+            Controls.CoalitionText:SetText("Resolve: " .. res .. "/100 | Casts: " .. casts .. cdTxt)
+        else
+            Controls.CoalitionText:SetText("Unlocks at 50% Exposure or Awakening.")
+        end
+    end
+    if Controls.RecapText then
+        local recap = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
+        Controls.RecapText:SetText(recap ~= "" and recap or "No major milestones recorded yet.")
     end
     Controls.PingButton:SetHide(not DEBUG_PING_FOR_EVERYONE)
 
@@ -459,6 +503,7 @@ local function Initialize()
     if Controls.OmenDismissBtn then Controls.OmenDismissBtn:RegisterCallback(Mouse.eLClick, OnDismissOmenClicked) end
     if Controls.TabActionsBtn then Controls.TabActionsBtn:RegisterCallback(Mouse.eLClick, OnTabActionsClicked) end
     if Controls.TabNetworkBtn then Controls.TabNetworkBtn:RegisterCallback(Mouse.eLClick, OnTabNetworkClicked) end
+    if Controls.TabChronicleBtn then Controls.TabChronicleBtn:RegisterCallback(Mouse.eLClick, OnTabChronicleClicked) end
     if Controls.CrisisSuppressBtn then Controls.CrisisSuppressBtn:RegisterCallback(Mouse.eLClick, function() OnCrisisChoice("SUPPRESS") end) end
     if Controls.CrisisEscalateBtn then Controls.CrisisEscalateBtn:RegisterCallback(Mouse.eLClick, function() OnCrisisChoice("ESCALATE") end) end
     Controls.PingButton:RegisterCallback(Mouse.eLClick, OnPingClicked)
@@ -466,6 +511,7 @@ local function Initialize()
     Controls.SanityPurgeButton:RegisterCallback(Mouse.eLClick, OnSanityPurgeClicked)
     Controls.SealRiftButton:RegisterCallback(Mouse.eLClick, OnSealRiftClicked)
     if Controls.CleanseWonderButton then Controls.CleanseWonderButton:RegisterCallback(Mouse.eLClick, OnCleanseWonderClicked) end
+    if Controls.ChannelCounterRitualButton then Controls.ChannelCounterRitualButton:RegisterCallback(Mouse.eLClick, OnChannelCounterRitualClicked) end
     Events.LoadGameViewStateDone.Add(Refresh)
     Events.LoadScreenClose.Add(Refresh)
     Events.LocalPlayerTurnBegin.Add(Refresh)

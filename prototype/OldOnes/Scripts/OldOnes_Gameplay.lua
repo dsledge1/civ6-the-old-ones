@@ -50,6 +50,20 @@ local function Log(...)
     print("[OldOnes]", "T" .. I(Game.GetCurrentGameTurn()), ...)
 end
 
+-- Live Family-Trial Campaign Milestone Recap (ring buffer, last 14 entries, newest first)
+local function AppendRecapEvent(turn, tag, msg)
+    local cur = (Game.GetProperty("OO_RECAP_COUNT") or 0) + 1
+    Game.SetProperty("OO_RECAP_COUNT", cur)
+    local prev = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
+    local entry = "T" .. I(turn) .. " [" .. tostring(tag) .. "] " .. tostring(msg)
+    local nxt = (prev == "") and entry or (entry .. "[NEWLINE]" .. prev)
+    local lines = {}
+    for part in string.gmatch(nxt .. "[NEWLINE]", "(.-)%[NEWLINE%]") do
+        if part ~= "" and #lines < 14 then table.insert(lines, part) end
+    end
+    Game.SetProperty("OO_RECAP_LOG", table.concat(lines, "[NEWLINE]"))
+end
+
 -- ---------- scaling ----------
 local function SpeedPercent()
     -- TO VERIFY: GameConfiguration.GetGameSpeedType() hash lookup.
@@ -103,6 +117,7 @@ local function CheckBossBanished()
     if pPlayer == nil or not pPlayer:IsAlive() then
         Game.SetProperty("OO_BANISHED", 1)
         Game.SetProperty("OO_ACTIVE_CRISIS", "")
+        AppendRecapEvent(Game.GetCurrentGameTurn(), "BANISHED", "The Old Ones were defeated — supernatural crisis ended!")
         Log("=== THE OLD ONES HAVE BEEN BANISHED! Supernatural crisis ended. ===")
         return true
     end
@@ -114,6 +129,7 @@ local function CheckBossBanished()
             Game.SetProperty("OO_BANISHED", 1)
             Game.SetProperty("OO_ACTIVE_CRISIS", "")
             pPlayer:SetProperty(P_CHAN_START, 0)
+            AppendRecapEvent(Game.GetCurrentGameTurn(), "BANISHED", "The Old Ones lost all cities and units — banished!")
             Log("=== THE OLD ONES HAVE BEEN BANISHED (0 cities, 0 units)! Supernatural crisis ended. ===")
             return true
         end
@@ -473,6 +489,10 @@ local function MarkScoutedRivals()
                 end
                 if found then
                     Game.SetProperty(key, 1)
+                    if GNum("OO_RECAP_FIRST_SCOUT") == 0 then
+                        Game.SetProperty("OO_RECAP_FIRST_SCOUT", 1)
+                        AppendRecapEvent(Game.GetCurrentGameTurn(), "SCOUT", "First mortal realm located in the dark.")
+                    end
                     Log("SCOUTED rival player " .. tostring(i))
                 end
             end
@@ -1108,6 +1128,117 @@ local function SetDefenderMsg(playerID, msg)
     Game.SetProperty("OO_DEFENDER_MSG_TURN_" .. tostring(playerID), Game.GetCurrentGameTurn())
 end
 
+-- =====================================================================================
+-- Wave 6 (v0.8.0): Rival "Arcane Coalition" Counter-Ritual & Joint-Response System
+-- =====================================================================================
+local function IsCoalitionAvailable()
+    if g_OldOnesID < 0 or IsBanished() then return false end
+    local pOO = Players[g_OldOnesID]
+    if pOO == nil then return false end
+    return IsAwakened() or PNum(pOO, P_EXPOSURE) >= 50
+end
+
+local function FireArcaneCounterRitual(turn, triggerDesc)
+    if g_OldOnesID < 0 or IsBanished() then return false end
+    local pOO = Players[g_OldOnesID]
+    if pOO == nil then return false end
+    -- 1. Strip -15 Dread
+    local prevD = PNum(pOO, P_DREAD)
+    pOO:SetProperty(P_DREAD, math.max(0, prevD - 15))
+    -- 2. Extend active non-Conquest victory hold / ritual countdown by +3 turns
+    local cHold = PNum(pOO, P_CABAL_HOLD)
+    if cHold > 0 then pOO:SetProperty(P_CABAL_HOLD, math.max(0, cHold - 3)) end
+    local sHold = PNum(pOO, P_SUNKEN_HOLD)
+    if sHold > 0 then pOO:SetProperty(P_SUNKEN_HOLD, math.max(0, sHold - 3)) end
+    local dHold = PNum(pOO, P_DREAM_HOLD)
+    if dHold > 0 then pOO:SetProperty(P_DREAM_HOLD, math.max(0, dHold - 3)) end
+    local chStart = PNum(pOO, P_CHAN_START)
+    if chStart > 0 then pOO:SetProperty(P_CHAN_START, chStart + 3) end
+    -- 3. Damage active Spawn / Star Spawn units (-25 HP, floored at 1 HP)
+    local damaged = 0
+    for _, u in pOO:GetUnits():Members() do
+        local row = GameInfo.Units[u:GetType()]
+        if row ~= nil and (row.UnitType == "UNIT_OLDONES_SPAWN" or row.UnitType == "UNIT_OLDONES_STAR_SPAWN") then
+            local okD = pcall(function()
+                if u.GetDamage ~= nil and u.SetDamage ~= nil then
+                    local curDmg = u:GetDamage() or 0
+                    u:SetDamage(math.min(99, curDmg + 25))
+                    damaged = damaged + 1
+                elseif u.ChangeDamage ~= nil then
+                    u:ChangeDamage(25)
+                    damaged = damaged + 1
+                end
+            end)
+            if not okD then end
+        end
+    end
+    local casts = GNum("OO_COALITION_CASTS") + 1
+    Game.SetProperty("OO_COALITION_CASTS", casts)
+    Game.SetProperty("OO_COALITION_RESOLVE", 0)
+    Game.SetProperty("OO_COALITION_CD_UNTIL", turn + ScaleTurns(6))
+    Game.SetProperty("OO_COALITION_LAST_TURN", turn)
+    local summary = "Arcane Counter-Ritual #" .. tostring(casts) .. " (" .. tostring(triggerDesc) .. "): -15 Dread, +3t delay, " .. tostring(damaged) .. " Spawn struck!"
+    AppendRecapEvent(turn, "COALITION", summary)
+    Log("ARCANE COUNTER-RITUAL: " .. summary)
+    return true
+end
+
+local function AddCoalitionResolve(amount, reason, actorID)
+    if amount <= 0 or not IsCoalitionAvailable() then return false end
+    local turn = Game.GetCurrentGameTurn()
+    if turn < GNum("OO_COALITION_CD_UNTIL") then return false end
+    local res = math.min(100, GNum("OO_COALITION_RESOLVE") + amount)
+    Game.SetProperty("OO_COALITION_RESOLVE", res)
+    if res >= 100 then
+        FireArcaneCounterRitual(turn, reason)
+        if actorID ~= nil then
+            SetDefenderMsg(actorID, "Arcane Counter-Ritual unleashed! (-15 Dread, +3t delay, Spawn damaged)")
+        end
+        return true
+    end
+    return false
+end
+
+local function OnChannelCounterRitual(playerID, params)
+    if g_OldOnesID < 0 or playerID == g_OldOnesID or IsBanished() then return end
+    local p = Players[playerID]
+    if p == nil or not p:IsAlive() then return end
+    if not IsCoalitionAvailable() then
+        SetDefenderMsg(playerID, "Arcane Coalition unlocks at 50% Exposure or Awakening.")
+        return
+    end
+    local turn = Game.GetCurrentGameTurn()
+    local globalCd = GNum("OO_COALITION_CD_UNTIL")
+    if turn < globalCd then
+        SetDefenderMsg(playerID, "Coalition Counter-Ritual recharging (" .. tostring(globalCd - turn) .. "t left).")
+        return
+    end
+    local cdKey = "OO_CHANNEL_CD_" .. tostring(playerID)
+    local pCd = GNum(cdKey)
+    if turn < pCd then
+        SetDefenderMsg(playerID, "Your mages need " .. tostring(pCd - turn) .. "t before channeling again.")
+        return
+    end
+    local cost = ScaleTurns(90)
+    if not DebitGoldChecked(p, cost) then
+        SetDefenderMsg(playerID, "Need " .. tostring(cost) .. " Gold to Channel Counter-Ritual.")
+        return
+    end
+    Game.SetProperty(cdKey, turn + ScaleTurns(4))
+    local fired = AddCoalitionResolve(25, "P" .. tostring(playerID) .. " Channel", playerID)
+    if not fired then
+        SetDefenderMsg(playerID, "Channeled Arcane Counter-Ritual (+25 Resolve -> " .. tostring(GNum("OO_COALITION_RESOLVE")) .. "/100).")
+    end
+end
+
+local function TickAICoalition(turn)
+    if not IsCoalitionAvailable() or not AnyAIRival() then return end
+    if turn < GNum("OO_COALITION_CD_UNTIL") then return end
+    if (turn % 4) == 0 then
+        AddCoalitionResolve(6, "AI Coalition", nil)
+    end
+end
+
 local function OnInvestigate(playerID, params)
     -- Defenders may root out cult cells before AND after Awakening (post-rise counterplay).
     if g_OldOnesID < 0 or playerID == g_OldOnesID or IsBanished() then return end
@@ -1126,8 +1257,9 @@ local function OnInvestigate(playerID, params)
             if lvl > 0 then
                 Game.SetProperty(InfluenceKey(playerID, city:GetID()), 0)
                 AddExposure(10, "investigation by " .. playerID)
+                AddCoalitionResolve(12, "Investigate", playerID)
                 PublishNetworkSummary()
-                SetDefenderMsg(playerID, "Cult cell rooted out in " .. SafeCityName(city) .. "! (+10 Exposure)")
+                SetDefenderMsg(playerID, "Cult cell rooted out in " .. SafeCityName(city) .. "! (+10 Exposure, +12 Resolve)")
             else
                 SetDefenderMsg(playerID, "Investigation of " .. SafeCityName(city) .. " found no cult presence.")
             end
@@ -1191,8 +1323,9 @@ local function OnSealRift(playerID, params)
             Game.SetProperty("OO_CORRUPT_WONDERS", 0)
         end
         AddExposure(12, "rift sealed by " .. playerID)
+        AddCoalitionResolve(20, "Seal Rift", playerID)
         PublishNetworkSummary()
-        SetDefenderMsg(playerID, "Abyssal Rift sealed at (" .. x .. "," .. y .. ")!")
+        SetDefenderMsg(playerID, "Abyssal Rift sealed at (" .. x .. "," .. y .. ")! (+20 Resolve)")
     end
 end
 
@@ -1252,7 +1385,13 @@ local function TryFoundRlyehAt(pPlayer, plot, allowConvert)
         if not allowConvert then return nil end
         local terrain = GameInfo.Terrains[g_Pack.RisenTerrainType] or GameInfo.Terrains["TERRAIN_GRASS"]
         if terrain == nil then return nil end
-        pcall(function() TerrainBuilder.SetTerrainType(plot, terrain.Index) end)
+        local okT, resT = pcall(function() return TerrainBuilder.SetTerrainType(plot, terrain.Index) end)
+        local stillWater = PlotCall(plot, "IsWater") == true
+        local curT = PlotCall(plot, "GetTerrainType")
+        if not okT or resT == false or stillWater or (type(curT) == "number" and curT ~= terrain.Index) then
+            if oldTerrain ~= nil then pcall(function() TerrainBuilder.SetTerrainType(plot, oldTerrain) end) end
+            return nil
+        end
     end
     local before = pPlayer:GetCities():GetCount()
     local okC, city = pcall(function() return pPlayer:GetCities():Create(plot:GetX(), plot:GetY()) end)
@@ -1333,70 +1472,79 @@ local function WaveSites()
     return sites
 end
 
-local function ExpectedPerSite(waveNum)
-    local n = 0
-    for row in GameInfo.OldOnes_EmergenceSpawns() do
-        if row.LorePackType == g_Pack.LorePackType and (row.WaveNumber or 1) == waveNum then
-            n = n + (row.CountPerSite or 1)
+-- Deliver Wave 1 Dread bonus spawns independently using a persisted entitlement so retries never drop them.
+local function DeliverWave1Bonus()
+    if GNum("OO_WAVE1_BONUS_DONE") == 1 then return 0, true end
+    local sites = WaveSites()
+    if #sites == 0 then return 0, false end
+    if GNum("OO_WAVE1_BONUS_ENTITLED_SET") == 0 then
+        local entitled = math.min(ScaleByMajors(6), math.floor(PNum(Players[g_OldOnesID], P_DREAD) / 100))
+        Game.SetProperty("OO_WAVE1_BONUS_ENTITLED", entitled)
+        Game.SetProperty("OO_WAVE1_BONUS_ENTITLED_SET", 1)
+    end
+    local entitled = GNum("OO_WAVE1_BONUS_ENTITLED")
+    local done = GNum("OO_WAVE1_BONUS_SPAWNED")
+    local plot = Map.GetPlotByIndex(sites[1])
+    if plot == nil then return 0, false end
+    local spawned = 0
+    for _ = done + 1, entitled do
+        if SpawnUnit(g_OldOnesID, "UNIT_OLDONES_SPAWN", plot:GetX(), plot:GetY()) ~= nil then
+            spawned = spawned + 1
+            done = done + 1
+        else
+            break
         end
     end
-    return n
+    Game.SetProperty("OO_WAVE1_BONUS_SPAWNED", done)
+    if done >= entitled then
+        Game.SetProperty("OO_WAVE1_BONUS_DONE", 1)
+        return spawned, true
+    end
+    Log("Wave 1 Dread bonus incomplete (" .. tostring(done) .. "/" .. tostring(entitled) .. "); will retry.")
+    return spawned, false
 end
 
--- Spawns only the units still missing at each site, so retries never duplicate delivered units.
--- Returns spawned-this-call, and whether every site has its full delivery.
+-- Spawns only missing units per (wave, site, unitType), preserving exact army composition across retries & reloads.
 local function EmergeWave(waveNum)
     local sites = WaveSites()
     if #sites == 0 then
         Log("Wave " .. waveNum .. " has no emergence site yet; will retry.")
         return 0, false
     end
-    local expected = ExpectedPerSite(waveNum)
     local spawned = 0
     local complete = true
     for _, plotIndex in ipairs(sites) do
         local plot = Map.GetPlotByIndex(plotIndex)
         if plot ~= nil then
-            local key = "OO_WAVE_" .. waveNum .. "_SITE_" .. plotIndex
-            local delivered = GNum(key)
             for row in GameInfo.OldOnes_EmergenceSpawns() do
                 if row.LorePackType == g_Pack.LorePackType and (row.WaveNumber or 1) == waveNum then
-                    for _ = 1, row.CountPerSite do
-                        if delivered < expected then
-                            local ok, u = pcall(function()
-                                return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, row.UnitType, plot:GetX(), plot:GetY())
-                            end)
-                            local made = (ok and u ~= nil) and u or SpawnUnit(g_OldOnesID, row.UnitType, plot:GetX(), plot:GetY())
-                            if made ~= nil then
-                                delivered = delivered + 1
-                                spawned = spawned + 1
-                            end
+                    local rowKey = "OO_W" .. waveNum .. "_S" .. plotIndex .. "_" .. tostring(row.UnitType)
+                    local delivered = GNum(rowKey)
+                    local target = row.CountPerSite or 1
+                    for _ = delivered + 1, target do
+                        local ok, u = pcall(function()
+                            return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, row.UnitType, plot:GetX(), plot:GetY())
+                        end)
+                        local made = (ok and u ~= nil) and u or SpawnUnit(g_OldOnesID, row.UnitType, plot:GetX(), plot:GetY())
+                        if made ~= nil then
+                            delivered = delivered + 1
+                            spawned = spawned + 1
+                        else
+                            break
                         end
                     end
+                    Game.SetProperty(rowKey, delivered)
+                    if delivered < target then complete = false end
                 end
             end
-            Game.SetProperty(key, delivered)
-            if delivered < expected then complete = false end
         else
             complete = false
         end
     end
-    if waveNum == 1 and GNum("OO_WAVE1_BONUS_DONE") == 0 then
-        local bonus = math.min(ScaleByMajors(6), math.floor(PNum(Players[g_OldOnesID], P_DREAD) / 100))
-        local plot = Map.GetPlotByIndex(sites[1])
-        local bonusOk = true
-        local done = GNum("OO_WAVE1_BONUS_SPAWNED")
-        for _ = done + 1, bonus do
-            if SpawnUnit(g_OldOnesID, "UNIT_OLDONES_SPAWN", plot:GetX(), plot:GetY()) ~= nil then
-                spawned = spawned + 1
-                done = done + 1
-            else
-                bonusOk = false
-                break
-            end
-        end
-        Game.SetProperty("OO_WAVE1_BONUS_SPAWNED", done)
-        if bonusOk then Game.SetProperty("OO_WAVE1_BONUS_DONE", 1) end
+    if waveNum == 1 then
+        local bSpawned, bDone = DeliverWave1Bonus()
+        spawned = spawned + bSpawned
+        if not bDone then complete = false end
     end
     if complete then
         Game.SetProperty(P_AWAKEN_WAVE, math.max(GNum(P_AWAKEN_WAVE), waveNum))
@@ -1428,7 +1576,7 @@ local function RivalAtWar(pDiplo, i)
     return w and true or false
 end
 
--- Declares war on every living rival major and confirms each one. Returns true only if all are at war.
+-- Declares war on every living rival major and requires positive confirmation. Returns true only if all are confirmed at war.
 local function DeclareWarOnAll(pPlayer)
     local okD, pDiplo = pcall(function() return pPlayer:GetDiplomacy() end)
     if not okD or pDiplo == nil or pDiplo.DeclareWarOn == nil then
@@ -1439,18 +1587,18 @@ local function DeclareWarOnAll(pPlayer)
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
         if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
-            if RivalAtWar(pDiplo, i) ~= true then
+            local atWar = RivalAtWar(pDiplo, i)
+            if atWar ~= true then
                 pcall(function() if not pDiplo:HasMet(i) then pDiplo:SetHasMet(i) end end)
-                local ok = pcall(function() pDiplo:DeclareWarOn(i) end)
-                local confirmed = ok
-                local atWar = RivalAtWar(pDiplo, i)
-                if atWar ~= nil then confirmed = atWar end
+                local ok, res = pcall(function() return pDiplo:DeclareWarOn(i) end)
+                atWar = RivalAtWar(pDiplo, i)
+                local confirmed = (ok and res ~= false and atWar == true)
                 if not confirmed then
                     allOk = false
-                    Log("WAR: declaration against player " .. i .. " not confirmed; will retry.")
+                    Log("WAR: declaration against player " .. i .. " not positively confirmed; stays pending.")
                 end
             end
-            if RivalAtWar(pDiplo, i) ~= false then
+            if atWar == true then
                 pcall(function() pDiplo:NeverMakePeaceWith(i) end)
             end
         end
@@ -1572,19 +1720,24 @@ local function DoAwaken(reason)
     CompleteAwakenSteps(pPlayer)
     Game.SetProperty("OO_CRISIS_STAGE", 1)
     Game.SetProperty("OO_CRISIS_STAGE_TEXT", "Stage I: The Rising (0%)")
+    AppendRecapEvent(turn, "AWAKEN", "R'lyeh rose at (" .. I(GNum("OO_RLYEH_X")) .. "," .. I(GNum("OO_RLYEH_Y")) .. ")! Stage I: The Rising.")
 end
 
 local function TickAwakeningWaves(turn)
     if not IsAwakened() then return end
+    -- Always retry pending war declarations and undelivered Wave 1 Dread bonus even after all 3 waves finish!
+    if GNum("OO_AWAKEN_STEP_WAR") == 0 and g_OldOnesID >= 0 then
+        if DeclareWarOnAll(Players[g_OldOnesID]) then Game.SetProperty("OO_AWAKEN_STEP_WAR", 1) end
+    end
+    if GNum("OO_WAVE1_BONUS_DONE") == 0 and GNum("OO_WAVE1_BONUS_ENTITLED_SET") == 1 then
+        DeliverWave1Bonus()
+    end
     local waveDone = GNum(P_AWAKEN_WAVE)
     if waveDone >= (g_Pack.AwakenWaveCount or 3) then return end
     local awakenTurn = GNum(P_AWAKEN_TURN)
     local interval = ScaleTurns(g_Pack.AwakenWaveIntervalTurns or 5)
     local nextWave = waveDone + 1
     if turn >= awakenTurn + (nextWave - 1) * interval then EmergeWave(nextWave) end
-    if GNum("OO_AWAKEN_STEP_WAR") == 0 and g_OldOnesID >= 0 then
-        if DeclareWarOnAll(Players[g_OldOnesID]) then Game.SetProperty("OO_AWAKEN_STEP_WAR", 1) end
-    end
 end
 
 -- ---------- 5 Data-Driven Win Paths + Risk R12 ----------
@@ -1621,8 +1774,67 @@ local function VictoryRowFor(pathName)
     return GameInfo.Victories["VICTORY_OLDONES_" .. pathName] or GameInfo.Victories[pathName]
 end
 
--- Records a winner only after the engine accepted the victory request.
--- A failed or unavailable SetWinningTeam leaves OO_WIN_PENDING set so the request is retried.
+-- Helper: re-checks whether a specific team currently satisfies R12 Domination or Culture.
+local function TeamSatisfiesR12(pathName, teamID)
+    if IsAwakened() or CfgNumber("OLDONES_R12_MITIGATION", 0) == 0 then return false end
+    local row = GameInfo.Victories and GameInfo.Victories[pathName]
+    if row == nil then return false end
+    if Game.IsVictoryEnabled ~= nil then
+        local okE, en = pcall(function() return Game.IsVictoryEnabled(row.Index) end)
+        if not okE or not en then return false end
+    end
+    local allFoundingNonOO, livingNonOO = {}, {}
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsMajor() then
+            table.insert(allFoundingNonOO, i)
+            if p:IsAlive() then table.insert(livingNonOO, i) end
+        end
+    end
+    if #allFoundingNonOO < 2 then return false end
+    if pathName == "VICTORY_CONQUEST" then
+        for _, cid in ipairs(livingNonOO) do
+            local p = Players[cid]
+            if p:GetTeam() == teamID then
+                local heldDistinct, heldCount = {}, 0
+                for _, city in p:GetCities():Members() do
+                    local okO, isCap = pcall(function() return city:IsOriginalCapital() end)
+                    local okOwner, origOwner = pcall(function() return city:GetOriginalOwner() end)
+                    local inRoster = false
+                    for _, fid in ipairs(allFoundingNonOO) do if fid == origOwner then inRoster = true; break end end
+                    if okO and isCap and okOwner and inRoster and not heldDistinct[origOwner] then
+                        heldDistinct[origOwner] = true
+                        heldCount = heldCount + 1
+                    end
+                end
+                if heldDistinct[cid] and heldCount >= #allFoundingNonOO then return true end
+            end
+        end
+        return false
+    elseif pathName == "VICTORY_CULTURE" then
+        if #livingNonOO < 2 then return false end
+        for _, cid in ipairs(livingNonOO) do
+            local p = Players[cid]
+            if p:GetTeam() == teamID then
+                local okF, foreign = pcall(function() return p:GetCulture():GetTouristsTo() end)
+                if okF and type(foreign) == "number" and foreign > 0 then
+                    local beatsAll = true
+                    for _, oid in ipairs(livingNonOO) do
+                        if oid ~= cid then
+                            local okD, dom = pcall(function() return Players[oid]:GetCulture():GetStaycationers() end)
+                            if not okD or type(dom) ~= "number" or foreign <= dom then beatsAll = false; break end
+                        end
+                    end
+                    if beatsAll then return true end
+                end
+            end
+        end
+        return false
+    end
+    return false
+end
+
+-- Records a winner ONLY after the engine accepts AND positively confirms the victory request.
 local function Win(pathName, winnerTeamID)
     if GNum("OO_WIN_RECORDED") == 1 then return end
     local isOldOnesWin = (winnerTeamID == nil) or (g_OldOnesID >= 0 and Players[g_OldOnesID] ~= nil and winnerTeamID == Players[g_OldOnesID]:GetTeam())
@@ -1640,15 +1852,15 @@ local function Win(pathName, winnerTeamID)
         Log("WIN pending [" .. tostring(pathName) .. "]: victory row missing.")
         return
     end
-    local ok = pcall(function() Game.SetWinningTeam(teamID, vRow.Index) end)
-    if not ok then
-        Log("WIN pending [" .. tostring(pathName) .. "]: SetWinningTeam failed; will retry.")
+    local ok, setRes = pcall(function() return Game.SetWinningTeam(teamID, vRow.Index) end)
+    if not ok or setRes == false then
+        Log("WIN pending [" .. tostring(pathName) .. "]: SetWinningTeam failed/rejected; will retry.")
         return
     end
     if Game.GetWinningTeam ~= nil then
         local okG, wt = pcall(function() return Game.GetWinningTeam() end)
-        if okG and type(wt) == "number" and wt >= 0 and wt ~= teamID then
-            Log("WIN pending [" .. tostring(pathName) .. "]: engine reports a different winning team.")
+        if not okG or type(wt) ~= "number" or wt ~= teamID then
+            Log("WIN pending [" .. tostring(pathName) .. "]: GetWinningTeam did not confirm team " .. tostring(teamID) .. " (got " .. tostring(wt) .. ").")
             return
         end
     end
@@ -1656,14 +1868,30 @@ local function Win(pathName, winnerTeamID)
     Game.SetProperty(P_WINNER_TEAM, teamID)
     Game.SetProperty(P_WINNER_PATH, pathName)
     Game.SetProperty("OO_WIN_PENDING", "")
+    AppendRecapEvent(Game.GetCurrentGameTurn(), "VICTORY", "Team " .. tostring(teamID) .. " achieved " .. tostring(pathName) .. "!")
 end
 
 local function RetryPendingWin()
     if GNum("OO_WIN_RECORDED") == 1 then return end
     local pending = Game.GetProperty("OO_WIN_PENDING")
     if pending == nil or pending == "" then return end
+    local pathName = tostring(pending)
     local team = Game.GetProperty("OO_WIN_PENDING_TEAM")
-    Win(tostring(pending), type(team) == "number" and team or nil)
+    local teamID = type(team) == "number" and team or nil
+    if pathName == "VICTORY_CONQUEST" or pathName == "VICTORY_CULTURE" then
+        if teamID == nil or not TeamSatisfiesR12(pathName, teamID) then
+            Game.SetProperty("OO_WIN_PENDING", "")
+            Log("WIN pending [" .. pathName .. "] cleared: no longer eligible.")
+            return
+        end
+    else
+        if not CanOldOnesWinNow(pathName) then
+            Game.SetProperty("OO_WIN_PENDING", "")
+            Log("WIN pending [" .. pathName .. "] cleared: no longer eligible.")
+            return
+        end
+    end
+    Win(pathName, teamID)
 end
 
 local function CheckCabal()
@@ -1838,6 +2066,7 @@ local function AppendWorldReaction(turn, id, label)
         if part ~= "" and #lines < 6 then table.insert(lines, part) end
     end
     Game.SetProperty("OO_WORLD_REACTIONS_LOG", table.concat(lines, "[NEWLINE]"))
+    AppendRecapEvent(turn, "REACTION", label)
     Log("WORLD REACTION [" .. id .. "]: " .. label)
     return true
 end
@@ -2098,7 +2327,11 @@ end
 
 local function OnCleanseWonder(playerID)
     if OldOnes_Endgame == nil then return end
-    OldOnes_Endgame.CleanseWonder(BuildEndgameContext(), playerID)
+    local ok = OldOnes_Endgame.CleanseWonder(BuildEndgameContext(), playerID)
+    if ok then
+        AddCoalitionResolve(25, "Cleanse Wonder", playerID)
+        SetDefenderMsg(playerID, "Corrupted Wonder cleansed! (+25 Coalition Resolve)")
+    end
 end
 
 local function ComputeStateHash()
@@ -2141,6 +2374,9 @@ local function ComputeStateHash()
         "WRC=" .. I(GNum("OO_REACT_COUNT")),
         "BAN=" .. I(GNum("OO_BANISHED")),
         "PPR=" .. I(GNum("OO_PAID_PREPS")),
+        "CRES=" .. I(GNum("OO_COALITION_RESOLVE")),
+        "CCST=" .. I(GNum("OO_COALITION_CASTS")),
+        "RCNT=" .. I(GNum("OO_RECAP_COUNT")),
         "WP=" .. tostring(Game.GetProperty(P_WINNER_PATH) or ""),
     }, "|")
 end
@@ -2213,6 +2449,7 @@ local function OnGameTurnStarted(turn)
 
         PublishNetworkSummary()
         TickWorldReactions(turn)
+        TickAICoalition(turn)
         CheckCabal()
         CheckRitual()
         CheckSunkenAge()
@@ -2226,6 +2463,7 @@ local function OnGameTurnStarted(turn)
         TickAwakeningCrisis(turn)
         PublishResponseWindow()
         TickWorldReactions(turn)
+        TickAICoalition(turn)
         if CfgNumber("OLDONES_ENDGAME_COLLAPSE", 1) ~= 0 and OldOnes_Endgame ~= nil then
             OldOnes_Endgame.TickEndgame(BuildEndgameContext(), turn)
         end
@@ -2268,6 +2506,9 @@ local function Initialize()
     GameEvents.OldOnes_SecretOp.Add(OnSecretOp)
     GameEvents.OldOnes_UnmaskVote.Add(OnUnmaskVote)
     GameEvents.OldOnes_CleanseWonder.Add(OnCleanseWonder)
+    if GameEvents.OldOnes_ChannelCounterRitual ~= nil then
+        GameEvents.OldOnes_ChannelCounterRitual.Add(OnChannelCounterRitual)
+    end
     if Events ~= nil and Events.DiplomacyMeet ~= nil then Events.DiplomacyMeet.Add(OnDiplomacyMeetPreAwakening) end
     if Events ~= nil and Events.DiplomacyDeclareWar ~= nil then Events.DiplomacyDeclareWar.Add(OnDiplomacyDeclareWarPreAwakening) end
     if Events ~= nil and Events.UnitDamageChanged ~= nil then Events.UnitDamageChanged.Add(OnUnitDamagePreAwakening) end
@@ -2292,6 +2533,8 @@ OldOnes_Gameplay = {
     UnlockArcana = UnlockArcana,
     GetOldOnesID = function() return g_OldOnesID end,
     GetActivePack = function() return g_Pack and g_Pack.LorePackType or nil end,
+    AddCoalitionResolve = AddCoalitionResolve,
+    ChannelCounterRitual = OnChannelCounterRitual,
 }
 
 Initialize()

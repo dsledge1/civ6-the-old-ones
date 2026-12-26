@@ -360,6 +360,7 @@ local function BuildMockEnv(opts)
         OldOnes_SecretOp = MakeEvent(),
         OldOnes_UnmaskVote = MakeEvent(),
         OldOnes_CleanseWonder = MakeEvent(),
+        OldOnes_ChannelCounterRitual = MakeEvent(),
         OnPillage           = MakeEvent(),
     }
 
@@ -1042,6 +1043,9 @@ do
         SwayListText = makeCtrl(), ReactionsText = makeCtrl(),
         CrisisActiveBox = makeCtrl(), CrisisActiveTitle = makeCtrl(),
         CrisisSuppressBtn = makeCtrl(), CrisisEscalateBtn = makeCtrl(),
+        TabChronicleBtn = makeCtrl(), ChronicleTab = makeCtrl(),
+        VictoryRaceText = makeCtrl(), CoalitionText = makeCtrl(), RecapText = makeCtrl(),
+        CleanseWonderButton = makeCtrl(), ChannelCounterRitualButton = makeCtrl(),
     }
     Game.GetLocalPlayer = function() return 0 end
     _G.Locale = { Lookup = function(s) return tostring(s or "") end }
@@ -1425,6 +1429,191 @@ do
     Players[0]._wars[1] = true
     envc.stepTurn(2)
     AssertEq(Players[0]._wars[1] == true, false, "Pre-Awakening war against Rome-like rival is ended by peace enforcement")
+end
+
+
+-- =====================================================================================
+-- TEST 23: Wave 6 (v0.8.0) Red Team Regressions + Arcane Coalition + Chronicle Telemetry
+-- =====================================================================================
+TLog("[Suite 23] Wave 6 v0.8.0 (Red Team P1/P2 Fixes, Arcane Coalition Counter-Ritual, Chronicle & Stages 1->2->3)")
+do
+    -- 23a. Unconfirmed war (IsAtWarWith == nil or DeclareWarOn returns false) stays pending & retries AFTER all 3 waves finish!
+    local envA = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local origD = Players[0].GetDiplomacy
+    local allowWar, exposeGetter = false, false
+    Players[0].GetDiplomacy = function(self)
+        local d = origD(self)
+        d.DeclareWarOn = function(_, o) if not allowWar then return false end; self._wars[o] = true; return true end
+        d.IsAtWarWith = exposeGetter and (function(_, o) return self._wars[o] == true end) or nil
+        return d
+    end
+    OldOnes_Gameplay.DoAwaken("war unconfirmed test")
+    AssertEq(Game.GetProperty("OO_AWAKEN_STEP_WAR") or 0, 0, "Unconfirmed war (no getter / false return) does NOT set OO_AWAKEN_STEP_WAR")
+    AssertEq(Players[0]._neverPeace[1] == true, false, "NeverMakePeaceWith NOT called without positively confirmed war")
+    -- Advance past all 3 waves while war is still unconfirmed
+    Game.SetProperty("OO_AWAKEN_WAVE_DONE", 3)
+    allowWar, exposeGetter = true, true
+    envA.stepTurn(25)
+    AssertEq(Game.GetProperty("OO_AWAKEN_STEP_WAR"), 1, "Pending war still retries and confirms AFTER all 3 waves are complete")
+    AssertEq(Players[0]._wars[1] == true, true, "Rival 1 positively confirmed at war on post-wave-3 retry")
+    Players[0].GetDiplomacy = origD
+
+    -- 23b. Per-row Wave 1 composition + persisted Dread bonus entitlement across retries
+    local envB = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_DREAD", 200) -- entitles 2 Dread bonus Spawn
+    local rInit, rAdj = UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex
+    local blockStarAndBonus = true
+    local spawnCalls = 0
+    local function filteredSpawn(fn)
+        return function(o, ut, x, y)
+            if o == 0 and blockStarAndBonus then
+                if ut == "UNIT_OLDONES_STAR_SPAWN" then return nil end
+                if ut == "UNIT_OLDONES_SPAWN" then
+                    spawnCalls = spawnCalls + 1
+                    if spawnCalls > 2 then return nil end -- block Dread bonus spawns on attempt 1
+                end
+            end
+            return fn(o, ut, x, y)
+        end
+    end
+    UnitManager.InitUnit = filteredSpawn(rInit)
+    UnitManager.InitUnitValidAdjacentHex = filteredSpawn(rAdj)
+    OldOnes_Gameplay.DoAwaken("mixed wave composition")
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE") or 0, 0, "Wave 1 stays incomplete when Star Spawn & bonus Spawn fail")
+    AssertEq(Game.GetProperty("OO_WAVE1_BONUS_ENTITLED"), 2, "Original Dread bonus entitlement (2) persisted")
+    -- Now drop Dread to 0 and unblock spawns: retry must deliver EXACTLY 1 Star Spawn + 2 bonus Spawn (not extra regular Spawn!)
+    Players[0]:SetProperty("OO_DREAD", 0)
+    blockStarAndBonus = false
+    UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex = rInit, rAdj
+    envB.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE"), 1, "Wave 1 completes once missing Star Spawn & bonus Spawn succeed")
+    AssertEq(Game.GetProperty("OO_WAVE1_BONUS_DONE"), 1, "Persisted Wave 1 Dread bonus fully delivered even after Dread changed")
+    local nSpawn, nStar = 0, 0
+    for _, u in Players[0]:GetUnits():Members() do
+        local ut = GameInfo.Units[u:GetType()].UnitType
+        if ut == "UNIT_OLDONES_SPAWN" then nSpawn = nSpawn + 1
+        elseif ut == "UNIT_OLDONES_STAR_SPAWN" then nStar = nStar + 1 end
+    end
+    AssertEq(nStar, 1, "Exact Star Spawn count (1) preserved across partial-failure retry")
+    Assert(nSpawn >= 4, "2 regular Spawn + 2 Dread bonus Spawn (+ upgraded Deep One) delivered cleanly")
+
+    -- 23c. Win() positive confirmation (reject false & GetWinningTeam == -1) + RetryPendingWin stale R12 invalidation
+    local envC = BuildMockEnv({ numOtherMajors = 3, quietLogs = true })
+    envC.cfg.OLDONES_R12_MITIGATION = 1
+    local p1 = Players[1]
+    table.insert(p1._cities, { GetID = function() return 20 end, GetX = function() return 6 end, GetY = function() return 4 end,
+        IsOriginalCapital = function() return true end, GetOriginalOwner = function() return 2 end })
+    table.insert(p1._cities, { GetID = function() return 21 end, GetX = function() return 6 end, GetY = function() return 6 end,
+        IsOriginalCapital = function() return true end, GetOriginalOwner = function() return 3 end })
+    Game.SetWinningTeam = function() return false end
+    Game.GetWinningTeam = function() return -1 end
+    envC.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "Explicit false return from SetWinningTeam leaves win unrecorded")
+    Game.SetWinningTeam = function() return true end -- silent no-op while GetWinningTeam stays -1
+    envC.stepTurn(3)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "GetWinningTeam() == -1 refuses to record unconfirmed win")
+    -- Now P1 loses P3's capital BEFORE SetWinningTeam accepts -> stale pending R12 win MUST be cleared!
+    table.remove(p1._cities)
+    local engineWinner = -1
+    Game.SetWinningTeam = function(tm) engineWinner = tm; return true end
+    Game.GetWinningTeam = function() return engineWinner end
+    envC.stepTurn(4)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "Stale pending R12 win is invalidated when defender loses capital")
+    AssertEq(Game.GetProperty("OO_WIN_PENDING") or "", "", "Invalidated pending win cleared cleanly")
+
+    -- 23d. TryFoundRlyehAt does NOT call Create() if TerrainBuilder.SetTerrainType fails on water
+    local envD = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    -- Park lair far from land & make every land tile ineligible by making whole map water
+    for i = 0, Map.GetPlotCount() - 1 do
+        local pl = Map.GetPlotByIndex(i)
+        pl._water = true; pl._terrain = GameInfo.Terrains["TERRAIN_OCEAN"].Index
+    end
+    local createCalled = false
+    local origGC = Players[0].GetCities
+    Players[0].GetCities = function(self)
+        local c = origGC(self)
+        c.Create = function() createCalled = true; return nil end
+        return c
+    end
+    TerrainBuilder.SetTerrainType = function() return false end -- fails conversion
+    OldOnes_Gameplay.DoAwaken("terrain fail test")
+    AssertEq(createCalled, false, "TryFoundRlyehAt does NOT call Create() when terrain conversion fails")
+    Players[0].GetCities = origGC
+
+    -- 23e. Arcane Coalition Counter-Ritual + Crisis Stages 1->2->3 + World Reactions + Chronicle Recap!
+    local envE = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_DREAD", 100)
+    Players[0]:SetProperty("OO_DREAM_HOLD", 6)
+    Game.SetProperty("OO_PAID_PREPS", 5)
+    envE.setTurn(200)
+    OldOnes_Gameplay.DoAwaken("coalition test")
+    -- Defender channels + investigates + adds resolve to reach 100
+    envE.fire("OldOnes_ChannelCounterRitual", 1, {})
+    AssertEq(Game.GetProperty("OO_COALITION_RESOLVE"), 25, "ChannelCounterRitual grants +25 Coalition Resolve")
+    OldOnes_Gameplay.AddCoalitionResolve(75, "Joint Defenders", 1)
+    AssertEq(Game.GetProperty("OO_COALITION_CASTS"), 1, "Arcane Counter-Ritual fires at 100 Resolve")
+    AssertEq(Game.GetProperty("OO_COALITION_RESOLVE"), 0, "Coalition Resolve resets to 0 after firing")
+    AssertEq(Players[0]:GetProperty("OO_DREAD"), 85, "Arcane Counter-Ritual strips -15 Dread (100 -> 85)")
+    Assert(Game.GetProperty("OO_RECAP_COUNT") >= 2, "Live Campaign Milestone Recap logs Awakening & Counter-Ritual")
+    -- Advance 22 post-Awakening turns to verify Crisis Stages 1 -> 2 -> 3 and World Reactions!
+    for t = 201, 223 do envE.stepTurn(t) end
+    AssertEq(Game.GetProperty("OO_CRISIS_STAGE"), 3, "Awakening Crisis escalates through Stages 1 -> 2 -> 3")
+    Assert((Game.GetProperty("OO_REACT_COUNT") or 0) >= 2, "Dynamic World Reactions trigger and log during Awakening Crisis")
+
+    -- 23f. UI Defender Post-Awakening Investigate + Channel Counter-Ritual + Chronicle Tab
+    local lastDefOp = nil
+    local function mkC()
+        local c = { hidden = false, text = "", cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(s) self.text = s end
+        function c:SetToolTipString(_) end
+        function c:SetDisabled(_) end
+        function c:SetTexture(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv = _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events
+    local function mkE() local fs = {}; return { Add = function(f) table.insert(fs, f) end, Fire = function(...) for _, f in ipairs(fs) do f(...) end end } end
+    _G.Events = { LoadGameViewStateDone = mkE(), LoadScreenClose = mkE(), LocalPlayerTurnBegin = mkE(), PlayerOperationComplete = mkE(), GameCoreEventPublishComplete = mkE(), DiplomacyStatement = mkE() }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC() } end } end }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+    _G.UI = { PlaySound = function() end, GetHeadSelectedUnit = function() return nil end, GetHeadSelectedCity = function() return Players[1]._cities[1] end,
+        RequestPlayerOperation = function(pid, op, params) lastDefOp = { pid = pid, op = op, params = params } end }
+    _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+    _G.Controls = {
+        Root = mkC(), OldOnesToggleBtn = mkC(), OmenBanner = mkC(), OmenDismissBtn = mkC(),
+        OmenVignette = mkC(), AwakeningBannerArt = mkC(), OmenBannerTitle = mkC(), OmenBannerBody = mkC(),
+        OptionStack = mkC(), MeterBox = mkC(), NetworkFrame = mkC(),
+        InvestigateButton = mkC(), SanityPurgeButton = mkC(), SealRiftButton = mkC(), PingButton = mkC(),
+        CleanseWonderButton = mkC(), ChannelCounterRitualButton = mkC(),
+        LeaderPortrait = mkC(), PackBadge = mkC(), Status = mkC(), WinStatus = mkC(),
+        DreadMeterLabel = mkC(), ExposureMeterLabel = mkC(), OmenPreviewLabel = mkC(),
+        DreadMeterBar = mkC(), ExposureMeterBar = mkC(), OmenMeterBar = mkC(),
+        NetworkLine1 = mkC(), NetworkLine2 = mkC(), ArcanaGovLine = mkC(),
+        TabRow = mkC(), TabActionsBtn = mkC(), TabNetworkBtn = mkC(), TabChronicleBtn = mkC(),
+        ActionsTab = mkC(), NetworkTab = mkC(), ChronicleTab = mkC(),
+        VictoryRaceText = mkC(), CoalitionText = mkC(), RecapText = mkC(),
+        ActionFeedbackBox = mkC(), ActionFeedbackLabel = mkC(), CrisisBannerLine = mkC(),
+        SwayListText = mkC(), ReactionsText = mkC(),
+        CrisisActiveBox = mkC(), CrisisActiveTitle = mkC(), CrisisSuppressBtn = mkC(), CrisisEscalateBtn = mkC(),
+    }
+    Game.GetLocalPlayer = function() return 1 end -- Defender Player 1 post-Awakening!
+    _G.Locale = { Lookup = function(s) return tostring(s or "") end }
+    local ch, err = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(ch ~= nil, "PrepPanel v0.8.0 loads cleanly for Defender UI test: " .. tostring(err))
+    ch()
+    AssertEq(Controls.InvestigateButton.hidden, false, "InvestigateButton remains visible to Defenders post-Awakening (Red Team P2 fix)")
+    AssertEq(Controls.ChannelCounterRitualButton.hidden, false, "ChannelCounterRitualButton visible to Defenders post-Awakening")
+    Controls.ChannelCounterRitualButton.cb()
+    Assert(lastDefOp ~= nil and lastDefOp.params.OnStart == "OldOnes_ChannelCounterRitual", "ChannelCounterRitualButton dispatches OldOnes_ChannelCounterRitual")
+    Controls.TabChronicleBtn.cb()
+    AssertEq(Controls.ChronicleTab.hidden, false, "Clicking Chronicle tab shows ChronicleTab for Defenders")
+    Assert(string.find(Controls.CoalitionText.text, "Resolve:", 1, true) ~= nil, "Chronicle tab displays live Arcane Coalition Resolve")
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events = prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))

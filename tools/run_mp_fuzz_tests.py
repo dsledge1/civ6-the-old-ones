@@ -131,7 +131,7 @@ const HARNESS_LUA = [
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -270,7 +270,7 @@ const TARGET_LUA = [
 ].join('\n');
 let totalTurns = 0, totalReloads = 0, desyncs = 0, worldMismatches = 0, crisesResolved = 0, crisesEffective = 0;
 let humanPaid = 0, humanRequests = 0, aiPaid = 0, postAwakenReloads = 0, humanPostAwakenReloads = 0, defenderClicks = 0, defenderEffective = 0;
-let mutationDetected = false;
+let mutationDetected = false, stage3Campaigns = 0, totalWorldReactions = 0, totalCoalitionCasts = 0;
 const paidByPackRole = {};
 const kindSuccess = {};
 for (let c = 0; c < numCampaigns; c++) {
@@ -312,7 +312,9 @@ for (let c = 0; c < numCampaigns; c++) {
     if (fRand(6) === 0) {
       const rifts = callLua(vmA, 'return tostring(Game.GetProperty("OO_RIFTS") or "")');
       let dOp;
-      if (awakened && rifts !== '') {
+      if (awakened && fRand(2) === 0) {
+        dOp = '__ENV.fire("OldOnes_ChannelCounterRitual", 1, {}); return ""';
+      } else if (awakened && rifts !== '') {
         const rc = callLua(vmA, 'local s = tostring(Game.GetProperty("OO_RIFT_COORDS") or ""); local x, y = string.match(s, "%((%-?%d+),(%-?%d+)%)"); return tostring(x) .. "," .. tostring(y)');
         if (!rc.startsWith('nil')) { dOp = '__ENV.fire("OldOnes_SealRift", 1, { X=' + rc.split(',')[0] + ', Y=' + rc.split(',')[1] + ' }); return ""'; }
       } else if (!awakened) {
@@ -361,10 +363,13 @@ for (let c = 0; c < numCampaigns; c++) {
     if (hA !== hB) { desyncs++; console.error('DESYNC c=' + c + ' t=' + t + ' A=' + hA + ' B=' + hB); break; }
     if (wA !== wB) { worldMismatches++; desyncs++; console.error('WORLD DESYNC c=' + c + ' t=' + t + ' A=' + wA + ' B=' + wB); break; }
   }
+  if (Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_CRISIS_STAGE") or 0)')) >= 3) stage3Campaigns++;
+  totalWorldReactions += Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_REACT_COUNT") or 0)'));
+  totalCoalitionCasts += Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_COALITION_CASTS") or 0)'));
 }
 const packRoleOk = Object.values(paidByPackRole).every(v => v > 0) && Object.keys(paidByPackRole).length === 8;
-console.log(JSON.stringify({ numCampaigns, totalTurns, totalReloads, postAwakenReloads, humanPostAwakenReloads, humanRequests, humanPaid, aiPaid, paidByPackRole, kindSuccess, crisesResolved, crisesEffective, defenderClicks, defenderEffective, worldMismatches, mutationDetected, desyncs }));
-const ok = desyncs === 0 && humanPaid > 0 && packRoleOk && crisesEffective > 0 && mutationDetected && postAwakenReloads > 0;
+console.log(JSON.stringify({ numCampaigns, totalTurns, totalReloads, postAwakenReloads, humanPostAwakenReloads, humanRequests, humanPaid, aiPaid, paidByPackRole, kindSuccess, crisesResolved, crisesEffective, defenderClicks, defenderEffective, stage3Campaigns, totalWorldReactions, totalCoalitionCasts, worldMismatches, mutationDetected, desyncs }));
+const ok = desyncs === 0 && humanPaid > 0 && packRoleOk && crisesEffective > 0 && mutationDetected && postAwakenReloads > 0 && stage3Campaigns > 0 && totalWorldReactions > 0;
 process.exit(ok ? 0 : 1);
 """
 
@@ -393,7 +398,7 @@ def main():
             f"{s['crisesEffective']}/{s['crisesResolved']} crisis dispatches changed state, "
             f"{s['defenderEffective']}/{s['defenderClicks']} defender actions changed state, "
             f"{s['postAwakenReloads']} post-Awakening reloads ({s['humanPostAwakenReloads']} human Cthulhu), "
-            f"{s['worldMismatches']} world mismatches, deleted-city negative control detected={s['mutationDetected']}, {s['desyncs']} desyncs ({elapsed:.2f}s)"
+            f"Stage3={s['stage3Campaigns']} campaigns, WorldReactions={s['totalWorldReactions']}, CoalitionCasts={s['totalCoalitionCasts']}, {s['worldMismatches']} world mismatches, deleted-city negative control detected={s['mutationDetected']}, {s['desyncs']} desyncs ({elapsed:.2f}s)"
         )
         return 0
     finally:
