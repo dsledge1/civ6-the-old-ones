@@ -315,9 +315,40 @@ local function AuditAlive()
     Log("ALIVE CHECK alive=" .. tostring(pPlayer:IsAlive()) .. " cities=" .. pPlayer:GetCities():GetCount() .. " lair=" .. tostring(hasLair))
 end
 
+local function StripPreAwakeningEnvoys(pPlayer)
+    if IsAwakened() or pPlayer == nil then return end
+    pcall(function()
+        local inf = pPlayer:GetInfluence()
+        if inf ~= nil and inf.GetTokensToGive ~= nil and inf.ChangeTokensToGive ~= nil then
+            local tokens = inf:GetTokensToGive() or 0
+            if tokens > 0 then
+                inf:ChangeTokensToGive(-tokens)
+                Log("Stripped " .. tostring(tokens) .. " pre-Awakening City-State Envoy token(s)")
+            end
+        end
+    end)
+end
+
+local function RestoreHiddenPreAwakeningUnits(pPlayer)
+    if IsAwakened() or pPlayer == nil then return end
+    pcall(function()
+        for _, u in pPlayer:GetUnits():Members() do
+            local ut = GameInfo.Units[u:GetType()]
+            if ut ~= nil and (ut.UnitType == g_Pack.LairUnitType or ut.UnitType == "UNIT_OLDONES_DEEP_ONE" or ut.UnitType == "UNIT_OLDONES_CULTIST") then
+                if u.GetDamage ~= nil and u.SetDamage ~= nil and (u:GetDamage() or 0) > 0 then
+                    u:SetDamage(0)
+                end
+            end
+        end
+    end)
+end
+
 local function AuditIsolation()
     if IsAwakened() then return end
     local pPlayer = Players[g_OldOnesID]
+    if pPlayer == nil then return end
+    StripPreAwakeningEnvoys(pPlayer)
+    RestoreHiddenPreAwakeningUnits(pPlayer)
     local pDiplo = pPlayer:GetDiplomacy()
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
@@ -328,6 +359,20 @@ local function AuditIsolation()
                 AddExposure(20, "sighted by " .. i)
             end
         end
+    end
+end
+
+local function OnDiplomacyMeetPreAwakening(player1ID, player2ID)
+    if g_OldOnesID < 0 or IsAwakened() then return end
+    if player1ID == g_OldOnesID or player2ID == g_OldOnesID then
+        StripPreAwakeningEnvoys(Players[g_OldOnesID])
+    end
+end
+
+local function OnUnitDamagePreAwakening(playerID, unitID, newDamage, prevDamage)
+    if g_OldOnesID < 0 or playerID ~= g_OldOnesID or IsAwakened() then return end
+    if (newDamage or 0) > 0 then
+        RestoreHiddenPreAwakeningUnits(Players[g_OldOnesID])
     end
 end
 
@@ -1462,6 +1507,8 @@ local function Initialize()
     GameEvents.OldOnes_SecretOp.Add(OnSecretOp)
     GameEvents.OldOnes_UnmaskVote.Add(OnUnmaskVote)
     GameEvents.OldOnes_CleanseWonder.Add(OnCleanseWonder)
+    if Events ~= nil and Events.DiplomacyMeet ~= nil then Events.DiplomacyMeet.Add(OnDiplomacyMeetPreAwakening) end
+    if Events ~= nil and Events.UnitDamageChanged ~= nil then Events.UnitDamageChanged.Add(OnUnitDamagePreAwakening) end
     if CfgNumber("OLDONES_SECRET_CULTIST_MODE", 0) ~= 0 and OldOnes_SecretCultist ~= nil then
         OldOnes_SecretCultist.AssignTraitor(g_OldOnesID, MAX_PLAYER_SLOTS)
     end

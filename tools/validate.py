@@ -279,6 +279,17 @@ def check_wav():
                 wav_count += 1
     (ok if wav_count == 12 else bad)(f"validated {wav_count}/12 44.1kHz 16-bit PCM .wav files (non-silent, no clipping)")
 
+def check_v062_live_fixes():
+    print("[9] v0.6.2 live playtest regression guards")
+    prep_lua = open(os.path.join(MOD, "UI", "OldOnes_PrepPanel.lua"), encoding="utf-8").read()
+    (bad if "PARAM_MOD" in prep_lua else ok)("PrepPanel.lua does not reference nil PlayerOperations.PARAM_MOD")
+    prep_xml = open(os.path.join(MOD, "UI", "OldOnes_PrepPanel.xml"), encoding="utf-8").read()
+    (ok if "OmenDismissBtn" in prep_xml and "OldOnesToggleBtn" in prep_xml else bad)("PrepPanel.xml defines OmenDismissBtn and OldOnesToggleBtn")
+    units_sql = open(os.path.join(MOD, "Data", "OldOnes_Units.sql"), encoding="utf-8").read()
+    (ok if "MODIFIER_PLAYER_UNIT_ADJUST_IGNORE_ZOC" in units_sql else bad)("OldOnes_Units.sql attaches MODIFIER_PLAYER_UNIT_ADJUST_IGNORE_ZOC")
+    trait_unit_count = units_sql.count("'TRAIT_CIVILIZATION_OLDONES_UNITS'")
+    (ok if trait_unit_count <= 2 else bad)(f"LoadScreen unique unit count={trait_unit_count} (<=2 prevents Dawn of Man clipping)")
+
 if __name__ == "__main__":
     check_xml()
     check_modinfo()
@@ -287,5 +298,6 @@ if __name__ == "__main__":
     check_loc()
     check_dds_and_icons()
     check_wav()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.6)")
+    check_v062_live_fixes()
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.6.2)")
     sys.exit(1 if failures else 0)

@@ -1,5 +1,5 @@
 -- =====================================================================================
--- The Old Ones v0.4 - Custom Preparation Dashboard + 2D Omen Overlays + Wwise Audio Hook.
+-- The Old Ones v0.6.2 - Preparation Dashboard, Dismissible Omen Banner & Audio Hooks.
 -- Runs ONLY on the local machine; NEVER mutates game state directly.
 -- Every button sends UI.RequestPlayerOperation(..., PlayerOperations.EXECUTE_SCRIPT, ...).
 -- =====================================================================================
@@ -7,8 +7,8 @@
 include("InstanceManager")
 
 local OO_CIV = "CIVILIZATION_OLDONES"
-local DEBUG_PING_FOR_EVERYONE = true
-local METER_MAX_W = 296
+local DEBUG_PING_FOR_EVERYONE = false
+local METER_MAX_W = 292
 
 local TIER_OVERLAYS = {
     [1] = "OldOnes_Overlay_T1_Whispers.dds",
@@ -17,17 +17,18 @@ local TIER_OVERLAYS = {
     [4] = "OldOnes_Overlay_T4_Rising.dds",
 }
 
+local PACK_PORTRAITS = {
+    LORE_PACK_CTHULHU      = "OldOnes_Loading_Cthulhu.dds",
+    LORE_PACK_NYARLATHOTEP = "OldOnes_Loading_Nyarlathotep.dds",
+    LORE_PACK_HASTUR       = "OldOnes_Loading_Hastur.dds",
+    LORE_PACK_YOG_SOTHOTH  = "OldOnes_Loading_YogSothoth.dds",
+}
+
 local m_OptionIM = InstanceManager:new("OptionInstance", "Button", Controls.OptionStack)
 local m_PanelExpanded = true
-
-local function OnTogglePanelClicked()
-    m_PanelExpanded = not m_PanelExpanded
-    if Controls.Root then Controls.Root:SetHide(not m_PanelExpanded) end
-    if Controls.OldOnesToggleBtn then
-        Controls.OldOnesToggleBtn:SetText(m_PanelExpanded and "Hide Old Ones" or "Old Ones Panel")
-    end
-end
 local m_LastRenderedOmenCount = 0
+local m_DismissedOmenCount = 0
+local m_OmenBannerTurn = -1
 local m_LastAwakenBannerTurn = 0
 
 local function LocalID() return Game.GetLocalPlayer() end
@@ -62,14 +63,27 @@ local function SelectedPlotCoords()
     return -1, -1
 end
 
+-- Civ VI EXECUTE_SCRIPT only needs params.OnStart + custom keys (no mod-name key).
 local function SendScriptOp(onStart, extra)
-    local params = {}
-    params[PlayerOperations.PARAM_MOD] = "OldOnes"
-    params.OnStart = onStart
+    local params = { OnStart = onStart }
     if extra ~= nil then
         for i = 1, #extra do params[extra[i].k] = extra[i].v end
     end
     UI.RequestPlayerOperation(LocalID(), PlayerOperations.EXECUTE_SCRIPT, params)
+end
+
+local function OnTogglePanelClicked()
+    m_PanelExpanded = not m_PanelExpanded
+    if Controls.Root then Controls.Root:SetHide(not m_PanelExpanded) end
+    if Controls.OldOnesToggleBtn then
+        Controls.OldOnesToggleBtn:SetText(m_PanelExpanded and "Hide Old Ones" or "Old Ones Panel")
+    end
+end
+
+local function OnDismissOmenClicked()
+    m_DismissedOmenCount = Game.GetProperty("OO_OMEN_COUNT") or m_LastRenderedOmenCount
+    m_OmenBannerTurn = -1
+    if Controls.OmenBanner then Controls.OmenBanner:SetHide(true) end
 end
 
 local function OnOptionClicked(optionType, kind)
@@ -120,13 +134,21 @@ local function SetBarPct(ctrl, pct)
 end
 
 local function RefreshOmenPresentation()
+    local curTurn = Game.GetCurrentGameTurn()
     local omenCount = Game.GetProperty("OO_OMEN_COUNT") or 0
     local omenType = Game.GetProperty("OO_OMEN_LAST_TYPE")
     local omenTier = Game.GetProperty("OO_OMEN_LAST_TIER") or 1
     local awakenBannerTurn = Game.GetProperty("OO_AWAKEN_BANNER_TURN") or 0
 
+    -- Auto-hide banner once the turn advances past the turn it fired
+    if m_OmenBannerTurn >= 0 and curTurn > m_OmenBannerTurn then
+        m_OmenBannerTurn = -1
+        if Controls.OmenBanner then Controls.OmenBanner:SetHide(true) end
+    end
+
     if awakenBannerTurn > 0 and awakenBannerTurn ~= m_LastAwakenBannerTurn then
         m_LastAwakenBannerTurn = awakenBannerTurn
+        m_OmenBannerTurn = curTurn
         PlaySoundSafe("Play_OldOnes_Awakening_Horn")
         pcall(function() Controls.OmenVignette:SetTexture(TIER_OVERLAYS[4]) end)
         Controls.OmenVignette:SetHide(false)
@@ -137,8 +159,9 @@ local function RefreshOmenPresentation()
         return
     end
 
-    if omenCount > m_LastRenderedOmenCount and omenType ~= nil and GameInfo.OldOnes_Omens ~= nil then
+    if omenCount > m_LastRenderedOmenCount and omenCount > m_DismissedOmenCount and omenType ~= nil and GameInfo.OldOnes_Omens ~= nil then
         m_LastRenderedOmenCount = omenCount
+        m_OmenBannerTurn = curTurn
         local row = GameInfo.OldOnes_Omens[omenType]
         if row ~= nil then
             Controls.AwakeningBannerArt:SetHide(true)
@@ -153,11 +176,20 @@ local function RefreshOmenPresentation()
     end
 end
 
+-- Auto-close intrusive first-contact Diplomacy popups for the hidden Old Ones player pre-Awakening.
+local function OnDiplomacyStatementSuppress(fromPlayer, toPlayer, kVariants)
+    if not IsLocalOldOnes() then return end
+    if (Game.GetProperty("OO_AWAKENED") or 0) == 1 then return end
+    if kVariants ~= nil and kVariants.SessionID ~= nil and DiplomacyManager ~= nil and DiplomacyManager.CloseSession ~= nil then
+        pcall(function() DiplomacyManager.CloseSession(kVariants.SessionID) end)
+    end
+end
+
 local function NextTierPreviewText(level)
-    if level < 25 then return "Tier I (Whispers) -> Tier II at 25%" end
-    if level < 50 then return "Tier II (Portents) -> Tier III at 50%" end
-    if level < 75 then return "Tier III (Ruptures) -> Tier IV at 75%" end
-    return "Tier IV (The Rising) - Climax Imminent"
+    if level < 25 then return "Tier I -> II at 25%" end
+    if level < 50 then return "Tier II -> III at 50%" end
+    if level < 75 then return "Tier III -> IV at 75%" end
+    return "Tier IV - Climax Imminent"
 end
 
 local function Refresh()
@@ -169,8 +201,13 @@ local function Refresh()
     local awakened = (Game.GetProperty("OO_AWAKENED") or 0) == 1
     local showCounterplay = (not show) and ooID >= 0
     local activePack = Game.GetProperty("OO_ACTIVE_PACK") or "LORE_PACK_CTHULHU"
+    local canShow = show or DEBUG_PING_FOR_EVERYONE or showCounterplay
 
-    Controls.Root:SetHide(not (show or DEBUG_PING_FOR_EVERYONE or showCounterplay))
+    if Controls.OldOnesToggleBtn then
+        Controls.OldOnesToggleBtn:SetHide(not canShow)
+        Controls.OldOnesToggleBtn:SetText(m_PanelExpanded and "Hide Old Ones" or "Old Ones Panel")
+    end
+    Controls.Root:SetHide(not (m_PanelExpanded and canShow))
     Controls.OptionStack:SetHide(not show)
     Controls.MeterBox:SetHide(not show)
     Controls.NetworkFrame:SetHide(not show)
@@ -178,58 +215,61 @@ local function Refresh()
     Controls.SanityPurgeButton:SetHide(not showCounterplay)
     Controls.SealRiftButton:SetHide(not showCounterplay)
     Controls.PingButton:SetHide(not DEBUG_PING_FOR_EVERYONE)
-    Controls.PingButton:SetText("Ping (MP sync test): " .. tostring(Game.GetProperty("OO_PING_COUNT") or 0))
 
-    if activePack == "LORE_PACK_NYARLATHOTEP" then
-        Controls.LorePackName:SetText(Locale.Lookup("LOC_LORE_PACK_NYARLATHOTEP_NAME"))
-    elseif activePack == "LORE_PACK_HASTUR" then
-        Controls.LorePackName:SetText(Locale.Lookup("LOC_LORE_PACK_HASTUR_NAME"))
-    else
-        Controls.LorePackName:SetText(Locale.Lookup("LOC_LORE_PACK_CTHULHU_NAME"))
+    local portraitTex = PACK_PORTRAITS[activePack] or PACK_PORTRAITS.LORE_PACK_CTHULHU
+    pcall(function() Controls.LeaderPortrait:SetTexture(portraitTex) end)
+
+    if Controls.PackBadge ~= nil then
+        local packRow = GameInfo.OldOnes_LorePacks and GameInfo.OldOnes_LorePacks[activePack]
+        local packLabel = (packRow and Locale.Lookup(packRow.Name)) or activePack
+        Controls.PackBadge:SetText(packLabel)
     end
 
     if not show then
-        local lvl = Game.GetProperty("OO_OMEN_LEVEL") or 0
-        local flood = Game.GetProperty("OO_FLOOD_PCT") or 0
-        Controls.Status:SetText("Omen Tension " .. lvl .. "%   Coastal Flood " .. flood .. "%")
-        Controls.WinStatus:SetText("")
+        if showCounterplay then
+            local omenLvl = Game.GetProperty("OO_OMEN_LEVEL") or 0
+            Controls.Status:SetText("Omens: " .. omenLvl .. "%")
+            Controls.WinStatus:SetText("Select your city (Investigate / Purge) or a Rift (Seal).")
+        else
+            Controls.Status:SetText("")
+            Controls.WinStatus:SetText("")
+        end
         return
     end
 
-    local pPlayer = Players[LocalID()]
-    local whispers = pPlayer:GetProperty("OO_WHISPERS") or 0
-    local dread = pPlayer:GetProperty("OO_DREAD") or 0
-    local exposure = pPlayer:GetProperty("OO_EXPOSURE") or 0
-    local omenLvl = Game.GetProperty("OO_OMEN_LEVEL") or 0
-    local hold = pPlayer:GetProperty("OO_CABAL_HOLD") or 0
-    local sunkenHold = pPlayer:GetProperty("OO_SUNKEN_HOLD") or 0
-    local dreamHold = pPlayer:GetProperty("OO_DREAM_HOLD") or 0
-    local floodPct = Game.GetProperty("OO_FLOOD_PCT") or 0
+    local p = Players[LocalID()]
+    local whispers   = p:GetProperty("OO_WHISPERS") or 0
+    local dread      = p:GetProperty("OO_DREAD") or 0
+    local exposure   = Game.GetProperty("OO_EXPOSURE") or 0
+    local omenLvl    = Game.GetProperty("OO_OMEN_LEVEL") or 0
+    local floodPct   = Game.GetProperty("OO_FLOOD_PCT") or 0
+    local hold       = p:GetProperty("OO_CABAL_HOLD") or 0
+    local sunkenHold = Game.GetProperty("OO_SUNKEN_HOLD") or 0
+    local dreamHold  = Game.GetProperty("OO_DREAMING_HOLD") or 0
+    local infC       = Game.GetProperty("OO_INFILTRATED_CITIES") or 0
+    local drmC       = Game.GetProperty("OO_DREAMING_CITIES") or 0
+    local totC       = Game.GetProperty("OO_TOTAL_RIVAL_CITIES") or 0
+    local alnV       = Game.GetProperty("OO_ALIGNED_CIVS") or 0
+    local totV       = Game.GetProperty("OO_TOTAL_RIVAL_CIVS") or 0
+    local rifts      = Game.GetProperty("OO_RIFT_COUNT") or 0
+    local sites      = Game.GetProperty("OO_SITE_COUNT") or 0
 
-    local infC = Game.GetProperty("OO_NET_INF_CITIES") or 0
-    local drmC = Game.GetProperty("OO_NET_DREAM_CITIES") or 0
-    local totC = Game.GetProperty("OO_NET_TOTAL_CITIES") or 0
-    local alnV = Game.GetProperty("OO_NET_ALIGNED_CIVS") or 0
-    local totV = Game.GetProperty("OO_NET_TOTAL_CIVS") or 0
-    local rifts = Game.GetProperty("OO_NET_RIFT_COUNT") or 0
-    local sites = Game.GetProperty("OO_NET_SITE_COUNT") or 0
-
-    Controls.Status:SetText("Whispers: " .. whispers .. (awakened and "  [AWAKENED]" or "  [HIDDEN]"))
-    Controls.DreadMeterLabel:SetText("Dread: " .. dread .. "   |   Coastal Flood: " .. floodPct .. "%")
+    Controls.Status:SetText("Whispers: " .. whispers .. (awakened and " [AWAKENED]" or " [HIDDEN]"))
+    Controls.DreadMeterLabel:SetText("Dread: " .. dread .. " | Flood: " .. floodPct .. "%")
     Controls.ExposureMeterLabel:SetText("Exposure: " .. exposure .. "%")
-    Controls.OmenPreviewLabel:SetText("Omens " .. omenLvl .. "% - " .. NextTierPreviewText(omenLvl))
+    Controls.OmenPreviewLabel:SetText("Omens " .. omenLvl .. "% (" .. NextTierPreviewText(omenLvl) .. ")")
     SetBarPct(Controls.DreadMeterBar, math.min(100, math.floor(dread / 18)))
     SetBarPct(Controls.ExposureMeterBar, exposure)
     SetBarPct(Controls.OmenMeterBar, omenLvl)
 
-    Controls.NetworkLine1:SetText("Aligned Civs: " .. alnV .. "/" .. totV .. "   |   Infiltrated: " .. infC .. "/" .. totC)
-    Controls.NetworkLine2:SetText("Dreaming: " .. drmC .. "/" .. totC .. "   |   Rifts: " .. rifts .. "   |   Sites: " .. sites)
+    Controls.NetworkLine1:SetText("Aligned: " .. alnV .. "/" .. totV .. " | Infiltrated: " .. infC .. "/" .. totC)
+    Controls.NetworkLine2:SetText("Dreaming: " .. drmC .. "/" .. totC .. " | Rifts: " .. rifts .. " | Sites: " .. sites)
     if Controls.ArcanaGovLine then
         local egStage = tonumber(Game.GetProperty("OldOnes_EndgameStage") or 0) or 0
         local egTxt = egStage > 0 and (" | Collapse Stage " .. egStage) or ""
-        Controls.ArcanaGovLine:SetText("Eldritch Arcana & Governors Ready" .. egTxt)
+        Controls.ArcanaGovLine:SetText("Arcana & Governors Ready" .. egTxt)
     end
-    Controls.WinStatus:SetText("Holds -> Cabal " .. hold .. " | Sunken " .. sunkenHold .. " | Dream " .. dreamHold)
+    Controls.WinStatus:SetText("Holds: Cabal " .. hold .. " | Sunken " .. sunkenHold .. " | Dream " .. dreamHold)
 
     m_OptionIM:ResetInstances()
     if awakened then return end
@@ -248,7 +288,11 @@ local function Refresh()
 end
 
 local function Initialize()
+    local hud = ContextPtr:LookUpControl("/InGame/HUD")
+    if hud ~= nil then ContextPtr:ChangeParent(hud) end
+    ContextPtr:SetHide(false)
     if Controls.OldOnesToggleBtn then Controls.OldOnesToggleBtn:RegisterCallback(Mouse.eLClick, OnTogglePanelClicked) end
+    if Controls.OmenDismissBtn then Controls.OmenDismissBtn:RegisterCallback(Mouse.eLClick, OnDismissOmenClicked) end
     Controls.PingButton:RegisterCallback(Mouse.eLClick, OnPingClicked)
     Controls.InvestigateButton:RegisterCallback(Mouse.eLClick, OnInvestigateClicked)
     Controls.SanityPurgeButton:RegisterCallback(Mouse.eLClick, OnSanityPurgeClicked)
@@ -258,12 +302,8 @@ local function Initialize()
     Events.LocalPlayerTurnBegin.Add(Refresh)
     Events.PlayerOperationComplete.Add(Refresh)
     Events.GameCoreEventPublishComplete.Add(Refresh)
-    if ContextPtr ~= nil then
-        local hud = ContextPtr:LookUpControl("/InGame/HUD")
-        if hud ~= nil then pcall(function() ContextPtr:ChangeParent(hud) end) end
-        ContextPtr:SetHide(false)
-    end
-    print("[OldOnes:UI] PrepPanel initialized (ContextPtr shown)")
+    if Events.DiplomacyStatement ~= nil then Events.DiplomacyStatement.Add(OnDiplomacyStatementSuppress) end
+    print("[OldOnes:UI] PrepPanel v0.6.2 initialized")
     local ok, err = pcall(Refresh)
     if not ok then print("[OldOnes:UI] Initial Refresh error: " .. tostring(err)) end
 end

@@ -932,6 +932,147 @@ do
     end
 end
 
+
+-- =====================================================================================
+-- TEST 18: v0.6.2 Live Playtest Fixes (SendScriptOp, Toggle, OmenBanner, Envoys, Damage)
+-- =====================================================================================
+TLog("[Suite 18] v0.6.2 Live Playtest Fixes (PrepPanel UI, Envoys, Hidden-Unit Protection)")
+do
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+
+    -- 18a. Pre-Awakening Envoy stripping
+    local mockTokens = 2
+    Players[0].GetInfluence = function()
+        return {
+            GetTokensToGive = function() return mockTokens end,
+            ChangeTokensToGive = function(_, d) mockTokens = mockTokens + d end,
+        }
+    end
+    -- 18b. Pre-Awakening hidden-unit damage restoration
+    local deepUnit = nil
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_DEEP_ONE" then deepUnit = u; break end
+    end
+    Assert(deepUnit ~= nil, "Starting Deep One unit present for pre-Awakening protection test")
+    local mockDmg = 35
+    deepUnit.GetDamage = function() return mockDmg end
+    deepUnit.SetDamage = function(_, v) mockDmg = v end
+
+    env.stepTurn(2)
+    AssertEq(mockTokens, 0, "Pre-Awakening City-State Envoy tokens stripped to 0 on turn audit")
+    AssertEq(mockDmg, 0, "Pre-Awakening accidental Barbarian damage on Deep One restored to 0")
+
+    -- 18c. UI/OldOnes_PrepPanel.lua: SendScriptOp (no PlayerOperations.PARAM_MOD), Hide Toggle & OmenBanner dismiss/auto-hide
+    local lastOp = nil
+    local function makeCtrl()
+        local c = { hidden = false, text = "", cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(t) self.text = t end
+        function c:SetToolTipString(_) end
+        function c:SetDisabled(_) end
+        function c:SetTexture(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local prevControls, prevUI, prevCtx, prevPO, prevInc, prevIM, prevMouse, prevEvents = _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events
+    local function makeEv()
+        local fns = {}
+        return {
+            Add = function(fn) table.insert(fns, fn) end,
+            Fire = function(...) for i = 1, #fns do fns[i](...) end end,
+        }
+    end
+    _G.Events = {
+        LoadGameViewStateDone = makeEv(),
+        LoadScreenClose = makeEv(),
+        LocalPlayerTurnBegin = makeEv(),
+        PlayerOperationComplete = makeEv(),
+        GameCoreEventPublishComplete = makeEv(),
+        DiplomacyStatement = makeEv(),
+    }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = {
+        new = function()
+            return {
+                instances = {},
+                ResetInstances = function(self) self.instances = {} end,
+                GetInstance = function(self)
+                    local inst = { Button = makeCtrl() }
+                    table.insert(self.instances, inst)
+                    return inst
+                end,
+            }
+        end,
+    }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 } -- NOTE: PARAM_MOD intentionally nil like real Civ VI!
+    _G.UI = {
+        PlaySound = function() end,
+        GetHeadSelectedUnit = function() return deepUnit end,
+        GetHeadSelectedCity = function() return nil end,
+        RequestPlayerOperation = function(pid, op, params) lastOp = { pid = pid, op = op, params = params } end,
+    }
+    _G.ContextPtr = {
+        LookUpControl = function() return nil end,
+        ChangeParent = function() end,
+        SetHide = function() end,
+    }
+    _G.Controls = {
+        Root = makeCtrl(), OldOnesToggleBtn = makeCtrl(), OmenBanner = (function() local b = makeCtrl(); b.hidden = true; return b end)(), OmenDismissBtn = makeCtrl(),
+        OmenVignette = makeCtrl(), AwakeningBannerArt = makeCtrl(), OmenBannerTitle = makeCtrl(), OmenBannerBody = makeCtrl(),
+        OptionStack = makeCtrl(), MeterBox = makeCtrl(), NetworkFrame = makeCtrl(),
+        InvestigateButton = makeCtrl(), SanityPurgeButton = makeCtrl(), SealRiftButton = makeCtrl(), PingButton = makeCtrl(),
+        LeaderPortrait = makeCtrl(), PackBadge = makeCtrl(), Status = makeCtrl(), WinStatus = makeCtrl(),
+        DreadMeterLabel = makeCtrl(), ExposureMeterLabel = makeCtrl(), OmenPreviewLabel = makeCtrl(),
+        DreadMeterBar = makeCtrl(), ExposureMeterBar = makeCtrl(), OmenMeterBar = makeCtrl(),
+        NetworkLine1 = makeCtrl(), NetworkLine2 = makeCtrl(), ArcanaGovLine = makeCtrl(),
+    }
+    Game.GetLocalPlayer = function() return 0 end
+    _G.Locale = { Lookup = function(s) return tostring(s or "") end }
+
+    local uiChunk, uiErr = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(uiChunk ~= nil, "PrepPanel.lua loads cleanly in Lua 5.1: " .. tostring(uiErr))
+    uiChunk()
+
+    -- Verify SendScriptOp via PingButton click works with PlayerOperations.PARAM_MOD == nil
+    Controls.PingButton.cb()
+    Assert(lastOp ~= nil and lastOp.params.OnStart == "OldOnes_Ping", "SendScriptOp dispatches OnStart without nil PARAM_MOD crash")
+
+    -- Verify Hide Toggle persists across Refresh (GameCoreEventPublishComplete)
+    AssertEq(Controls.Root.hidden, false, "PrepPanel Root starts visible on Turn 1")
+    Controls.OldOnesToggleBtn.cb()
+    AssertEq(Controls.Root.hidden, true, "Clicking Hide Old Ones hides Root")
+    Events.GameCoreEventPublishComplete.Fire()
+    AssertEq(Controls.Root.hidden, true, "Root stays hidden after subsequent Refresh()")
+    Controls.OldOnesToggleBtn.cb()
+    AssertEq(Controls.Root.hidden, false, "Clicking Old Ones Panel re-expands Root")
+
+    -- Verify OmenBanner shows on new omen, dismisses on X click, and auto-hides on next turn
+    Game.SetProperty("OO_OMEN_COUNT", 1)
+    local sampleOmen = nil; for r in GameInfo.OldOnes_Omens() do sampleOmen = r.OmenType; break end
+    Game.SetProperty("OO_OMEN_LAST_TYPE", sampleOmen)
+    Game.SetProperty("OO_OMEN_LAST_TIER", 1)
+    Events.GameCoreEventPublishComplete.Fire()
+    AssertEq(Controls.OmenBanner.hidden, false, "OmenBanner displays when new omen fires")
+    Controls.OmenDismissBtn.cb()
+    AssertEq(Controls.OmenBanner.hidden, true, "Clicking OmenDismissBtn (X) hides OmenBanner")
+    Events.GameCoreEventPublishComplete.Fire()
+    AssertEq(Controls.OmenBanner.hidden, true, "Dismissed OmenBanner stays hidden on Refresh()")
+
+    -- Trigger a second omen and verify next-turn auto-hide
+    Game.SetProperty("OO_OMEN_COUNT", 2)
+    Game.SetProperty("OO_OMEN_LAST_TYPE", sampleOmen)
+    Events.GameCoreEventPublishComplete.Fire()
+    AssertEq(Controls.OmenBanner.hidden, false, "Second omen displays OmenBanner")
+    env.stepTurn(3)
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(Controls.OmenBanner.hidden, true, "OmenBanner auto-hides automatically on the next turn")
+
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events = prevControls, prevUI, prevCtx, prevPO, prevInc, prevIM, prevMouse, prevEvents
+end
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
 -- =====================================================================================

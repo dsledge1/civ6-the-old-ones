@@ -12,9 +12,9 @@
     <Replace Tag="LOC_CITY_NAME_OLDONES_YHANTHLEI" Language="en_US"><Text>Y'ha-nthlei</Text></Replace>
     <Replace Tag="LOC_CITY_NAME_OLDONES_INNSMOUTH" Language="en_US"><Text>Innsmouth</Text></Replace>
     <Replace Tag="LOC_TRAIT_CIVILIZATION_OLDONES_NAME" Language="en_US"><Text>That Is Not Dead</Text></Replace>
-    <Replace Tag="LOC_TRAIT_CIVILIZATION_OLDONES_DESCRIPTION" Language="en_US"><Text>Begins hidden beneath the sea with no city. Cannot be met, traded with or ranked until the Awakening. Every few turns, choose a preparation.</Text></Replace>
+    <Replace Tag="LOC_TRAIT_CIVILIZATION_OLDONES_DESCRIPTION" Language="en_US"><Text>Begins hidden beneath the sea with no city. Units traverse ocean and mountains, ignore Zone of Control, and prepare in secret until Awakening.</Text></Replace>
     <Replace Tag="LOC_TRAIT_LEADER_OLDONES_CTHULHU_NAME" Language="en_US"><Text>Dead Cthulhu Waits Dreaming</Text></Replace>
-    <Replace Tag="LOC_TRAIT_LEADER_OLDONES_CTHULHU_DESCRIPTION" Language="en_US"><Text>Pursue five data-driven paths to dominion: Shadow Cabal, Summoning Ritual, Conquest, The Sunken Age, or The Dreaming. On the Awakening turn R'lyeh rises, waves of Spawn emerge at prepared sites, global catastrophes strike, and permanent war begins.</Text></Replace>
+    <Replace Tag="LOC_TRAIT_LEADER_OLDONES_CTHULHU_DESCRIPTION" Language="en_US"><Text>Pursue five eldritch victory paths. When the stars align, R'lyeh rises, Spawn emerge at prepared sites, and permanent war begins.</Text></Replace>
     <Replace Tag="LOC_UNIT_OLDONES_LAIR_NAME" Language="en_US"><Text>Sunken R'lyeh</Text></Replace>
     <Replace Tag="LOC_UNIT_OLDONES_LAIR_DESCRIPTION" Language="en_US"><Text>The hidden lair. While it endures, the Old Ones cannot be eliminated.</Text></Replace>
     <Replace Tag="LOC_UNIT_OLDONES_DEEP_ONE_NAME" Language="en_US"><Text>Deep One</Text></Replace>
@@ -28,7 +28,7 @@
     <Replace Tag="LOC_ABILITY_OLDONES_HIDDEN_NAME" Language="en_US"><Text>Beneath Notice</Text></Replace>
     <Replace Tag="LOC_ABILITY_OLDONES_HIDDEN_DESCRIPTION" Language="en_US"><Text>Hidden from units more than 1 tile away.</Text></Replace>
     <Replace Tag="LOC_ABILITY_OLDONES_DEEP_MOVEMENT_NAME" Language="en_US"><Text>Paths Below</Text></Replace>
-    <Replace Tag="LOC_ABILITY_OLDONES_DEEP_MOVEMENT_DESCRIPTION" Language="en_US"><Text>Can enter ocean and mountain tiles. Ignores terrain and embark costs.</Text></Replace>
+    <Replace Tag="LOC_ABILITY_OLDONES_DEEP_MOVEMENT_DESCRIPTION" Language="en_US"><Text>Traverses ocean and mountain tiles. Ignores terrain, embark, and Zone of Control penalties.</Text></Replace>
     <Replace Tag="LOC_TECH_OLDONES_MARK_NAME" Language="en_US"><Text>The Mark</Text></Replace>
 
     <!-- Prep Options -->
@@ -340,7 +340,7 @@
     <Replace Language="en_US" Tag="LOC_CULTIST_RANK_3_NAME"><Text>High Priest</Text></Replace>
 
     <!-- v0.6: Loading Screen Lore, Yog-Sothoth (16 Omens), Eldritch Governors, Arcana, Secret Cultist, Post-Awakening Endgame -->
-    <Replace Tag="LOC_LOADING_INFO_LEADER_OLDONES_CTHULHU" Language="en_US"><Text>Beneath the crushing dark of sunken R'lyeh, Cthulhu dreams. Guide your hidden Deep Ones and Cultists from the abyss, bend the tides, and rise when the stars are right.</Text></Replace>
+    <Replace Tag="LOC_LOADING_INFO_LEADER_OLDONES_CTHULHU" Language="en_US"><Text>Beneath sunken R'lyeh, Cthulhu dreams. Guide your hidden Deep Ones and Cultists from the abyss until the stars are right.</Text></Replace>
     <Replace Tag="LOC_LOADING_INFO_LEADER_OLDONES_NYARLATHOTEP" Language="en_US"><Text>A thousand masks walk among mortal courts. Weave your Shadow Cabal unseen, erode rival sanity, and let Nyarlathotep's Faceless Heralds claim a broken world.</Text></Replace>
     <Replace Tag="LOC_LOADING_INFO_LEADER_OLDONES_HASTUR" Language="en_US"><Text>Act I has already been read in every grand salon. Spread the Yellow Sign through Theater Squares and Holy Sites until Carcosa rises over every shore.</Text></Replace>
     <Replace Tag="LOC_LOADING_INFO_LEADER_OLDONES_YOG_SOTHOTH" Language="en_US"><Text>Yog-Sothoth knows the gate; Yog-Sothoth is the gate. Link Planar Gateways across oceans and peaks, unlock Forbidden Arcana, and unleash the Dunwich Horrors.</Text></Replace>
