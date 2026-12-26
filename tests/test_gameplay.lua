@@ -306,7 +306,7 @@ local function BuildMockEnv(opts)
 
     local gameProps = {}
     local curTurn = 1
-    local winningCalls = {}
+    local winningCalls, winningTeam = {}, -1
     local disasterCalls = {}
     local co2Added = 0
 
@@ -315,7 +315,8 @@ local function BuildMockEnv(opts)
         GetProperty = function(k) local v = gameProps[k]; if v == nil then return end; return v end, -- zero-return when unset
         SetProperty = function(k, v) gameProps[k] = v end,
         GetRandNum = function(n, _) return NextRand(n) end,
-        SetWinningTeam = function(team, vIdx) table.insert(winningCalls, { team = team, vIdx = vIdx }) end,
+        SetWinningTeam = function(team, vIdx) winningTeam = team; table.insert(winningCalls, { team = team, vIdx = vIdx }); return true end,
+        GetWinningTeam = function() return winningTeam end,
     }
 
     local cfgValues = {
@@ -1341,7 +1342,9 @@ do
     enve.stepTurn(3)
     AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "Missing SetWinningTeam does NOT set OO_WIN_RECORDED")
     local winCalls = 0
-    Game.SetWinningTeam = function(team, v) winCalls = winCalls + 1 end
+    local winTeam21 = -1
+    Game.SetWinningTeam = function(team, v) winCalls = winCalls + 1; winTeam21 = team; return true end
+    Game.GetWinningTeam = function() return winTeam21 end
     enve.stepTurn(4)
     AssertEq(Game.GetProperty("OO_WIN_RECORDED"), 1, "Pending victory is recorded once SetWinningTeam succeeds")
     AssertEq(winCalls, 1, "Victory request retried exactly once successfully")
@@ -1695,7 +1698,7 @@ do
     _G.include = function() end
     _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC() } end } end }
     _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
-    _G.ChatTargetTypes = { CHATTARGET_PLAYER = 2 }
+    _G.ChatTargetTypes = { CHATTARGET_PLAYER = -4 }
     local broadcasts = 0
     _G.Network = { BroadcastPlayerInfo = function() broadcasts = broadcasts + 1 end }
     local pinsByKey, deletedPins, nextPinId = {}, {}, 1
@@ -1703,9 +1706,11 @@ do
         local k = x .. "," .. y
         if not pinsByKey[k] then
             local pid = nextPinId; nextPinId = nextPinId + 1
-            pinsByKey[k] = { _id = pid, x = x, y = y, name = "", icon = "", vis = 0,
-                GetID = function(s) return s._id end, SetName = function(s, v) s.name = v end,
-                SetIconName = function(s, v) s.icon = v end, SetVisibility = function(s, v) s.vis = v end }
+            pinsByKey[k] = { _id = pid, x = x, y = y, name = "", icon = "", vis = -99,
+                GetID = function(s) return s._id end, GetName = function(s) return s.name end,
+                GetHexX = function(s) return s.x end, GetHexY = function(s) return s.y end,
+                SetName = function(s, v) s.name = v end, SetIconName = function(s, v) s.icon = v end,
+                SetVisibility = function(s, v) s.vis = v end }
         end
         return pinsByKey[k]
     end
@@ -1738,8 +1743,8 @@ do
     Assert(ch ~= nil, "v0.8.1 PrepPanel loads cleanly: " .. tostring(err))
     ch()
     AssertEq(Controls.CrisisActiveBox.hidden, true, "v0.8.1: OO_ACTIVE_CRISIS = 0 hides CrisisActiveBox (no stuck CRISIS: 0)")
-    Assert(pinsByKey["3,3"] ~= nil and pinsByKey["3,3"].name == "Abyssal Rift" and pinsByKey["3,3"].vis == 2,
-        "v0.8.1: Private Map Pin created for Abyssal Rift at (3,3) with CHATTARGET_PLAYER")
+    Assert(pinsByKey["3,3"] ~= nil and pinsByKey["3,3"].name == "Abyssal Rift" and pinsByKey["3,3"].vis == 0,
+        "v0.8.2 (N1): Private Map Pin created for Abyssal Rift at (3,3) with SetVisibility(localPlayer=0)")
     AssertEq(broadcasts, 1, "v0.8.1: Network.BroadcastPlayerInfo called once on pin creation")
 
     -- Trigger Refresh with active crisis whose localized name already starts with "Crisis:"
@@ -1755,6 +1760,196 @@ do
     Game.SetProperty("OO_RIFTS", "")
     Events.LocalPlayerTurnBegin.Fire()
     AssertEq(#deletedPins, 1, "v0.8.1: Removing site/rift deletes its Map Pin")
+
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events, _G.Network, _G.ChatTargetTypes =
+        prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv, prevNet, prevCT
+end
+
+
+-- =====================================================================================
+-- SUITE 25: v0.8.2 Red Team v0.8.1 Findings (N1-N10 Regression Suite)
+-- =====================================================================================
+do
+    TLog("--- SUITE 25: v0.8.2 Red Team Findings N1-N10 ---")
+
+    -- N2: Win() with Game.GetWinningTeam == nil and SetWinningTeam returning nil MUST stay pending
+    local envN2 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.GetWinningTeam = nil
+    local allowWin = false
+    Game.SetWinningTeam = function() if allowWin then return true end; return nil end
+    OldOnes_Gameplay.Win("RITUAL", 0)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "N2: Win() with nil GetWinningTeam + nil SetWinningTeam does NOT record win")
+    AssertEq(Game.GetProperty("OO_WIN_PENDING"), "RITUAL", "N2: Win() remains pending until confirmed")
+    allowWin = true
+    OldOnes_Gameplay.Win("RITUAL", 0)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED"), 1, "N2: Win() records win once SetWinningTeam positively returns true")
+
+    -- N3: Legacy v0.7 save mid-Wave-1 migrates OO_WAVE_1_SITE_<idx> without duplicating units
+    local envN3 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local sitePlot = Map.GetPlot(3, 3)
+    Game.SetProperty("OO_SITES", tostring(sitePlot:GetIndex()))
+    Game.SetProperty("OO_WAVE_1_SITE_" .. sitePlot:GetIndex(), 2) -- 2 units already delivered in v0.7
+    local beforeCount = Players[0]:GetUnits():GetCount()
+    local spawnedN3 = OldOnes_Gameplay.EmergeWave(1)
+    -- Wave 1 Cthulhu at 1 site has 2 SPAWN + 1 STAR_SPAWN = 3 total; with 2 already credited, only 1 (STAR_SPAWN) should spawn (+0 Dread bonus)
+    AssertEq(spawnedN3, 1, "N3: Legacy v0.7 mid-Wave-1 credits 2 existing units and spawns only the 1 remaining unit")
+    AssertEq(Players[0]:GetUnits():GetCount(), beforeCount + 1, "N3: Total units increased by 1 (no duplicates)")
+
+    -- N6: Blocked Wave 1 Dread bonus does NOT stall Waves 2-3
+    local envN6 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_DREAD", 250) -- entitles 2 bonus SPAWN
+    Game.SetProperty("OO_SITES", tostring(Map.GetPlot(3, 3):GetIndex()))
+    local origInit, origAdj = UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex
+    local blockBonus = false
+    local wave1CoreLeft = 3
+    UnitManager.InitUnitValidAdjacentHex = function(o, ut, x, y)
+        if blockBonus then return nil end
+        wave1CoreLeft = wave1CoreLeft - 1
+        if wave1CoreLeft <= 0 then blockBonus = true end
+        return origAdj(o, ut, x, y)
+    end
+    UnitManager.InitUnit = function(o, ut, x, y)
+        if blockBonus then return nil end
+        return origInit(o, ut, x, y)
+    end
+    envN6.setTurn(200)
+    OldOnes_Gameplay.DoAwaken("N6 bonus stall test")
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE"), 1, "N6: Wave 1 completes even when Dread bonus is blocked")
+    AssertEq(Game.GetProperty("OO_WAVE1_BONUS_DONE") or 0, 0, "N6: Wave 1 Dread bonus stays pending independently")
+    blockBonus = false
+    UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex = origInit, origAdj
+    for tN = 201, 212 do envN6.stepTurn(tN) end
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE"), 3, "N6: Waves 2 and 3 complete on schedule without stalling")
+    AssertEq(Game.GetProperty("OO_WAVE1_BONUS_DONE"), 1, "N6: Independent bonus retry completes once tiles free up")
+
+    -- N7 + N8 + N9: Accurate Coalition feedback, 1 HP floor on ChangeDamage fallback, and exact delay turns in recap
+    local envN7 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local r1City = Players[1]._cities[1]
+    Game.SetProperty("OO_INF_1_" .. r1City:GetID(), 1)
+    Players[0]:SetProperty("OO_EXPOSURE", 10) -- Coalition NOT unlocked yet (< 50, not Awakened)
+    envN7.fire("OldOnes_Investigate", 1, { X = r1City:GetX(), Y = r1City:GetY() })
+    local invMsg = tostring(Game.GetProperty("OO_DEFENDER_MSG_1") or "")
+    Assert(string.find(invMsg, "Resolve", 1, true) == nil, "N7: Pre-unlock Investigate feedback does NOT falsely claim +12 Resolve (got: " .. invMsg .. ")")
+
+    -- Unlock Coalition via Awakening; test ChangeDamage-only unit (no SetDamage) near 1 HP + 2t hold delay
+    Players[0]:SetProperty("OO_DREAD", 50)
+    envN7.setTurn(200)
+    OldOnes_Gameplay.DoAwaken("N8/N9 test")
+    Players[0]:SetProperty("OO_DREAM_HOLD", 2) -- only 2 turns to remove, not 3!
+    local cdDmg = 90
+    local cdUnit = {
+        GetType = function() return GameInfo.Units["UNIT_OLDONES_SPAWN"].Index end,
+        GetDamage = function() return cdDmg end,
+        GetMaxDamage = function() return 100 end,
+        ChangeDamage = function(_, d) cdDmg = cdDmg + d end,
+    }
+    table.insert(Players[0]._units, cdUnit)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "N8/N9", 1)
+    AssertEq(cdDmg, 99, "N8: ChangeDamage fallback respects 1 HP floor (90 + 25 capped at 99)")
+    local recapN9 = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
+    Assert(string.find(recapN9, "+2t delay", 1, true) ~= nil, "N9: Counter-Ritual recap logs actual +2t delay instead of hardcoded +3t")
+
+    -- N1 (fail-closed) + N4 (preserve user pin) + N5 (clean stale mod pin across save/load) + N10 (scaled cost & CD disable)
+    local prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv, prevNet, prevCT =
+        _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events, _G.Network, _G.ChatTargetTypes
+    local function mkC()
+        local c = { hidden = false, text = "", disabled = false, cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(s) self.text = s end
+        function c:SetDisabled(v) self.disabled = v end
+        function c:SetToolTipString(_) end
+        function c:SetTexture(_) end
+        function c:SetColor(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local function mkE() local fs = {}; return { Add = function(f) table.insert(fs, f) end, Fire = function(...) for _, f in ipairs(fs) do f(...) end end } end
+    _G.Events = { LoadGameViewStateDone = mkE(), LoadScreenClose = mkE(), LocalPlayerTurnBegin = mkE(), PlayerOperationComplete = mkE(), GameCoreEventPublishComplete = mkE(), DiplomacyStatement = mkE() }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC() } end } end }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+    _G.ChatTargetTypes = { CHATTARGET_PLAYER = -4 }
+    local broadcasts = 0
+    _G.Network = { BroadcastPlayerInfo = function() broadcasts = broadcasts + 1 end }
+    local pins = {
+        [10] = { _id = 10, x = 3, y = 3, name = "Future Harbor", icon = "ICON_DISTRICT_HARBOR", vis = 0,
+            GetID = function(s) return s._id end, GetName = function(s) return s.name end,
+            GetHexX = function(s) return s.x end, GetHexY = function(s) return s.y end,
+            SetName = function(s, v) s.name = v end, SetIconName = function(s, v) s.icon = v end, SetVisibility = function(s, v) s.vis = v end },
+        [11] = { _id = 11, x = 4, y = 4, name = "Abyssal Rift", icon = "ICON_MAP_PIN_WARNING", vis = 0,
+            GetID = function(s) return s._id end, GetName = function(s) return s.name end,
+            GetHexX = function(s) return s.x end, GetHexY = function(s) return s.y end,
+            SetName = function(s, v) s.name = v end, SetIconName = function(s, v) s.icon = v end, SetVisibility = function(s, v) s.vis = v end },
+    }
+    local deletedIds = {}
+    local failClosedMode = false
+    local nextId = 20
+    PlayerConfigurations[0].GetMapPins = function() return pins end
+    PlayerConfigurations[0].GetMapPin = function(_, x, y)
+        for _, p in pairs(pins) do if p.x == x and p.y == y then return p end end
+        local pid = nextId; nextId = nextId + 1
+        local np = { _id = pid, x = x, y = y, name = "", icon = "", vis = -99,
+            GetID = function(s) return s._id end, GetName = function(s) return s.name end,
+            GetHexX = function(s) return s.x end, GetHexY = function(s) return s.y end,
+            SetName = function(s, v) s.name = v end, SetIconName = function(s, v) s.icon = v end }
+        if not failClosedMode then np.SetVisibility = function(s, v) s.vis = v end end
+        pins[pid] = np
+        return np
+    end
+    PlayerConfigurations[0].DeleteMapPin = function(_, pid) table.insert(deletedIds, pid); pins[pid] = nil end
+    _G.UI = { PlaySound = function() end, GetHeadSelectedUnit = function() return nil end, GetHeadSelectedCity = function() return nil end, RequestPlayerOperation = function() end }
+    _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+    _G.Controls = {
+        Root = mkC(), OldOnesToggleBtn = mkC(), OmenBanner = mkC(), OmenDismissBtn = mkC(),
+        OmenVignette = mkC(), AwakeningBannerArt = mkC(), OmenBannerTitle = mkC(), OmenBannerBody = mkC(),
+        OptionStack = mkC(), MeterBox = mkC(), NetworkFrame = mkC(),
+        InvestigateButton = mkC(), SanityPurgeButton = mkC(), SealRiftButton = mkC(), PingButton = mkC(),
+        CleanseWonderButton = mkC(), ChannelCounterRitualButton = mkC(),
+        LeaderPortrait = mkC(), PackBadge = mkC(), Status = mkC(), WinStatus = mkC(),
+        DreadMeterLabel = mkC(), ExposureMeterLabel = mkC(), OmenPreviewLabel = mkC(),
+        DreadMeterBar = mkC(), ExposureMeterBar = mkC(), OmenMeterBar = mkC(),
+        NetworkLine1 = mkC(), NetworkLine2 = mkC(), ArcanaGovLine = mkC(),
+        TabRow = mkC(), TabActionsBtn = mkC(), TabNetworkBtn = mkC(), TabChronicleBtn = mkC(),
+        ActionsTab = mkC(), NetworkTab = mkC(), ChronicleTab = mkC(),
+        VictoryRaceText = mkC(), CoalitionText = mkC(), RecapText = mkC(),
+        ActionFeedbackBox = mkC(), ActionFeedbackLabel = mkC(), CrisisBannerLine = mkC(),
+        SwayListText = mkC(), ReactionsText = mkC(),
+        CrisisActiveBox = mkC(), CrisisActiveTitle = mkC(), CrisisSuppressBtn = mkC(), CrisisEscalateBtn = mkC(),
+    }
+    Game.GetLocalPlayer = function() return 0 end
+    Game.SetProperty("OO_SITES", tostring(Map.GetPlot(3, 3):GetIndex())) -- overlaps user pin "Future Harbor"
+    Game.SetProperty("OO_RIFTS", "") -- stale mod pin #11 at (4,4) should be cleaned up in fresh UI VM!
+    local ch25, err25 = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(ch25 ~= nil, "v0.8.2 PrepPanel loads cleanly for N1/N4/N5/N10 test: " .. tostring(err25))
+    ch25()
+    Assert(pins[10] ~= nil and pins[10].name == "Future Harbor", "N4: Player's custom pin 'Future Harbor' on same hex is NOT overwritten")
+    Assert(pins[11] == nil, "N5: Stale mod pin 'Abyssal Rift' at (4,4) is cleaned up on fresh UI load")
+
+    -- N1 fail-closed when SetVisibility is missing on a new site (2,2)
+    failClosedMode = true
+    local prevB = broadcasts
+    Game.SetProperty("OO_SITES", tostring(Map.GetPlot(3, 3):GetIndex()) .. ";" .. tostring(Map.GetPlot(2, 2):GetIndex()))
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(broadcasts, prevB, "N1: Fail-closed when SetVisibility is missing (no broadcast)")
+    local leakedPin = false
+    for _, p in pairs(pins) do if p.x == 2 and p.y == 2 then leakedPin = true end end
+    AssertEq(leakedPin, false, "N1: Fail-closed deletes pin at (2,2) when SetVisibility is missing")
+
+    -- N10: ChannelCounterRitualButton shows dynamic scaled gold cost & disables while on cooldown
+    Game.GetLocalPlayer = function() return 1 end
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 205) -- turn is 200 -> 5t global cooldown
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(Controls.ChannelCounterRitualButton.disabled, true, "N10: ChannelCounterRitualButton disabled during cooldown")
+    Assert(string.find(Controls.ChannelCounterRitualButton.text, "CD 5t", 1, true) ~= nil, "N10: ChannelCounterRitualButton displays cooldown text")
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    GameConfiguration.GetGameSpeedType = function() return 0 end
+    GameInfo.GameSpeeds = { [0] = { CostMultiplier = 50 } } -- Online speed -> 45g
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(Controls.ChannelCounterRitualButton.disabled, false, "N10: ChannelCounterRitualButton re-enabled when ready")
+    Assert(string.find(Controls.ChannelCounterRitualButton.text, "45g", 1, true) ~= nil, "N10: ChannelCounterRitualButton displays scaled 45g cost on Online speed")
 
     _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events, _G.Network, _G.ChatTargetTypes =
         prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv, prevNet, prevCT

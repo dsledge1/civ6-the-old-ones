@@ -219,7 +219,21 @@ local function SplitCSVInts(str)
     return out
 end
 
+local function IsModMapPinName(name)
+    local s = tostring(name or "")
+    return s == "Emergence Site" or s == "Abyssal Rift" or s == "[OO] Emergence Site" or s == "[OO] Abyssal Rift"
+end
+
+local function PinCoords(pin)
+    if pin == nil then return nil, nil end
+    local okX, x = pcall(function() return pin.GetHexX and pin:GetHexX() or (pin.GetX and pin:GetX()) end)
+    local okY, y = pcall(function() return pin.GetHexY and pin:GetHexY() or (pin.GetY and pin:GetY()) end)
+    if okX and okY and type(x) == "number" and type(y) == "number" then return x, y end
+    return nil, nil
+end
+
 local function SyncSiteAndRiftMapPins(localPlayer)
+    if type(localPlayer) ~= "number" or localPlayer < 0 then return end
     if PlayerConfigurations == nil or Map == nil or Map.GetPlotByIndex == nil then return end
     local pPlayerCfg = PlayerConfigurations[localPlayer]
     if pPlayerCfg == nil or pPlayerCfg.GetMapPin == nil then return end
@@ -243,7 +257,31 @@ local function SyncSiteAndRiftMapPins(localPlayer)
     end
 
     local changed = false
-    -- Remove pins for sealed rifts or cleared sites
+    local existingByKey = {}
+    -- Scan existing pins (handles save/load stale mod pins & protects user-owned custom pins)
+    if pPlayerCfg.GetMapPins ~= nil then
+        local okAll, allPins = pcall(function() return pPlayerCfg:GetMapPins() end)
+        if okAll and type(allPins) == "table" then
+            for _, pin in pairs(allPins) do
+                local px, py = PinCoords(pin)
+                if px ~= nil and py ~= nil then
+                    local k = px .. "," .. py
+                    local pName = (pin.GetName ~= nil) and tostring(pin:GetName() or "") or ""
+                    local pId = (pin.GetID ~= nil) and pin:GetID() or nil
+                    existingByKey[k] = { pin = pin, name = pName, id = pId }
+                    -- Clean up stale mod-owned pins across save/load
+                    if IsModMapPinName(pName) and desired[k] == nil and pId ~= nil and pPlayerCfg.DeleteMapPin ~= nil then
+                        pcall(function() pPlayerCfg:DeleteMapPin(pId) end)
+                        m_SyncedMapPins[k] = nil
+                        existingByKey[k] = nil
+                        changed = true
+                    end
+                end
+            end
+        end
+    end
+
+    -- Remove tracked mod pins for sealed rifts or cleared sites
     for k, prev in pairs(m_SyncedMapPins) do
         if desired[k] == nil then
             if prev.pinID ~= nil and pPlayerCfg.DeleteMapPin ~= nil then
@@ -253,23 +291,45 @@ local function SyncSiteAndRiftMapPins(localPlayer)
             m_SyncedMapPins[k] = nil
         end
     end
-    -- Create or update pins for active sites and rifts
+
+    -- Create or update private mod pins (fail closed if SetVisibility(localPlayer) is unavailable)
     for k, info in pairs(desired) do
-        local prev = m_SyncedMapPins[k]
-        if prev == nil or prev.kind ~= info.kind then
-            pcall(function()
-                local pPin = pPlayerCfg:GetMapPin(info.x, info.y)
-                if pPin ~= nil then
-                    if pPin.SetName ~= nil then pPin:SetName(info.name) end
-                    if pPin.SetIconName ~= nil then pPin:SetIconName(info.icon) end
-                    if pPin.SetVisibility ~= nil and ChatTargetTypes ~= nil and ChatTargetTypes.CHATTARGET_PLAYER ~= nil then
-                        pPin:SetVisibility(ChatTargetTypes.CHATTARGET_PLAYER)
+        local ex = existingByKey[k]
+        if ex ~= nil and ex.name ~= "" and not IsModMapPinName(ex.name) then
+            -- Never overwrite a player's own custom map pin on the same hex
+            m_SyncedMapPins[k] = nil
+        else
+            local prev = m_SyncedMapPins[k]
+            if prev == nil or prev.kind ~= info.kind then
+                pcall(function()
+                    local pPin = pPlayerCfg:GetMapPin(info.x, info.y)
+                    if pPin ~= nil then
+                        local curName = (pPin.GetName ~= nil) and tostring(pPin:GetName() or "") or ""
+                        if curName ~= "" and not IsModMapPinName(curName) then
+                            return
+                        end
+                        local pid = (pPin.GetID ~= nil) and pPin:GetID() or nil
+                        -- Private visibility in Civ VI is the owner's player ID (>= 0); fail closed!
+                        if type(pPin.SetVisibility) ~= "function" then
+                            if pid ~= nil and pPlayerCfg.DeleteMapPin ~= nil then
+                                pcall(function() pPlayerCfg:DeleteMapPin(pid) end)
+                            end
+                            return
+                        end
+                        local okVis = pcall(function() pPin:SetVisibility(localPlayer) end)
+                        if not okVis then
+                            if pid ~= nil and pPlayerCfg.DeleteMapPin ~= nil then
+                                pcall(function() pPlayerCfg:DeleteMapPin(pid) end)
+                            end
+                            return
+                        end
+                        if pPin.SetName ~= nil then pPin:SetName(info.name) end
+                        if pPin.SetIconName ~= nil then pPin:SetIconName(info.icon) end
+                        m_SyncedMapPins[k] = { kind = info.kind, pinID = pid }
+                        changed = true
                     end
-                    local pid = (pPin.GetID ~= nil) and pPin:GetID() or nil
-                    m_SyncedMapPins[k] = { kind = info.kind, pinID = pid }
-                    changed = true
-                end
-            end)
+                end)
+            end
         end
     end
     if changed and Network ~= nil and Network.BroadcastPlayerInfo ~= nil then
@@ -389,7 +449,29 @@ local function Refresh()
     local ooExp = (ooPlayer ~= nil and (ooPlayer:GetProperty("OO_EXPOSURE") or 0)) or 0
     local coalitionActive = awakened or ooExp >= 50
     if Controls.ChannelCounterRitualButton then
-        Controls.ChannelCounterRitualButton:SetHide(not (showCounterplay and coalitionActive))
+        local showCh = showCounterplay and coalitionActive
+        Controls.ChannelCounterRitualButton:SetHide(not showCh)
+        if showCh then
+            local mult = 100
+            pcall(function()
+                if GameConfiguration ~= nil and GameConfiguration.GetGameSpeedType ~= nil and GameInfo ~= nil and GameInfo.GameSpeeds ~= nil then
+                    local sp = GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()]
+                    if sp ~= nil and sp.CostMultiplier ~= nil then mult = sp.CostMultiplier end
+                end
+            end)
+            local chCost = math.max(1, math.floor(90 * mult / 100 + 0.5))
+            local curT = Game.GetCurrentGameTurn()
+            local gCd = math.max(0, (tonumber(Game.GetProperty("OO_COALITION_CD_UNTIL") or 0) or 0) - curT)
+            local pCd = math.max(0, (tonumber(Game.GetProperty("OO_CHANNEL_CD_" .. tostring(LocalID())) or 0) or 0) - curT)
+            local remCd = math.max(gCd, pCd)
+            if remCd > 0 then
+                Controls.ChannelCounterRitualButton:SetText("Channel Counter-Ritual (CD " .. tostring(remCd) .. "t)")
+                pcall(function() Controls.ChannelCounterRitualButton:SetDisabled(true) end)
+            else
+                Controls.ChannelCounterRitualButton:SetText("Channel Counter-Ritual (" .. tostring(chCost) .. "g)")
+                pcall(function() Controls.ChannelCounterRitualButton:SetDisabled(false) end)
+            end
+        end
     end
     -- Update Live Chronicle Tab (available to BOTH Old Ones & Defenders)
     if Controls.VictoryRaceText then
