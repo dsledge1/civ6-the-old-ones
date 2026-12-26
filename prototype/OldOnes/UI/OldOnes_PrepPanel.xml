@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Old Ones v0.6.2 - Preparation Dashboard, Dismissible Omen Banner & 2D Overlays. -->
+<!-- The Old Ones v0.7 - Tabbed Preparation Dashboard (Actions + Live Network & Sway), Feedback Toast & Dismissible Omen Banner. -->
 <Context Name="OldOnes_PrepPanel">
   <!-- 2D Screen-Edge Omen Overlay Texture (1280x720 BGRA DDS; center 100% transparent, non-blocking). -->
   <Image ID="OmenVignette" Anchor="L,T" Size="Full,Full" Texture="OldOnes_Overlay_T1_Whispers.dds" StretchMode="Fill" Hidden="1" ConsumeMouse="0"/>
@@ -19,9 +19,9 @@
   <!-- Always-Accessible Right-Edge Toggle Button -->
   <GridButton ID="OldOnesToggleBtn" Anchor="R,T" Offset="12,126" Size="148,26" Style="ButtonControl" String="Hide Old Ones"/>
 
-  <!-- Compact Old Ones Preparation Dashboard (sits cleanly above bottom-right UnitPanel) -->
-  <Container ID="Root" Anchor="R,T" Offset="12,156" Size="316,500" Hidden="1">
-    <Box ID="Frame" Anchor="L,T" Size="316,500" Color="12,22,28,236">
+  <!-- Compact Tabbed Old Ones Preparation Dashboard (sits cleanly above bottom-right UnitPanel) -->
+  <Container ID="Root" Anchor="R,T" Offset="12,156" Size="316,508" Hidden="1">
+    <Box ID="Frame" Anchor="L,T" Size="316,508" Color="12,22,28,238">
       <Stack ID="MainStack" Anchor="C,T" Offset="0,6" StackGrowth="Bottom" Padding="3">
         <!-- Header: Full Single-Leader Portrait + Title -->
         <Stack ID="HeaderRow" Anchor="C,T" StackGrowth="Right" Padding="8">
@@ -33,39 +33,70 @@
           </Stack>
         </Stack>
 
-        <!-- Compact Dread / Exposure / Omen Progress Bars -->
-        <Stack ID="MeterBox" Anchor="C,T" StackGrowth="Bottom" Padding="2">
-          <Label ID="DreadMeterLabel" String="Dread: 0" Style="FontNormal12"/>
-          <Box Size="292,7" Color="26,38,44,255">
-            <Box ID="DreadMeterBar" Anchor="L,T" Size="10,7" Color="44,180,174,255"/>
-          </Box>
-          <Label ID="ExposureMeterLabel" String="Exposure: 0%" Style="FontNormal12"/>
-          <Box Size="292,7" Color="26,38,44,255">
-            <Box ID="ExposureMeterBar" Anchor="L,T" Size="10,7" Color="205,72,72,255"/>
-          </Box>
-          <Label ID="OmenPreviewLabel" String="Omens: Tier I" Style="FontNormal12"/>
-          <Box Size="292,7" Color="26,38,44,255">
-            <Box ID="OmenMeterBar" Anchor="L,T" Size="10,7" Color="212,175,72,255"/>
-          </Box>
+        <!-- Tab Switcher: [Actions] | [Network & Sway] -->
+        <Stack ID="TabRow" Anchor="C,T" StackGrowth="Right" Padding="6">
+          <GridButton ID="TabActionsBtn" Size="140,24" Style="ButtonControl" String="Actions"/>
+          <GridButton ID="TabNetworkBtn" Size="140,24" Style="ButtonControl" String="Network &amp; Sway"/>
         </Stack>
 
-        <!-- Network & Endgame Status -->
-        <Box ID="NetworkFrame" Size="292,48" Color="18,30,38,220">
-          <Stack Anchor="L,T" Offset="6,3" StackGrowth="Bottom" Padding="1">
-            <Label ID="NetworkLine1" String="" Style="FontNormal12" WrapWidth="280"/>
-            <Label ID="NetworkLine2" String="" Style="FontNormal12" WrapWidth="280"/>
-            <Label ID="ArcanaGovLine" String="" Style="FontNormal12" WrapWidth="280"/>
+        <!-- TAB 1: ACTIONS -->
+        <Stack ID="ActionsTab" Anchor="C,T" StackGrowth="Bottom" Padding="3">
+          <!-- Compact Dread / Exposure / Omen Progress Bars -->
+          <Stack ID="MeterBox" Anchor="C,T" StackGrowth="Bottom" Padding="2">
+            <Label ID="DreadMeterLabel" String="Dread: 0" Style="FontNormal12"/>
+            <Box Size="292,7" Color="26,38,44,255">
+              <Box ID="DreadMeterBar" Anchor="L,T" Size="10,7" Color="44,180,174,255"/>
+            </Box>
+            <Label ID="ExposureMeterLabel" String="Exposure: 0%" Style="FontNormal12"/>
+            <Box Size="292,7" Color="26,38,44,255">
+              <Box ID="ExposureMeterBar" Anchor="L,T" Size="10,7" Color="205,72,72,255"/>
+            </Box>
+            <Label ID="OmenPreviewLabel" String="Omens: Tier I" Style="FontNormal12"/>
+            <Box Size="292,7" Color="26,38,44,255">
+              <Box ID="OmenMeterBar" Anchor="L,T" Size="10,7" Color="212,175,72,255"/>
+            </Box>
           </Stack>
-        </Box>
 
-        <Label ID="WinStatus" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="288"/>
-        <Stack ID="OptionStack" Anchor="C,T" StackGrowth="Bottom" Padding="2"/>
+          <!-- Instant Action Feedback Toast -->
+          <Box ID="ActionFeedbackBox" Size="292,34" Color="20,44,40,230" Hidden="1">
+            <Label ID="ActionFeedbackLabel" Anchor="L,C" Offset="6,0" String="" Style="FontNormal12" WrapWidth="280"/>
+          </Box>
 
-        <!-- Human Counterplay Buttons (non-Old-Ones players) -->
-        <GridButton ID="InvestigateButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_INVESTIGATE_BUTTON"/>
-        <GridButton ID="SanityPurgeButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SANITY_PURGE_BUTTON"/>
-        <GridButton ID="SealRiftButton"    Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SEAL_RIFT_BUTTON"/>
-        <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
+          <Label ID="CrisisBannerLine" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="288"/>
+          <Label ID="WinStatus" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="288"/>
+          <Stack ID="OptionStack" Anchor="C,T" StackGrowth="Bottom" Padding="2"/>
+
+          <!-- Human Counterplay Buttons (non-Old-Ones players) -->
+          <GridButton ID="InvestigateButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_INVESTIGATE_BUTTON"/>
+          <GridButton ID="SanityPurgeButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SANITY_PURGE_BUTTON"/>
+          <GridButton ID="SealRiftButton"    Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SEAL_RIFT_BUTTON"/>
+          <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
+        </Stack>
+
+        <!-- TAB 2: LIVE SHADOW NETWORK, SWAY & WORLD REACTIONS -->
+        <Stack ID="NetworkTab" Anchor="C,T" StackGrowth="Bottom" Padding="4" Hidden="1">
+          <Box ID="NetworkFrame" Size="292,52" Color="18,30,38,225">
+            <Stack Anchor="L,T" Offset="6,4" StackGrowth="Bottom" Padding="2">
+              <Label ID="NetworkLine1" String="" Style="FontNormal12" WrapWidth="280"/>
+              <Label ID="NetworkLine2" String="" Style="FontNormal12" WrapWidth="280"/>
+              <Label ID="ArcanaGovLine" String="" Style="FontNormal12" WrapWidth="280"/>
+            </Stack>
+          </Box>
+
+          <Box ID="SwayListBox" Size="292,188" Color="16,26,34,225">
+            <Stack Anchor="L,T" Offset="6,4" StackGrowth="Bottom" Padding="3">
+              <Label ID="SwayHeader" String="Rival Civilizations — Sway &amp; Infiltration" Style="FontNormal12"/>
+              <Label ID="SwayListText" String="No rival civilizations tracked yet." Style="FontNormal12" WrapWidth="280"/>
+            </Stack>
+          </Box>
+
+          <Box ID="ReactionsBox" Size="292,156" Color="16,24,32,225">
+            <Stack Anchor="L,T" Offset="6,4" StackGrowth="Bottom" Padding="3">
+              <Label ID="ReactionsHeader" String="Crisis &amp; World Reactions Chronicle" Style="FontNormal12"/>
+              <Label ID="ReactionsText" String="The mortal world remains oblivious." Style="FontNormal12" WrapWidth="280"/>
+            </Stack>
+          </Box>
+        </Stack>
       </Stack>
     </Box>
   </Container>

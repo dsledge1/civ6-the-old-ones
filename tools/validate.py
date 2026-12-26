@@ -26,6 +26,7 @@ LUAPARSE = os.path.join(REPO, ".cache", "luatools", "node_modules", "luaparse")
 GAMEPLAY_SQL = [
     "Data/OldOnes_LorePackSchema.sql",
     "Data/OldOnes_Civ.sql",
+    "Data/OldOnes_Promotions.sql",
     "Data/OldOnes_Units.sql",
     "Data/LorePack_Cthulhu.sql",
     "Data/LorePack_Nyarlathotep.sql",
@@ -289,6 +290,11 @@ def check_v062_live_fixes():
     (ok if "MODIFIER_PLAYER_UNIT_ADJUST_IGNORE_ZOC" in units_sql else bad)("OldOnes_Units.sql attaches MODIFIER_PLAYER_UNIT_ADJUST_IGNORE_ZOC")
     trait_unit_count = units_sql.count("'TRAIT_CIVILIZATION_OLDONES_UNITS'")
     (ok if trait_unit_count <= 2 else bad)(f"LoadScreen unique unit count={trait_unit_count} (<=2 prevents Dawn of Man clipping)")
+    civ_sql = open(os.path.join(MOD, "Data", "OldOnes_Civ.sql"), encoding="utf-8").read()
+    (ok if "LEADER_HARDRADA_BACKGROUND" in civ_sql and "LOC_LOADING_ERA_OLDONES" in civ_sql else bad)("LoadingInfo uses full 1920x1080 vanilla BackgroundImage + EraText (fixes top clipping)")
+    (ok if "TabActionsBtn" in prep_xml and "TabNetworkBtn" in prep_xml and "ActionFeedbackBox" in prep_xml else bad)("PrepPanel.xml has Actions/Network tabs and ActionFeedbackBox toast")
+    promo_sql = open(os.path.join(MOD, "Data", "OldOnes_Promotions.sql"), encoding="utf-8").read()
+    (ok if "PROMOTION_CLASS_OLDONES_DEEP" in promo_sql and promo_sql.count("KIND_PROMOTION'") >= 7 else bad)("OldOnes_Promotions.sql defines PROMOTION_CLASS_OLDONES_DEEP with 7 Eldritch promotions")
 
 if __name__ == "__main__":
     check_xml()
@@ -299,5 +305,5 @@ if __name__ == "__main__":
     check_dds_and_icons()
     check_wav()
     check_v062_live_fixes()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.6.2)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.7.0)")
     sys.exit(1 if failures else 0)

@@ -1028,6 +1028,10 @@ do
         DreadMeterLabel = makeCtrl(), ExposureMeterLabel = makeCtrl(), OmenPreviewLabel = makeCtrl(),
         DreadMeterBar = makeCtrl(), ExposureMeterBar = makeCtrl(), OmenMeterBar = makeCtrl(),
         NetworkLine1 = makeCtrl(), NetworkLine2 = makeCtrl(), ArcanaGovLine = makeCtrl(),
+        TabRow = makeCtrl(), TabActionsBtn = makeCtrl(), TabNetworkBtn = makeCtrl(),
+        ActionsTab = makeCtrl(), NetworkTab = makeCtrl(), ActionFeedbackBox = makeCtrl(),
+        ActionFeedbackLabel = makeCtrl(), CrisisBannerLine = makeCtrl(),
+        SwayListText = makeCtrl(), ReactionsText = makeCtrl(),
     }
     Game.GetLocalPlayer = function() return 0 end
     _G.Locale = { Lookup = function(s) return tostring(s or "") end }
@@ -1071,6 +1075,63 @@ do
     AssertEq(Controls.OmenBanner.hidden, true, "OmenBanner auto-hides automatically on the next turn")
 
     _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events = prevControls, prevUI, prevCtx, prevPO, prevInc, prevIM, prevMouse, prevEvents
+end
+
+
+-- =====================================================================================
+-- TEST 19: Wave 5 (v0.7) Live Playtest Fixes, 3-Stage Crisis & Dynamic World Reactions
+-- =====================================================================================
+TLog("[Suite 19] v0.7 Sway/Network UI, Invalid-Target Guard, Placed Envoys, 3-Stage Crisis & World Reactions")
+do
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_WHISPERS", 5)
+
+    -- 19a. Invalid target (no rival city near plot 0,0) MUST NOT spend Whispers & MUST set feedback msg
+    local wBefore = Players[0]:GetProperty("OO_WHISPERS")
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_INFILTRATE", X = 0, Y = 0 })
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), wBefore, "Invalid-target Infiltrate does NOT waste Whispers")
+    AssertEq(Game.GetProperty("OO_LAST_ACTION_OK"), 0, "Invalid-target action sets OO_LAST_ACTION_OK = 0")
+    Assert((Game.GetProperty("OO_LAST_ACTION_MSG") or "") ~= "", "Invalid-target action writes plain-English feedback toast")
+
+    -- 19b. Valid action (Send Dreams) spends Whispers, sets OO_LAST_ACTION_OK = 1, publishes OO_SWAY_SUMMARY
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_DREAMS", X = 0, Y = 0 })
+    AssertEq(Game.GetProperty("OO_LAST_ACTION_OK"), 1, "Valid prep action sets OO_LAST_ACTION_OK = 1")
+    Assert(string.find(tostring(Game.GetProperty("OO_LAST_ACTION_MSG") or ""), "Dread") ~= nil, "Valid prep action writes confirmation toast")
+    Assert((Game.GetProperty("OO_SWAY_SUMMARY") or "") ~= "", "PublishNetworkSummary populates live per-civ OO_SWAY_SUMMARY")
+
+    -- 19c. Placed City-State Envoy removal on minor civs pre-Awakening
+    local placedEnvoys = 1
+    Players[5] = {
+        IsAlive = function() return true end,
+        IsMajor = function() return false end,
+        IsMinor = function() return true end,
+        GetInfluence = function()
+            return {
+                GetTokensReceived = function(_, pid) return (pid == 0) and placedEnvoys or 0 end,
+                ChangeTokensReceived = function(_, pid, delta) if pid == 0 then placedEnvoys = placedEnvoys + delta end end,
+            }
+        end,
+    }
+    env.stepTurn(2)
+    AssertEq(placedEnvoys, 0, "Placed pre-Awakening first-meet Envoy on City-State stripped to 0")
+    Players[5] = nil
+
+    -- 19d. Dynamic World Reactions (Secret Inquiry at Exposure >= 20)
+    Players[0]:SetProperty("OO_EXPOSURE", 25)
+    env.stepTurn(3)
+    AssertEq(Game.GetProperty("OO_REACT_DONE_SECRET_INQUIRY"), 1, "Dynamic World Reaction SECRET_INQUIRY triggers at Exposure >= 20")
+    Assert(string.find(tostring(Game.GetProperty("OO_WORLD_REACTIONS_LOG") or ""), "Secret Inquiry") ~= nil, "World Reaction logged to OO_WORLD_REACTIONS_LOG")
+
+    -- 19e. 3-Stage Awakening Endgame Crisis escalation (Stage I -> II -> III)
+    Game.SetProperty("OO_RIFTS", "10;20;30")
+    OldOnes_Gameplay.DoAwaken("v07 crisis test")
+    env.stepTurn(4)
+    AssertEq(Game.GetProperty("OO_CRISIS_STAGE"), 1, "Awakening starts at Crisis Stage I (The Rising)")
+    for turn = 5, 16 do env.stepTurn(turn) end
+    Assert((Game.GetProperty("OO_CRISIS_STAGE") or 0) >= 2, "Crisis escalates to Stage II (The Fracture)")
+    AssertEq(Game.GetProperty("OO_REACT_DONE_COALITION_PACT"), 1, "Emergency Coalition Pact triggers at Crisis Stage II+")
+    for turn = 17, 26 do env.stepTurn(turn) end
+    AssertEq(Game.GetProperty("OO_CRISIS_STAGE"), 3, "Crisis escalates to Stage III (The Convergence)")
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))

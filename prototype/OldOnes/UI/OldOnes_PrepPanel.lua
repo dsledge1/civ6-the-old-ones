@@ -1,5 +1,6 @@
 -- =====================================================================================
--- The Old Ones v0.6.2 - Preparation Dashboard, Dismissible Omen Banner & Audio Hooks.
+-- The Old Ones v0.7 - Tabbed Preparation Dashboard (Actions + Live Network & Sway),
+-- Instant Action Feedback Toast, Dismissible Omen Banner & Audio Hooks.
 -- Runs ONLY on the local machine; NEVER mutates game state directly.
 -- Every button sends UI.RequestPlayerOperation(..., PlayerOperations.EXECUTE_SCRIPT, ...).
 -- =====================================================================================
@@ -26,6 +27,7 @@ local PACK_PORTRAITS = {
 
 local m_OptionIM = InstanceManager:new("OptionInstance", "Button", Controls.OptionStack)
 local m_PanelExpanded = true
+local m_ActiveTab = "ACTIONS" -- "ACTIONS" or "NETWORK"
 local m_LastRenderedOmenCount = 0
 local m_DismissedOmenCount = 0
 local m_OmenBannerTurn = -1
@@ -70,6 +72,30 @@ local function SendScriptOp(onStart, extra)
         for i = 1, #extra do params[extra[i].k] = extra[i].v end
     end
     UI.RequestPlayerOperation(LocalID(), PlayerOperations.EXECUTE_SCRIPT, params)
+end
+
+local function ApplyTabVisibility(isOldOnes)
+    if Controls.TabRow then Controls.TabRow:SetHide(not isOldOnes) end
+    if not isOldOnes then
+        if Controls.ActionsTab then Controls.ActionsTab:SetHide(false) end
+        if Controls.NetworkTab then Controls.NetworkTab:SetHide(true) end
+        return
+    end
+    local showActions = (m_ActiveTab == "ACTIONS")
+    if Controls.ActionsTab then Controls.ActionsTab:SetHide(not showActions) end
+    if Controls.NetworkTab then Controls.NetworkTab:SetHide(showActions) end
+    if Controls.TabActionsBtn then Controls.TabActionsBtn:SetText(showActions and "[Actions]" or "Actions") end
+    if Controls.TabNetworkBtn then Controls.TabNetworkBtn:SetText(showActions and "Network & Sway" or "[Network & Sway]") end
+end
+
+local function OnTabActionsClicked()
+    m_ActiveTab = "ACTIONS"
+    ApplyTabVisibility(IsLocalOldOnes())
+end
+
+local function OnTabNetworkClicked()
+    m_ActiveTab = "NETWORK"
+    ApplyTabVisibility(IsLocalOldOnes())
 end
 
 local function OnTogglePanelClicked()
@@ -140,7 +166,6 @@ local function RefreshOmenPresentation()
     local omenTier = Game.GetProperty("OO_OMEN_LAST_TIER") or 1
     local awakenBannerTurn = Game.GetProperty("OO_AWAKEN_BANNER_TURN") or 0
 
-    -- Auto-hide banner once the turn advances past the turn it fired
     if m_OmenBannerTurn >= 0 and curTurn > m_OmenBannerTurn then
         m_OmenBannerTurn = -1
         if Controls.OmenBanner then Controls.OmenBanner:SetHide(true) end
@@ -208,9 +233,10 @@ local function Refresh()
         Controls.OldOnesToggleBtn:SetText(m_PanelExpanded and "Hide Old Ones" or "Old Ones Panel")
     end
     Controls.Root:SetHide(not (m_PanelExpanded and canShow))
+    ApplyTabVisibility(show)
+
     Controls.OptionStack:SetHide(not show)
     Controls.MeterBox:SetHide(not show)
-    Controls.NetworkFrame:SetHide(not show)
     Controls.InvestigateButton:SetHide(not (showCounterplay and not awakened))
     Controls.SanityPurgeButton:SetHide(not showCounterplay)
     Controls.SealRiftButton:SetHide(not showCounterplay)
@@ -240,19 +266,21 @@ local function Refresh()
     local p = Players[LocalID()]
     local whispers   = p:GetProperty("OO_WHISPERS") or 0
     local dread      = p:GetProperty("OO_DREAD") or 0
-    local exposure   = Game.GetProperty("OO_EXPOSURE") or 0
+    local exposure   = p:GetProperty("OO_EXPOSURE") or Game.GetProperty("OO_EXPOSURE") or 0
     local omenLvl    = Game.GetProperty("OO_OMEN_LEVEL") or 0
     local floodPct   = Game.GetProperty("OO_FLOOD_PCT") or 0
     local hold       = p:GetProperty("OO_CABAL_HOLD") or 0
-    local sunkenHold = Game.GetProperty("OO_SUNKEN_HOLD") or 0
-    local dreamHold  = Game.GetProperty("OO_DREAMING_HOLD") or 0
-    local infC       = Game.GetProperty("OO_INFILTRATED_CITIES") or 0
-    local drmC       = Game.GetProperty("OO_DREAMING_CITIES") or 0
-    local totC       = Game.GetProperty("OO_TOTAL_RIVAL_CITIES") or 0
-    local alnV       = Game.GetProperty("OO_ALIGNED_CIVS") or 0
-    local totV       = Game.GetProperty("OO_TOTAL_RIVAL_CIVS") or 0
-    local rifts      = Game.GetProperty("OO_RIFT_COUNT") or 0
-    local sites      = Game.GetProperty("OO_SITE_COUNT") or 0
+    local sunkenHold = p:GetProperty("OO_SUNKEN_HOLD") or Game.GetProperty("OO_SUNKEN_HOLD") or 0
+    local dreamHold  = p:GetProperty("OO_DREAM_HOLD") or Game.GetProperty("OO_DREAMING_HOLD") or 0
+
+    -- Exact property keys published by OldOnes_Gameplay.lua PublishNetworkSummary()
+    local infC = Game.GetProperty("OO_NET_INF_CITIES") or 0
+    local drmC = Game.GetProperty("OO_NET_DREAM_CITIES") or 0
+    local totC = Game.GetProperty("OO_NET_TOTAL_CITIES") or 0
+    local alnV = Game.GetProperty("OO_NET_ALIGNED_CIVS") or 0
+    local totV = Game.GetProperty("OO_NET_TOTAL_CIVS") or 0
+    local rifts = Game.GetProperty("OO_NET_RIFT_COUNT") or 0
+    local sites = Game.GetProperty("OO_NET_SITE_COUNT") or 0
 
     Controls.Status:SetText("Whispers: " .. whispers .. (awakened and " [AWAKENED]" or " [HIDDEN]"))
     Controls.DreadMeterLabel:SetText("Dread: " .. dread .. " | Flood: " .. floodPct .. "%")
@@ -262,13 +290,43 @@ local function Refresh()
     SetBarPct(Controls.ExposureMeterBar, exposure)
     SetBarPct(Controls.OmenMeterBar, omenLvl)
 
+    -- Instant Action Feedback Toast
+    local lastMsg = tostring(Game.GetProperty("OO_LAST_ACTION_MSG") or "")
+    local lastOk  = (Game.GetProperty("OO_LAST_ACTION_OK") or 0) == 1
+    if Controls.ActionFeedbackBox and Controls.ActionFeedbackLabel then
+        if lastMsg ~= "" then
+            Controls.ActionFeedbackBox:SetHide(false)
+            Controls.ActionFeedbackLabel:SetText((lastOk and "[OK] " or "[!] ") .. lastMsg)
+            pcall(function()
+                Controls.ActionFeedbackBox:SetColor(lastOk and 0xE6284414 or 0xE618385A)
+            end)
+        else
+            Controls.ActionFeedbackBox:SetHide(true)
+        end
+    end
+
+    -- Awakening Crisis Stage indicator
+    local crisisTxt = tostring(Game.GetProperty("OO_CRISIS_STAGE_TEXT") or "")
+    if Controls.CrisisBannerLine then
+        Controls.CrisisBannerLine:SetText(awakened and crisisTxt or ("Pre-Awakening | Aligned " .. alnV .. "/" .. totV .. " | Inf " .. infC .. "/" .. totC))
+    end
+
     Controls.NetworkLine1:SetText("Aligned: " .. alnV .. "/" .. totV .. " | Infiltrated: " .. infC .. "/" .. totC)
     Controls.NetworkLine2:SetText("Dreaming: " .. drmC .. "/" .. totC .. " | Rifts: " .. rifts .. " | Sites: " .. sites)
     if Controls.ArcanaGovLine then
-        local egStage = tonumber(Game.GetProperty("OldOnes_EndgameStage") or 0) or 0
-        local egTxt = egStage > 0 and (" | Collapse Stage " .. egStage) or ""
-        Controls.ArcanaGovLine:SetText("Arcana & Governors Ready" .. egTxt)
+        local egStage = tonumber(Game.GetProperty("OO_ENDGAME_STAGE") or 0) or 0
+        local cStage = tonumber(Game.GetProperty("OO_CRISIS_STAGE") or 0) or 0
+        Controls.ArcanaGovLine:SetText("Crisis Stage " .. cStage .. "/3 | Collapse " .. egStage .. "/4")
     end
+    if Controls.SwayListText then
+        local swaySummary = tostring(Game.GetProperty("OO_SWAY_SUMMARY") or "")
+        Controls.SwayListText:SetText(swaySummary ~= "" and swaySummary or "No rival civilizations tracked yet.")
+    end
+    if Controls.ReactionsText then
+        local reactLog = tostring(Game.GetProperty("OO_WORLD_REACTIONS_LOG") or "")
+        Controls.ReactionsText:SetText(reactLog ~= "" and reactLog or "The mortal world remains oblivious.")
+    end
+
     Controls.WinStatus:SetText("Holds: Cabal " .. hold .. " | Sunken " .. sunkenHold .. " | Dream " .. dreamHold)
 
     m_OptionIM:ResetInstances()
@@ -293,6 +351,8 @@ local function Initialize()
     ContextPtr:SetHide(false)
     if Controls.OldOnesToggleBtn then Controls.OldOnesToggleBtn:RegisterCallback(Mouse.eLClick, OnTogglePanelClicked) end
     if Controls.OmenDismissBtn then Controls.OmenDismissBtn:RegisterCallback(Mouse.eLClick, OnDismissOmenClicked) end
+    if Controls.TabActionsBtn then Controls.TabActionsBtn:RegisterCallback(Mouse.eLClick, OnTabActionsClicked) end
+    if Controls.TabNetworkBtn then Controls.TabNetworkBtn:RegisterCallback(Mouse.eLClick, OnTabNetworkClicked) end
     Controls.PingButton:RegisterCallback(Mouse.eLClick, OnPingClicked)
     Controls.InvestigateButton:RegisterCallback(Mouse.eLClick, OnInvestigateClicked)
     Controls.SanityPurgeButton:RegisterCallback(Mouse.eLClick, OnSanityPurgeClicked)
@@ -303,7 +363,7 @@ local function Initialize()
     Events.PlayerOperationComplete.Add(Refresh)
     Events.GameCoreEventPublishComplete.Add(Refresh)
     if Events.DiplomacyStatement ~= nil then Events.DiplomacyStatement.Add(OnDiplomacyStatementSuppress) end
-    print("[OldOnes:UI] PrepPanel v0.6.2 initialized")
+    print("[OldOnes:UI] PrepPanel v0.7 initialized")
     local ok, err = pcall(Refresh)
     if not ok then print("[OldOnes:UI] Initial Refresh error: " .. tostring(err)) end
 end

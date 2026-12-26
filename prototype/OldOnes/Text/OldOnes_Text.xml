@@ -513,5 +513,31 @@
     <Replace Tag="LOC_MUT_MONOLITH_DESC" Language="en_US"><Text>A black non-Euclidean spire erupts from the earth, radiating Madness and Dread.</Text></Replace>
     <Replace Tag="LOC_MUT_STORM_NAME" Language="en_US"><Text>Map Mutation: Eldritch Storm</Text></Replace>
     <Replace Tag="LOC_MUT_STORM_DESC" Language="en_US"><Text>A violet hurricane tears across rival coasts, accelerating Global Sanity Collapse.</Text></Replace>
+
+    <!-- v0.7 LoadScreen EraText, Custom Eldritch Promotion Tree, 3-Stage Crisis & World Reactions -->
+    <Replace Tag="LOC_LOADING_ERA_OLDONES" Language="en_US"><Text>Before mortal empires named the stars, something older stirred beneath the crushing dark.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_CLASS_OLDONES_DEEP_NAME" Language="en_US"><Text>Eldritch Abyssal</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_ABYSSAL_VEIL_NAME" Language="en_US"><Text>Abyssal Veil</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_ABYSSAL_VEIL_DESC" Language="en_US"><Text>+1 Sight range across land and sea.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_WHISPERING_TIDE_NAME" Language="en_US"><Text>Whispering Tide</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_WHISPERING_TIDE_DESC" Language="en_US"><Text>+1 Movement across ocean, coast, and mountains.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_DREAM_WALKER_NAME" Language="en_US"><Text>Dream-Walker</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_DREAM_WALKER_DESC" Language="en_US"><Text>+15 HP healing per turn in all territory.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_RIFT_CALLER_NAME" Language="en_US"><Text>Rift-Caller</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_RIFT_CALLER_DESC" Language="en_US"><Text>+5 Combat Strength when defending or emerging.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_UNSEEN_STALKER_NAME" Language="en_US"><Text>Unseen Stalker</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_UNSEEN_STALKER_DESC" Language="en_US"><Text>+1 Movement and +1 Sight range.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_DREAD_HERALD_NAME" Language="en_US"><Text>Dread Herald</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_DREAD_HERALD_DESC" Language="en_US"><Text>+7 Combat Strength against mortal forces.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_SLEEPERS_CHOSEN_NAME" Language="en_US"><Text>Sleeper's Chosen</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_OLDONES_SLEEPERS_CHOSEN_DESC" Language="en_US"><Text>+10 Combat Strength and +1 additional attack per turn.</Text></Replace>
+    <Replace Tag="LOC_OLDONES_CRISIS_STAGE_1" Language="en_US"><Text>Stage I: The Rising — R'lyeh surfaces and permanent war begins.</Text></Replace>
+    <Replace Tag="LOC_OLDONES_CRISIS_STAGE_2" Language="en_US"><Text>Stage II: The Fracture — Abyssal Rifts pulse and rivals launch Counter-Ritual Expeditions.</Text></Replace>
+    <Replace Tag="LOC_OLDONES_CRISIS_STAGE_3" Language="en_US"><Text>Stage III: The Convergence — Final cosmic race between the Old Ones and the mortal coalition.</Text></Replace>
+    <Replace Tag="LOC_OLDONES_REACT_SECRET_INQUIRY" Language="en_US"><Text>Secret Inquiry: Mortal scholars compare matching nightmares across borders.</Text></Replace>
+    <Replace Tag="LOC_OLDONES_REACT_COASTAL_EVAC" Language="en_US"><Text>Coastal Evacuation Decree: Port cities fortify seawalls against unnatural tides.</Text></Replace>
+    <Replace Tag="LOC_OLDONES_REACT_CULTIST_SCHISM" Language="en_US"><Text>Cultist Schism: Zealous cells compete in forbidden rites, surging Dread and Whispers.</Text></Replace>
+    <Replace Tag="LOC_OLDONES_REACT_INQUISITION" Language="en_US"><Text>Inquisition Sweep: Rival courts purge suspected cultist lodges.</Text></Replace>
+    <Replace Tag="LOC_OLDONES_REACT_COALITION_PACT" Language="en_US"><Text>Emergency Coalition Pact: Surviving empires unite around the Elder Sign.</Text></Replace>
   </LocalizedText>
 </GameData>

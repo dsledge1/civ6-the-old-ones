@@ -90,7 +90,9 @@
         <LoadOrder>100</LoadOrder>
       </Properties>
       <File>Data/OldOnes_Civ.sql</File>
-      <File>Data/OldOnes_Units.sql</File>
+      <File>Data/OldOnes_Promotions.sql</File>
+      <File>Data/OldOnes_Promotions.sql</File>
+    <File>Data/OldOnes_Units.sql</File>
     </UpdateDatabase>
     <UpdateDatabase id="OldOnes_LorePacks">
       <Properties>
@@ -217,6 +219,7 @@
     <File>Config/OldOnes_Config.sql</File>
     <File>Data/OldOnes_LorePackSchema.sql</File>
     <File>Data/OldOnes_Civ.sql</File>
+    <File>Data/OldOnes_Promotions.sql</File>
     <File>Data/OldOnes_Units.sql</File>
     <File>Data/OldOnes_StealthRules.sql</File>
     <File>Data/OldOnes_R12_VictoryFix.sql</File>

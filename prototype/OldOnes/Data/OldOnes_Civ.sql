@@ -64,11 +64,11 @@ INSERT INTO TraitModifiers (TraitType, ModifierId) VALUES
  ('TRAIT_CIVILIZATION_OLDONES', 'OLDONES_EMBARK_FROM_START');
 
 -- v0.6 Live-Playtest Fix: Loading Screen Foreground/Background & Diplomacy 2D Fallback Art for all 4 Elder Gods
-INSERT INTO LoadingInfo (LeaderType, ForegroundImage, BackgroundImage, LeaderText, PlayDawnOfManAudio) VALUES
- ('LEADER_OLDONES_CTHULHU',      'OldOnes_Loading_Cthulhu.dds',      'OldOnes_Awakening_Banner.dds', 'LOC_LOADING_INFO_LEADER_OLDONES_CTHULHU',      0),
- ('LEADER_OLDONES_NYARLATHOTEP', 'OldOnes_Loading_Nyarlathotep.dds', 'OldOnes_Awakening_Banner.dds', 'LOC_LOADING_INFO_LEADER_OLDONES_NYARLATHOTEP', 0),
- ('LEADER_OLDONES_HASTUR',       'OldOnes_Loading_Hastur.dds',       'OldOnes_Carcosa_Banner.dds',   'LOC_LOADING_INFO_LEADER_OLDONES_HASTUR',       0),
- ('LEADER_OLDONES_YOG_SOTHOTH',  'OldOnes_Loading_YogSothoth.dds',   'OldOnes_Carcosa_Banner.dds',   'LOC_LOADING_INFO_LEADER_OLDONES_YOG_SOTHOTH',  0);
+INSERT INTO LoadingInfo (LeaderType, ForegroundImage, BackgroundImage, EraText, LeaderText, PlayDawnOfManAudio) VALUES
+ ('LEADER_OLDONES_CTHULHU',      'OldOnes_Loading_Cthulhu.dds',      'LEADER_HARDRADA_BACKGROUND', 'LOC_LOADING_ERA_OLDONES', 'LOC_LOADING_INFO_LEADER_OLDONES_CTHULHU',      0),
+ ('LEADER_OLDONES_NYARLATHOTEP', 'OldOnes_Loading_Nyarlathotep.dds', 'LEADER_HARDRADA_BACKGROUND', 'LOC_LOADING_ERA_OLDONES', 'LOC_LOADING_INFO_LEADER_OLDONES_NYARLATHOTEP', 0),
+ ('LEADER_OLDONES_HASTUR',       'OldOnes_Loading_Hastur.dds',       'LEADER_HOJO_BACKGROUND',     'LOC_LOADING_ERA_OLDONES', 'LOC_LOADING_INFO_LEADER_OLDONES_HASTUR',       0),
+ ('LEADER_OLDONES_YOG_SOTHOTH',  'OldOnes_Loading_YogSothoth.dds',   'LEADER_HOJO_BACKGROUND',     'LOC_LOADING_ERA_OLDONES', 'LOC_LOADING_INFO_LEADER_OLDONES_YOG_SOTHOTH',  0);
 
 INSERT INTO DiplomacyInfo (Type, BackgroundImage) VALUES
  ('LEADER_OLDONES_CTHULHU',      'OldOnes_Fallback_Cthulhu.dds'),
