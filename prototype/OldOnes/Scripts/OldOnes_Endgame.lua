@@ -1,5 +1,5 @@
 -- =====================================================================================
--- The Old Ones v0.6 - Post-Awakening Global Sanity Collapse, Elder Sign Counter-Alliance,
+-- The Old Ones v0.7.1 - Post-Awakening Global Sanity Collapse, Elder Sign Counter-Alliance,
 -- Corrupted Wonders, and Dynamic Map-Mutation Events.
 -- Deterministic, MP-safe (Gameplay context; runs in lockstep on every machine).
 -- =====================================================================================
@@ -42,17 +42,18 @@ local function StageForPoints(pts)
 end
 
 function M.OnAwakened(ctx)
+    if GNum("OO_BANISHED") == 1 then return end
     Game.SetProperty(P_COALITION, 1)
     Game.SetProperty(P_STAGE, 1)
     Game.SetProperty(P_POINTS, 10)
-    -- Seed Corrupted Wonders proportional to active Rifts (at least 1)
-    local cw = math.max(1, math.min(4, ctx.riftCount or 1))
+    -- Seed Corrupted Wonders strictly proportional to active Rifts (0 rifts = 0 Corrupted Wonders!)
+    local cw = math.max(0, math.min(4, ctx.riftCount or 0))
     Game.SetProperty(P_WONDERS, cw)
     Log("Post-Awakening Endgame initialized: Elder Sign Coalition active, Corrupted Wonders=" .. cw)
 end
 
 function M.CleanseWonder(ctx, playerID)
-    if playerID == ctx.oldOnesID then return false end
+    if playerID == ctx.oldOnesID or GNum("OO_BANISHED") == 1 then return false end
     local cw = GNum(P_WONDERS)
     if cw <= 0 then return false end
     Game.SetProperty(P_WONDERS, cw - 1)
@@ -62,12 +63,29 @@ function M.CleanseWonder(ctx, playerID)
     return true
 end
 
+local function FindFirstAICoalitionID(ctx)
+    local maxSlots = ctx.maxSlots or 63
+    for i = 0, maxSlots - 1 do
+        local p = Players[i]
+        if i ~= ctx.oldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() and (p.IsHuman == nil or not p:IsHuman()) then
+            return i
+        end
+    end
+    return -1
+end
+
 function M.TickEndgame(ctx, turn)
+    if GNum("OO_BANISHED") == 1 then return end
     if GNum(P_COALITION) == 0 then M.OnAwakened(ctx) end
 
+    local rifts = ctx.riftCount or 0
+    local infCities = GNum("OO_NET_INF_CITIES")
     local cw = GNum(P_WONDERS)
+    -- Tie collapse pressure to active Rifts, Corrupted Wonders, or Infiltrated Cults (0 threats = 0 passive collapse!)
+    if rifts == 0 and cw == 0 and infCities == 0 then return end
+
     local accelPct = ctx.collapseAccelPct or 0
-    local gain = math.floor((12 + (ctx.riftCount or 0) * 6 + cw * 8) * (100 + accelPct) / 100)
+    local gain = math.floor((6 + rifts * 6 + cw * 8 + infCities * 2) * (100 + accelPct) / 100)
     local pts = GNum(P_POINTS) + gain
     Game.SetProperty(P_POINTS, pts)
 
@@ -79,13 +97,15 @@ function M.TickEndgame(ctx, turn)
         Log("Global Sanity Collapse escalated to Stage " .. st.level .. " (points=" .. pts .. ")")
     end
 
-    -- Apply Stage Sanity Collapse pressure
-    if st.mad > 0 then ctx.addGlobalMadness(st.mad, "sanity collapse stage " .. st.level) end
-    if st.flood > 0 then ctx.addClimatePressure(st.flood, "sanity collapse flood") end
+    -- Apply Stage Sanity Collapse pressure proportional to surviving threats
+    if st.mad > 0 and (rifts > 0 or infCities > 0) then
+        ctx.addGlobalMadness(math.min(st.mad, 1 + rifts + infCities), "sanity collapse stage " .. st.level)
+    end
+    if st.flood > 0 and rifts > 0 then ctx.addClimatePressure(st.flood, "sanity collapse flood") end
     if cw > 0 then ctx.addDread(cw * 6, "corrupted wonders") end
 
-    -- Dynamic Map-Mutation Event every 6 post-awakening turns
-    if (turn % 6) == 0 and GameInfo ~= nil and GameInfo.OldOnes_MapMutations ~= nil then
+    -- Dynamic Map-Mutation Event every 6 post-awakening turns while active Rifts/Wonders exist
+    if (turn % 6) == 0 and (rifts > 0 or cw > 0) and GameInfo ~= nil and GameInfo.OldOnes_MapMutations ~= nil then
         local eligible = {}
         for row in GameInfo.OldOnes_MapMutations() do
             if (row.MinStage or 1) <= st.level then table.insert(eligible, row) end
@@ -99,19 +119,20 @@ function M.TickEndgame(ctx, turn)
                 ctx.addClimatePressure(120 * (mut.Magnitude or 1), "map mutation: coastal subsidence")
             elseif mut.EffectKind == "OBSIDIAN_MONOLITH" then
                 ctx.addDread(65 * (mut.Magnitude or 1), "map mutation: obsidian monolith")
-                ctx.addGlobalMadness(6, "map mutation: obsidian monolith")
+                ctx.addGlobalMadness(4, "map mutation: obsidian monolith")
             elseif mut.EffectKind == "ELDRITCH_STORM" then
-                ctx.addGlobalMadness(10, "map mutation: eldritch storm")
+                ctx.addGlobalMadness(6, "map mutation: eldritch storm")
                 ctx.addClimatePressure(80, "map mutation: eldritch storm")
             end
             Log("MAP MUTATION triggered: " .. mut.MutationType .. " (Stage " .. st.level .. ")")
         end
     end
 
-    -- AI Elder Sign Coalition counterplay: chance to cleanse a Corrupted Wonder
+    -- AI-only Elder Sign Coalition counterplay (never hijacks a human player!)
     if cw > 0 and (turn % 9) == 0 then
-        if Game.GetRandNum(100, "OldOnes AI cleanse wonder") < (15 + st.coal) then
-            M.CleanseWonder(ctx, 1)
+        local aiID = FindFirstAICoalitionID(ctx)
+        if aiID >= 0 and Game.GetRandNum(100, "OldOnes AI cleanse wonder") < (15 + st.coal) then
+            M.CleanseWonder(ctx, aiID)
         end
     end
 end

@@ -47,7 +47,7 @@
     <Replace Tag="LOC_PREP_CTHULHU_LEADER_DREAM_NAME" Language="en_US"><Text>Whisper to a Leader</Text></Replace>
     <Replace Tag="LOC_PREP_CTHULHU_LEADER_DREAM_DESC" Language="en_US"><Text>Select a Cultist next to a foreign capital. +15 leader Sway for that civilization (fades 1 per turn, max 30).</Text></Replace>
     <Replace Tag="LOC_PREP_CTHULHU_ABYSSAL_RIFT_NAME" Language="en_US"><Text>Open Abyssal Rift</Text></Replace>
-    <Replace Tag="LOC_PREP_CTHULHU_ABYSSAL_RIFT_DESC" Language="en_US"><Text>Select a unit on water (2 Whispers). Opens an Abyssal Rift that accelerates sea-level rise and coastal flooding toward The Sunken Age.</Text></Replace>
+    <Replace Tag="LOC_PREP_CTHULHU_ABYSSAL_RIFT_DESC" Language="en_US"><Text>Select a unit on water (3 Whispers). Opens an Abyssal Rift that accelerates sea-level rise and coastal flooding toward The Sunken Age.</Text></Replace>
     <Replace Tag="LOC_PREP_CTHULHU_DREAM_WEAVE_NAME" Language="en_US"><Text>Weave the Dream</Text></Replace>
     <Replace Tag="LOC_PREP_CTHULHU_DREAM_WEAVE_DESC" Language="en_US"><Text>Select a Cultist next to a foreign city. +25 Madness (+10 extra if the city has a Theater Square or Holy Site).</Text></Replace>
 
@@ -539,5 +539,10 @@
     <Replace Tag="LOC_OLDONES_REACT_CULTIST_SCHISM" Language="en_US"><Text>Cultist Schism: Zealous cells compete in forbidden rites, surging Dread and Whispers.</Text></Replace>
     <Replace Tag="LOC_OLDONES_REACT_INQUISITION" Language="en_US"><Text>Inquisition Sweep: Rival courts purge suspected cultist lodges.</Text></Replace>
     <Replace Tag="LOC_OLDONES_REACT_COALITION_PACT" Language="en_US"><Text>Emergency Coalition Pact: Surviving empires unite around the Elder Sign.</Text></Replace>
+    <!-- v0.7.1 Astra PR #2 Review Fixes: Family Crisis Preset & Closed-Border Cultists -->
+    <Replace Tag="LOC_OLDONES_FAMILY_CRISIS_NAME" Language="en_US"><Text>Family Crisis Preset (Recommended)</Text></Replace>
+    <Replace Tag="LOC_OLDONES_FAMILY_CRISIS_DESC" Language="en_US"><Text>Guarantees the Awakening reveal: pre-Awakening milestones grant invasion bonuses instead of ending the game early, and defenders receive clearer clues.</Text></Replace>
+    <Replace Tag="LOC_ABILITY_OLDONES_CULTIST_BORDERS_NAME" Language="en_US"><Text>Clandestine Passage</Text></Replace>
+    <Replace Tag="LOC_ABILITY_OLDONES_CULTIST_BORDERS_DESC" Language="en_US"><Text>Can enter foreign territory without Open Borders.</Text></Replace>
   </LocalizedText>
 </GameData>

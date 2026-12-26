@@ -90,7 +90,35 @@ end
 local function CfgNumber(key, default)
     local v = CfgValue(key, default)
     if type(v) == "number" then return v end
+    if type(v) == "boolean" then return v and 1 or 0 end
     return default
+end
+
+local function IsBanished() return (tonumber(Game.GetProperty("OO_BANISHED")) or 0) == 1 end
+
+local function CheckBossBanished()
+    if g_OldOnesID < 0 then return false end
+    if IsBanished() then return true end
+    local pPlayer = Players[g_OldOnesID]
+    if pPlayer == nil or not pPlayer:IsAlive() then
+        Game.SetProperty("OO_BANISHED", 1)
+        Game.SetProperty("OO_ACTIVE_CRISIS", "")
+        Log("=== THE OLD ONES HAVE BEEN BANISHED! Supernatural crisis ended. ===")
+        return true
+    end
+    if (tonumber(Game.GetProperty(P_AWAKENED)) or 0) == 1 then
+        local cities = pPlayer:GetCities():GetCount()
+        local units = 0
+        for _ in pPlayer:GetUnits():Members() do units = units + 1 end
+        if cities == 0 and units == 0 then
+            Game.SetProperty("OO_BANISHED", 1)
+            Game.SetProperty("OO_ACTIVE_CRISIS", "")
+            pPlayer:SetProperty(P_CHAN_START, 0)
+            Log("=== THE OLD ONES HAVE BEEN BANISHED (0 cities, 0 units)! Supernatural crisis ended. ===")
+            return true
+        end
+    end
+    return false
 end
 
 local function FindOldOnesPlayer()
@@ -260,6 +288,8 @@ local function EnsureLair()
     local lair = SpawnUnit(g_OldOnesID, g_Pack.LairUnitType, plot:GetX(), plot:GetY())
     if lair == nil then return end
     Game.SetProperty("OO_LAIR_PLACED", 1)
+    Game.SetProperty("OO_LAIR_ORIGIN_X", plot:GetX())
+    Game.SetProperty("OO_LAIR_ORIGIN_Y", plot:GetY())
     Log("Lair placed at", plot:GetX(), plot:GetY())
     local todo = {}
     for _, pUnit in pPlayer:GetUnits():Members() do table.insert(todo, pUnit) end
@@ -354,7 +384,7 @@ local function StripPreAwakeningEnvoys(pPlayer)
         local pBarb = Players[63]
         if pBarb ~= nil and pBarb:GetDiplomacy() ~= nil then
             local bd = pBarb:GetDiplomacy()
-            if bd.MakePeace ~= nil then bd:MakePeace(g_OldOnesID) end
+            if bd.MakePeaceWith ~= nil then bd:MakePeaceWith(g_OldOnesID, true) end
         end
     end)
 end
@@ -549,6 +579,12 @@ local function PublishNetworkSummary()
         end
     end
     Game.SetProperty("OO_SWAY_SUMMARY", table.concat(parts, "[NEWLINE]"))
+    local rCoords = {}
+    for _, idx in ipairs(SplitRifts()) do
+        local rp = Map.GetPlotByIndex(idx)
+        if rp ~= nil then table.insert(rCoords, "(" .. rp:GetX() .. "," .. rp:GetY() .. ")") end
+    end
+    Game.SetProperty("OO_RIFT_COORDS", table.concat(rCoords, ", "))
     Game.SetProperty("OO_NET_AVG_MADNESS", avgMad)
     Game.SetProperty("OO_NET_RIFT_COUNT", #SplitRifts())
     Game.SetProperty("OO_NET_SITE_COUNT", #SplitSites())
@@ -892,6 +928,7 @@ local function ApplyPrep(playerID, optionType, x, y)
     if applied then
         pPlayer:SetProperty(P_WHISPERS, pts - row.Cost)
         pPlayer:SetProperty(usesKey, uses + 1)
+        Game.SetProperty("OO_PAID_PREPS", GNum("OO_PAID_PREPS") + 1)
         PublishNetworkSummary()
     end
     SetActionFeedback(applied, feedback)
@@ -949,8 +986,28 @@ local function OnDoPrep(playerID, params)
 end
 
 -- ---------- human counterplay actions ----------
+local function DebitGoldChecked(p, cost)
+    local okG, gold = pcall(function() return p:GetTreasury():GetGoldBalance() end)
+    if not okG or type(gold) ~= "number" or gold < cost then return false end
+    local okD = pcall(function() p:GetTreasury():ChangeGoldBalance(-cost) end)
+    return okD
+end
+
+local function DefenderNearPlot(playerID, plot, maxDist)
+    local p = Players[playerID]
+    if p == nil or plot == nil then return false end
+    local px, py = plot:GetX(), plot:GetY()
+    for _, u in p:GetUnits():Members() do
+        if Map.GetPlotDistance(u:GetX(), u:GetY(), px, py) <= maxDist then return true end
+    end
+    for _, c in p:GetCities():Members() do
+        if Map.GetPlotDistance(c:GetX(), c:GetY(), px, py) <= maxDist then return true end
+    end
+    return false
+end
+
 local function OnInvestigate(playerID, params)
-    if g_OldOnesID < 0 or playerID == g_OldOnesID or IsAwakened() then return end
+    if g_OldOnesID < 0 or playerID == g_OldOnesID or IsAwakened() or IsBanished() then return end
     local p = Players[playerID]
     if p == nil or params == nil then return end
     local x, y = tonumber(params.X), tonumber(params.Y)
@@ -958,13 +1015,18 @@ local function OnInvestigate(playerID, params)
     for _, city in p:GetCities():Members() do
         if city:GetX() == x and city:GetY() == y then
             local cost = ScaleTurns(100)
-            local okG, gold = pcall(function() return p:GetTreasury():GetGoldBalance() end)
-            if not okG or gold < cost then return end
-            pcall(function() p:GetTreasury():ChangeGoldBalance(-cost) end)
+            if not DebitGoldChecked(p, cost) then
+                Game.SetProperty("OO_DEFENDER_MSG", "Need " .. tostring(cost) .. " Gold to Investigate.")
+                return
+            end
             local lvl = GetInfluence(playerID, city:GetID())
             if lvl > 0 then
                 Game.SetProperty(InfluenceKey(playerID, city:GetID()), 0)
                 AddExposure(10, "investigation by " .. playerID)
+                PublishNetworkSummary()
+                Game.SetProperty("OO_DEFENDER_MSG", "Cult cell rooted out in " .. SafeCityName(city) .. "! (+10 Exposure)")
+            else
+                Game.SetProperty("OO_DEFENDER_MSG", "Investigation of " .. SafeCityName(city) .. " found no cult presence.")
             end
             return
         end
@@ -972,40 +1034,59 @@ local function OnInvestigate(playerID, params)
 end
 
 local function OnSanityPurge(playerID, params)
-    if g_OldOnesID < 0 or playerID == g_OldOnesID then return end
+    if g_OldOnesID < 0 or playerID == g_OldOnesID or IsBanished() then return end
     local p = Players[playerID]
     if p == nil or params == nil then return end
     local x, y = tonumber(params.X), tonumber(params.Y)
     if x == nil or y == nil then return end
     for _, city in p:GetCities():Members() do
         if city:GetX() == x and city:GetY() == y then
-            local cost = ScaleTurns(80)
-            local okG, gold = pcall(function() return p:GetTreasury():GetGoldBalance() end)
-            if not okG or gold < cost then return end
-            pcall(function() p:GetTreasury():ChangeGoldBalance(-cost) end)
-            if GetMadness(playerID, city:GetID()) > 0 then
-                AddMadness(playerID, city:GetID(), -50, "human sanity purge")
-                AddExposure(8, "sanity purge by " .. playerID)
+            if GetMadness(playerID, city:GetID()) <= 0 then
+                Game.SetProperty("OO_DEFENDER_MSG", SafeCityName(city) .. " has no Madness to purge (0 Gold spent).")
+                return
             end
+            local cost = ScaleTurns(80)
+            if not DebitGoldChecked(p, cost) then
+                Game.SetProperty("OO_DEFENDER_MSG", "Need " .. tostring(cost) .. " Gold for Sanity Purge.")
+                return
+            end
+            AddMadness(playerID, city:GetID(), -50, "human sanity purge")
+            AddExposure(8, "sanity purge by " .. playerID)
+            PublishNetworkSummary()
+            Game.SetProperty("OO_DEFENDER_MSG", "Sanity Purge calmed " .. SafeCityName(city) .. " (-50 Madness).")
             return
         end
     end
 end
 
 local function OnSealRift(playerID, params)
-    if g_OldOnesID < 0 or playerID == g_OldOnesID then return end
+    if g_OldOnesID < 0 or playerID == g_OldOnesID or IsBanished() then return end
     local p = Players[playerID]
     if p == nil or params == nil then return end
     local x, y = tonumber(params.X), tonumber(params.Y)
     if x == nil or y == nil then return end
     local plot = Map.GetPlot(x, y)
     if plot == nil then return end
+    if not DefenderNearPlot(playerID, plot, 2) then
+        Game.SetProperty("OO_DEFENDER_MSG", "Move a unit within 2 tiles of the Rift to seal it.")
+        return
+    end
     local cost = ScaleTurns(120)
-    local okG, gold = pcall(function() return p:GetTreasury():GetGoldBalance() end)
-    if not okG or gold < cost then return end
+    -- Verify Rift exists BEFORE debiting Gold
+    local hasRift = false
+    for _, idx in ipairs(SplitRifts()) do if idx == plot:GetIndex() then hasRift = true; break end end
+    if not hasRift then
+        Game.SetProperty("OO_DEFENDER_MSG", "No Abyssal Rift on selected tile (0 Gold spent).")
+        return
+    end
+    if not DebitGoldChecked(p, cost) then
+        Game.SetProperty("OO_DEFENDER_MSG", "Need " .. tostring(cost) .. " Gold to Seal Rift.")
+        return
+    end
     if RemoveFromList(P_RIFTS, plot:GetIndex()) then
-        pcall(function() p:GetTreasury():ChangeGoldBalance(-cost) end)
         AddExposure(12, "rift sealed by " .. playerID)
+        PublishNetworkSummary()
+        Game.SetProperty("OO_DEFENDER_MSG", "Abyssal Rift sealed at (" .. x .. "," .. y .. ")!")
     end
 end
 
@@ -1017,22 +1098,68 @@ local function OnPing(playerID, params)
 end
 
 -- ---------- Awakening sequence ----------
-local function RaiseLair(pPlayer)
-    local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
-    if lair == nil then return end
-    local x, y = lair:GetX(), lair:GetY()
-    local plot = Map.GetPlot(x, y)
+local function TryFoundRlyehAt(pPlayer, plot)
+    if plot == nil then return nil end
     local terrain = GameInfo.Terrains[g_Pack.RisenTerrainType] or GameInfo.Terrains["TERRAIN_GRASS"]
     if terrain ~= nil then pcall(function() TerrainBuilder.SetTerrainType(plot, terrain.Index) end) end
-    local okC, city = pcall(function() return pPlayer:GetCities():Create(x, y) end)
-    if okC and city ~= nil then pcall(function() UnitManager.Kill(lair) end) end
+    local okC, city = pcall(function() return pPlayer:GetCities():Create(plot:GetX(), plot:GetY()) end)
+    if okC and city ~= nil then return city end
+    return nil
+end
+
+local function RaiseLair(pPlayer)
+    if GNum("OO_AWAKEN_STEP_RAISED") == 1 and pPlayer:GetCities():GetCount() > 0 then return true end
+    local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
+    local ox = (lair ~= nil) and lair:GetX() or GNum("OO_LAIR_ORIGIN_X")
+    local oy = (lair ~= nil) and lair:GetY() or GNum("OO_LAIR_ORIGIN_Y")
+    local candidates = {}
+    local originPlot = Map.GetPlot(ox, oy)
+    if originPlot ~= nil then table.insert(candidates, originPlot) end
+    -- Deterministic concentric fallback search (radius 1..6, sorted by plot index)
+    local w, h = 20, 20
+    if Map.GetGridSize ~= nil then w, h = Map.GetGridSize() end
+    local ringPlots = {}
+    for radius = 1, 6 do
+        for dx = -radius, radius do
+            for dy = -radius, radius do
+                local px, py = (ox + dx) % w, oy + dy
+                if py >= 0 and py < h then
+                    local p = Map.GetPlot(px, py)
+                    if p ~= nil and not (p.IsMountain and p:IsMountain()) and Map.GetPlotDistance(ox, oy, px, py) == radius then
+                        table.insert(ringPlots, p)
+                    end
+                end
+            end
+        end
+    end
+    table.sort(ringPlots, function(a, b) return a:GetIndex() < b:GetIndex() end)
+    for _, rp in ipairs(ringPlots) do table.insert(candidates, rp) end
+
+    for _, cPlot in ipairs(candidates) do
+        local city = TryFoundRlyehAt(pPlayer, cPlot)
+        if city ~= nil and pPlayer:GetCities():GetCount() > 0 then
+            Game.SetProperty("OO_AWAKEN_STEP_RAISED", 1)
+            Game.SetProperty("OO_RLYEH_X", cPlot:GetX())
+            Game.SetProperty("OO_RLYEH_Y", cPlot:GetY())
+            if lair ~= nil then pcall(function() UnitManager.Kill(lair) end) end
+            Log("R'lyeh founded at (" .. cPlot:GetX() .. "," .. cPlot:GetY() .. ")")
+            return true
+        end
+    end
+    Log("ERROR: Failed to found R'lyeh near (" .. ox .. "," .. oy .. "); will retry next turn without locking awakened state.")
+    return false
 end
 
 local function EmergeWave(waveNum)
     local sites = SplitSites()
     if #sites == 0 then
         local lair = FindUnitOfType(Players[g_OldOnesID], g_Pack.LairUnitType)
-        if lair ~= nil then sites = { Map.GetPlot(lair:GetX(), lair:GetY()):GetIndex() } end
+        if lair ~= nil then
+            sites = { Map.GetPlot(lair:GetX(), lair:GetY()):GetIndex() }
+        elseif GNum("OO_AWAKEN_STEP_RAISED") == 1 then
+            local rp = Map.GetPlot(GNum("OO_RLYEH_X"), GNum("OO_RLYEH_Y"))
+            if rp ~= nil then sites = { rp:GetIndex() } end
+        end
     end
     local spawned = 0
     for _, plotIndex in ipairs(sites) do
@@ -1147,13 +1274,26 @@ local function DoAwaken(reason)
     Game.SetProperty(P_AWAKEN_TURN, turn)
     Game.SetProperty(P_AWAKEN_BANNER, turn)
     pPlayer:SetProperty(P_CABAL_DEAD, 1)
+    if IsBanished() then return end
+    if not RaiseLair(pPlayer) then
+        -- Roll back awakened flag so retry can succeed cleanly on the next turn without duplicating waves!
+        Game.SetProperty(P_AWAKENED, 0)
+        return
+    end
     pPlayer:SetProperty(P_CABAL_HOLD, 0)
     Log("=== THE OLD ONES AWAKEN (" .. tostring(reason) .. ") ===")
-    EmergeWave(1)
+    if GNum(P_AWAKEN_WAVE) < 1 then EmergeWave(1) end
     UpgradeHiddenUnits(pPlayer)
-    RaiseLair(pPlayer)
-    DeclareWarOnAll(pPlayer)
-    Catastrophe()
+    if GNum("OO_AWAKEN_STEP_WAR") == 0 then
+        DeclareWarOnAll(pPlayer)
+        Game.SetProperty("OO_AWAKEN_STEP_WAR", 1)
+    end
+    if GNum("OO_AWAKEN_STEP_DISASTER") == 0 then
+        Catastrophe()
+        Game.SetProperty("OO_AWAKEN_STEP_DISASTER", 1)
+    end
+    Game.SetProperty("OO_CRISIS_STAGE", 1)
+    Game.SetProperty("OO_CRISIS_STAGE_TEXT", "Stage I: The Rising (0%)")
 end
 
 local function TickAwakeningWaves(turn)
@@ -1167,9 +1307,37 @@ local function TickAwakeningWaves(turn)
 end
 
 -- ---------- 5 Data-Driven Win Paths + Risk R12 ----------
+local function AwardPreAwakeningMilestone(pathName)
+    local key = "OO_MILESTONE_" .. pathName
+    if GNum(key) == 1 then return end
+    Game.SetProperty(key, 1)
+    AddDread(40, "pre-awakening milestone: " .. pathName)
+    Log("FAMILY CRISIS MILESTONE [" .. pathName .. "]: +40 Dread Awakening Invasion Bonus!")
+end
+
+local function CanOldOnesWinNow(pathName)
+    if IsBanished() or GNum("OO_WIN_RECORDED") == 1 then return false end
+    -- Anti-passive-win guard: doing literally nothing can NEVER win a non-Conquest eldritch path
+    if pathName ~= "CONQUEST" and GNum("OO_PAID_PREPS") < 1 then return false end
+    if not IsAwakened() then
+        -- Family Crisis preset (default ON): guarantees the Awakening reveal; pre-Awakening milestones grant invasion bonuses!
+        if CfgNumber("OLDONES_FAMILY_CRISIS", 1) ~= 0 then
+            AwardPreAwakeningMilestone(pathName)
+            return false
+        end
+        -- Even in classic stealth mode, prevent ultra-early Turn-50 rush wins
+        if Game.GetCurrentGameTurn() < ScaleTurns(100) then return false end
+    end
+    return true
+end
+
 local function Win(pathName, winnerTeamID)
+    if GNum("OO_WIN_RECORDED") == 1 then return end
+    local isOldOnesWin = (winnerTeamID == nil) or (g_OldOnesID >= 0 and Players[g_OldOnesID] ~= nil and winnerTeamID == Players[g_OldOnesID]:GetTeam())
+    if isOldOnesWin and IsBanished() then return end
     local teamID = winnerTeamID
     if teamID == nil then teamID = Players[g_OldOnesID]:GetTeam() end
+    Game.SetProperty("OO_WIN_RECORDED", 1)
     Game.SetProperty(P_WINNER_TEAM, teamID)
     Game.SetProperty(P_WINNER_PATH, pathName)
     if Game.SetWinningTeam ~= nil and GameInfo.Victories ~= nil then
@@ -1193,7 +1361,7 @@ local function CheckCabal()
     if living > 0 and aligned >= need and PNum(pPlayer, P_EXPOSURE) < g_Pack.CabalExposureLimit then
         local hold = PNum(pPlayer, P_CABAL_HOLD) + 1
         pPlayer:SetProperty(P_CABAL_HOLD, hold)
-        if hold >= ScaleTurns(g_Pack.CabalHoldTurns) then Win("CABAL") end
+        if hold >= ScaleTurns(g_Pack.CabalHoldTurns) and CanOldOnesWinNow("CABAL") then Win("CABAL") end
     else
         pPlayer:SetProperty(P_CABAL_HOLD, 0)
     end
@@ -1226,7 +1394,9 @@ local function CheckRitual()
             end
         end
     end
-    if turn - start >= ScaleTurns(g_Pack.RitualChannelTurns) and PlayerHasUnitOnPlot(g_OldOnesID, plot) then
+    local rem = math.max(0, ScaleTurns(g_Pack.RitualChannelTurns) - (turn - start))
+    if plot ~= nil then Game.SetProperty("OO_RITUAL_PUBLIC", "Ritual at (" .. plot:GetX() .. "," .. plot:GetY() .. ") — " .. rem .. "t left") end
+    if turn - start >= ScaleTurns(g_Pack.RitualChannelTurns) and PlayerHasUnitOnPlot(g_OldOnesID, plot) and CanOldOnesWinNow("RITUAL") then
         Win("RITUAL")
     end
 end
@@ -1243,7 +1413,7 @@ local function CheckConquest()
         if okO and isOrig then own = own + 1 end
     end
     local need = math.max(1, math.ceil(total * (g_Pack.ConquestCapitalsPercent or 50) / 100))
-    if total > 0 and own >= need then Win("CONQUEST") end
+    if total > 0 and own >= need and CanOldOnesWinNow("CONQUEST") then Win("CONQUEST") end
 end
 
 local function CheckSunkenAge()
@@ -1254,7 +1424,7 @@ local function CheckSunkenAge()
     if floodPct >= (g_Pack.SunkenFloodPercent or 50) and #rifts >= (g_Pack.SunkenMinRifts or 3) then
         local hold = PNum(pPlayer, P_SUNKEN_HOLD) + 1
         pPlayer:SetProperty(P_SUNKEN_HOLD, hold)
-        if hold >= ScaleTurns(g_Pack.SunkenHoldTurns or 8) then Win("SUNKEN_AGE") end
+        if hold >= ScaleTurns(g_Pack.SunkenHoldTurns or 8) and CanOldOnesWinNow("SUNKEN_AGE") then Win("SUNKEN_AGE") end
     else
         pPlayer:SetProperty(P_SUNKEN_HOLD, 0)
     end
@@ -1268,32 +1438,39 @@ local function CheckDreaming()
     if totalCities > 0 and dreamingCities >= need then
         local hold = PNum(pPlayer, P_DREAM_HOLD) + 1
         pPlayer:SetProperty(P_DREAM_HOLD, hold)
-        if hold >= ScaleTurns(g_Pack.DreamingHoldTurns or 10) then Win("DREAMING") end
+        if hold >= ScaleTurns(g_Pack.DreamingHoldTurns or 10) and CanOldOnesWinNow("DREAMING") then Win("DREAMING") end
     else
         pPlayer:SetProperty(P_DREAM_HOLD, 0)
     end
 end
 
 local function CheckNonOldOnesVictories()
-    if IsAwakened() or CfgNumber("OLDONES_R12_MITIGATION", 1) == 0 then return end
-    local nonOOMajors = {}
+    if IsAwakened() or CfgNumber("OLDONES_R12_MITIGATION", 0) == 0 then return end
+    -- Fixed founding major denominator (includes eliminated founding majors so losing P3 never hands P1 premature Domination!)
+    local allFoundingNonOO, livingNonOO = {}, {}
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
-        if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then table.insert(nonOOMajors, i) end
+        if i ~= g_OldOnesID and p ~= nil and p:IsMajor() then
+            table.insert(allFoundingNonOO, i)
+            if p:IsAlive() then table.insert(livingNonOO, i) end
+        end
     end
-    if #nonOOMajors >= 2 then
-        for _, cid in ipairs(nonOOMajors) do
+    if #allFoundingNonOO >= 2 then
+        for _, cid in ipairs(livingNonOO) do
             local p = Players[cid]
-            local heldOther, hasOwn = 0, false
+            local heldDistinct = {}
+            local heldCount = 0
             for _, city in p:GetCities():Members() do
                 local okO, isCap = pcall(function() return city:IsOriginalCapital() end)
                 local okOwner, origOwner = pcall(function() return city:GetOriginalOwner() end)
-                if okO and isCap and okOwner and origOwner ~= g_OldOnesID then
-                    if origOwner == cid then hasOwn = true else heldOther = heldOther + 1 end
+                if okO and isCap and okOwner and origOwner ~= g_OldOnesID and not heldDistinct[origOwner] then
+                    heldDistinct[origOwner] = true
+                    heldCount = heldCount + 1
                 end
             end
-            if hasOwn and heldOther >= (#nonOOMajors - 1) then Win("VICTORY_CONQUEST", p:GetTeam()); return end
+            if heldDistinct[cid] and heldCount >= #allFoundingNonOO then Win("VICTORY_CONQUEST", p:GetTeam()); return end
         end
+        local nonOOMajors = livingNonOO
         for _, cid in ipairs(nonOOMajors) do
             local p = Players[cid]
             local okF, foreign = pcall(function() return p:GetCulture():GetTouristsTo() end)
@@ -1402,14 +1579,15 @@ local function TickAwakeningCrisis(turn)
     elseif stage == 2 then Game.SetProperty("OO_CRISIS_STAGE_TEXT", "Stage II: The Fracture (" .. pressure .. "%)")
     else Game.SetProperty("OO_CRISIS_STAGE_TEXT", "Stage III: The Convergence (" .. pressure .. "%)") end
 
-    if stage > prevStage then
-        if stage == 2 then
-            AddDread(25, "Crisis Stage II: The Fracture")
-            AppendWorldReaction(turn, "CRISIS_STAGE_2", "Crisis Stage II: The Fracture — Abyssal Rifts pulse & Counter-Rituals begin!")
-        elseif stage == 3 then
-            AddDread(35, "Crisis Stage III: The Convergence")
-            AppendWorldReaction(turn, "CRISIS_STAGE_3", "Crisis Stage III: The Convergence — Final cosmic race!")
-        end
+    if stage >= 2 and GNum("OO_CRISIS_REWARDED_2") == 0 then
+        Game.SetProperty("OO_CRISIS_REWARDED_2", 1)
+        AddDread(25, "Crisis Stage II: The Fracture")
+        AppendWorldReaction(turn, "CRISIS_STAGE_2", "Crisis Stage II: The Fracture — Abyssal Rifts pulse & Counter-Rituals begin!")
+    end
+    if stage >= 3 and GNum("OO_CRISIS_REWARDED_3") == 0 then
+        Game.SetProperty("OO_CRISIS_REWARDED_3", 1)
+        AddDread(35, "Crisis Stage III: The Convergence")
+        AppendWorldReaction(turn, "CRISIS_STAGE_3", "Crisis Stage III: The Convergence — Final cosmic race!")
     end
     -- Stage II/III Rift reinforcement pulse every 5 turns
     if stage >= 2 and rifts > 0 and (elapsed % 5) == 0 then
@@ -1467,16 +1645,20 @@ local function BuildCrisisContext()
                 end
             end
             if bestID >= 0 then
-                Game.SetProperty(P_LEADER_FMT .. bestID, GNum(P_LEADER_FMT .. bestID) + delta)
+                local k = P_LEADER_FMT .. bestID
+                pPlayer:SetProperty(k, math.min(40, PNum(pPlayer, k) + delta))
+                PublishNetworkSummary()
             end
         end,
         addLeaderSwayAll = function(delta)
             for i = 0, MAX_PLAYER_SLOTS - 1 do
                 local p = Players[i]
                 if i ~= g_OldOnesID and p ~= nil and p:IsMajor() and p:IsAlive() then
-                    Game.SetProperty(P_LEADER_FMT .. i, GNum(P_LEADER_FMT .. i) + delta)
+                    local k = P_LEADER_FMT .. i
+                    pPlayer:SetProperty(k, math.min(40, PNum(pPlayer, k) + delta))
                 end
             end
+            PublishNetworkSummary()
         end,
         worldInquisitionSweep = function()
             for i = 0, MAX_PLAYER_SLOTS - 1 do
@@ -1624,6 +1806,8 @@ local function ComputeStateHash()
         "CST=" .. I(GNum("OO_CRISIS_STAGE")),
         "CPR=" .. I(GNum("OO_CRISIS_PRESSURE")),
         "WRC=" .. I(GNum("OO_REACT_COUNT")),
+        "BAN=" .. I(GNum("OO_BANISHED")),
+        "PPR=" .. I(GNum("OO_PAID_PREPS")),
         "WP=" .. tostring(Game.GetProperty(P_WINNER_PATH) or ""),
     }, "|")
 end
@@ -1631,6 +1815,7 @@ end
 -- ---------- event wiring ----------
 local function OnGameTurnStarted(turn)
     if g_OldOnesID < 0 then return end
+    if CheckBossBanished() then return end
     EnsureLair()
     AuditAlive()
     local pPlayer = Players[g_OldOnesID]

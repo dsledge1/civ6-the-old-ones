@@ -73,3 +73,7 @@ INSERT INTO DomainValues (Domain, Value, Name, Description, SortIndex) VALUES
  ('OldOnesLorePack', 'LORE_PACK_NYARLATHOTEP', 'LOC_LORE_PACK_NYARLATHOTEP_NAME', 'LOC_LORE_PACK_NYARLATHOTEP_DESC', 2),
  ('OldOnesLorePack', 'LORE_PACK_HASTUR',       'LOC_LORE_PACK_HASTUR_NAME',       'LOC_LORE_PACK_HASTUR_DESC',       3),
  ('OldOnesLorePack', 'LORE_PACK_YOG_SOTHOTH',  'LOC_LORE_PACK_YOG_SOTHOTH_NAME',  'LOC_LORE_PACK_YOG_SOTHOTH_DESC',  4);
+
+-- Family Crisis Preset (default ON): guarantees the Awakening reveal by turning pre-Awakening milestones into invasion bonuses.
+INSERT INTO Parameters (ParameterId, Name, Description, Domain, DefaultValue, ConfigurationGroup, ConfigurationId, GroupId, SortIndex) VALUES
+ ('OLDONES_FAMILY_CRISIS', 'LOC_OLDONES_FAMILY_CRISIS_NAME', 'LOC_OLDONES_FAMILY_CRISIS_DESC', 'bool', 1, 'Game', 'OLDONES_FAMILY_CRISIS', 'GameOptions', 1005);

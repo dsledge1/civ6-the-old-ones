@@ -149,6 +149,15 @@ local function OnSealRiftClicked()
     SendScriptOp("OldOnes_SealRift", { { k = "X", v = x }, { k = "Y", v = y } })
 end
 
+local function OnCrisisChoice(choice)
+    local activeCrisis = tostring(Game.GetProperty("OO_ACTIVE_CRISIS") or "")
+    if activeCrisis == "" then return end
+    SendScriptOp("OldOnes_ResolveCrisis", {
+        { k = "CrisisType", v = activeCrisis },
+        { k = "Choice", v = choice },
+    })
+end
+
 local function OnPingClicked()
     SendScriptOp("OldOnes_Ping", { { k = "Nonce", v = tostring(Game.GetCurrentGameTurn()) } })
 end
@@ -177,6 +186,8 @@ local function RefreshOmenPresentation()
         PlaySoundSafe("Play_OldOnes_Awakening_Horn")
         pcall(function() Controls.OmenVignette:SetTexture(TIER_OVERLAYS[4]) end)
         Controls.OmenVignette:SetHide(false)
+        local bTex = tostring(Game.GetProperty("OO_AWAKEN_BANNER_DDS") or "OldOnes_Awakening_Banner.dds")
+        pcall(function() Controls.AwakeningBannerArt:SetTexture(bTex) end)
         Controls.AwakeningBannerArt:SetHide(false)
         Controls.OmenBannerTitle:SetText(Locale.Lookup("LOC_OLDONES_AWAKEN_BANNER_TITLE"))
         Controls.OmenBannerBody:SetText(Locale.Lookup("LOC_OLDONES_AWAKEN_BANNER_BODY"))
@@ -203,7 +214,9 @@ end
 
 -- Auto-close intrusive first-contact Diplomacy popups for the hidden Old Ones player pre-Awakening.
 local function OnDiplomacyStatementSuppress(fromPlayer, toPlayer, kVariants)
+    local me = LocalID()
     if not IsLocalOldOnes() then return end
+    if fromPlayer ~= me and toPlayer ~= me then return end
     if (Game.GetProperty("OO_AWAKENED") or 0) == 1 then return end
     if kVariants ~= nil and kVariants.SessionID ~= nil and DiplomacyManager ~= nil and DiplomacyManager.CloseSession ~= nil then
         pcall(function() DiplomacyManager.CloseSession(kVariants.SessionID) end)
@@ -242,20 +255,45 @@ local function Refresh()
     Controls.SealRiftButton:SetHide(not showCounterplay)
     Controls.PingButton:SetHide(not DEBUG_PING_FOR_EVERYONE)
 
-    local portraitTex = PACK_PORTRAITS[activePack] or PACK_PORTRAITS.LORE_PACK_CTHULHU
-    pcall(function() Controls.LeaderPortrait:SetTexture(portraitTex) end)
+    -- Hide Old Ones identity from rival defenders until Awakening!
+    local revealIdentity = show or awakened
+    if Controls.LeaderPortrait then Controls.LeaderPortrait:SetHide(not revealIdentity) end
+    if revealIdentity then
+        local portraitTex = PACK_PORTRAITS[activePack] or PACK_PORTRAITS.LORE_PACK_CTHULHU
+        pcall(function() Controls.LeaderPortrait:SetTexture(portraitTex) end)
+    end
 
     if Controls.PackBadge ~= nil then
-        local packRow = GameInfo.OldOnes_LorePacks and GameInfo.OldOnes_LorePacks[activePack]
-        local packLabel = (packRow and Locale.Lookup(packRow.Name)) or activePack
-        Controls.PackBadge:SetText(packLabel)
+        if revealIdentity then
+            local packRow = GameInfo.OldOnes_LorePacks and GameInfo.OldOnes_LorePacks[activePack]
+            local packLabel = (packRow and Locale.Lookup(packRow.Name)) or activePack
+            Controls.PackBadge:SetText(packLabel)
+        else
+            Controls.PackBadge:SetText("Strange Rumors")
+        end
     end
 
     if not show then
+        if Controls.CrisisActiveBox then Controls.CrisisActiveBox:SetHide(true) end
         if showCounterplay then
             local omenLvl = Game.GetProperty("OO_OMEN_LEVEL") or 0
-            Controls.Status:SetText("Omens: " .. omenLvl .. "%")
-            Controls.WinStatus:SetText("Select your city (Investigate / Purge) or a Rift (Seal).")
+            local rifts = Game.GetProperty("OO_NET_RIFT_COUNT") or 0
+            local defMsg = tostring(Game.GetProperty("OO_DEFENDER_MSG") or "")
+            if (Game.GetProperty("OO_BANISHED") or 0) == 1 then
+                Controls.Status:SetText("Crisis Ended: Old Ones Banished!")
+                Controls.WinStatus:SetText("The supernatural threat has been defeated.")
+            elseif awakened then
+                local rx, ry = Game.GetProperty("OO_RLYEH_X") or 0, Game.GetProperty("OO_RLYEH_Y") or 0
+                local rCoords = tostring(Game.GetProperty("OO_RIFT_COORDS") or "")
+                local ritPub = tostring(Game.GetProperty("OO_RITUAL_PUBLIC") or "")
+                Controls.Status:SetText(tostring(Game.GetProperty("OO_CRISIS_STAGE_TEXT") or "AWAKENED"))
+                local intel = "R'lyeh (" .. rx .. "," .. ry .. ") | Rifts: " .. rifts .. (rCoords ~= "" and (" " .. rCoords) or "")
+                if ritPub ~= "" then intel = intel .. " | " .. ritPub end
+                Controls.WinStatus:SetText(defMsg ~= "" and defMsg or intel)
+            else
+                Controls.Status:SetText("Omens: " .. omenLvl .. "% | Detected Rifts: " .. rifts)
+                Controls.WinStatus:SetText(defMsg ~= "" and defMsg or "Select your city (Investigate / Purge) or move near a Rift (Seal).")
+            end
         else
             Controls.Status:SetText("")
             Controls.WinStatus:SetText("")
@@ -271,7 +309,7 @@ local function Refresh()
     local floodPct   = Game.GetProperty("OO_FLOOD_PCT") or 0
     local hold       = p:GetProperty("OO_CABAL_HOLD") or 0
     local sunkenHold = p:GetProperty("OO_SUNKEN_HOLD") or Game.GetProperty("OO_SUNKEN_HOLD") or 0
-    local dreamHold  = p:GetProperty("OO_DREAM_HOLD") or Game.GetProperty("OO_DREAMING_HOLD") or 0
+    local dreamHold  = p:GetProperty("OO_DREAM_HOLD") or 0
 
     -- Exact property keys published by OldOnes_Gameplay.lua PublishNetworkSummary()
     local infC = Game.GetProperty("OO_NET_INF_CITIES") or 0
@@ -293,8 +331,10 @@ local function Refresh()
     -- Instant Action Feedback Toast
     local lastMsg = tostring(Game.GetProperty("OO_LAST_ACTION_MSG") or "")
     local lastOk  = (Game.GetProperty("OO_LAST_ACTION_OK") or 0) == 1
+    local lastTurn = tonumber(Game.GetProperty("OO_LAST_ACTION_TURN") or -99) or -99
+    local curTurn = Game.GetCurrentGameTurn()
     if Controls.ActionFeedbackBox and Controls.ActionFeedbackLabel then
-        if lastMsg ~= "" then
+        if lastMsg ~= "" and (curTurn - lastTurn) <= 2 then
             Controls.ActionFeedbackBox:SetHide(false)
             Controls.ActionFeedbackLabel:SetText((lastOk and "[OK] " or "[!] ") .. lastMsg)
             pcall(function()
@@ -302,6 +342,19 @@ local function Refresh()
             end)
         else
             Controls.ActionFeedbackBox:SetHide(true)
+        end
+    end
+
+    -- Active Midgame Crisis Resolution Box (human Old Ones player)
+    local activeCrisis = tostring(Game.GetProperty("OO_ACTIVE_CRISIS") or "")
+    if Controls.CrisisActiveBox and Controls.CrisisActiveTitle then
+        if activeCrisis ~= "" and not awakened then
+            local cRow = GameInfo.OldOnes_Crises and GameInfo.OldOnes_Crises[activeCrisis]
+            local cName = (cRow and Locale.Lookup(cRow.Name)) or activeCrisis
+            Controls.CrisisActiveTitle:SetText("CRISIS: " .. cName)
+            Controls.CrisisActiveBox:SetHide(false)
+        else
+            Controls.CrisisActiveBox:SetHide(true)
         end
     end
 
@@ -353,6 +406,8 @@ local function Initialize()
     if Controls.OmenDismissBtn then Controls.OmenDismissBtn:RegisterCallback(Mouse.eLClick, OnDismissOmenClicked) end
     if Controls.TabActionsBtn then Controls.TabActionsBtn:RegisterCallback(Mouse.eLClick, OnTabActionsClicked) end
     if Controls.TabNetworkBtn then Controls.TabNetworkBtn:RegisterCallback(Mouse.eLClick, OnTabNetworkClicked) end
+    if Controls.CrisisSuppressBtn then Controls.CrisisSuppressBtn:RegisterCallback(Mouse.eLClick, function() OnCrisisChoice("SUPPRESS") end) end
+    if Controls.CrisisEscalateBtn then Controls.CrisisEscalateBtn:RegisterCallback(Mouse.eLClick, function() OnCrisisChoice("ESCALATE") end) end
     Controls.PingButton:RegisterCallback(Mouse.eLClick, OnPingClicked)
     Controls.InvestigateButton:RegisterCallback(Mouse.eLClick, OnInvestigateClicked)
     Controls.SanityPurgeButton:RegisterCallback(Mouse.eLClick, OnSanityPurgeClicked)

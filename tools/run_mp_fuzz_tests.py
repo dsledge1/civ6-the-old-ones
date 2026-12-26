@@ -203,19 +203,20 @@ function extractSnapshot(L) {
 }
 
 const PACKS = [
-  { lorePack: 'LORE_PACK_CTHULHU', leader: 'LEADER_OLDONES_CTHULHU', preps: ['PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DARK_RITUAL', 'PREP_CTHULHU_MARK_SITE'] },
-  { lorePack: 'LORE_PACK_NYARLATHOTEP', leader: 'LEADER_OLDONES_NYARLATHOTEP', preps: ['PREP_NYAR_CULTIST', 'PREP_NYAR_DARK_SERMON', 'PREP_NYAR_MARK_SITE'] },
-  { lorePack: 'LORE_PACK_HASTUR', leader: 'LEADER_OLDONES_HASTUR', preps: ['PREP_HAS_CULTIST', 'PREP_HAS_CARCOSA_HYMN', 'PREP_HAS_MARK_SITE'] },
-  { lorePack: 'LORE_PACK_YOG_SOTHOTH', leader: 'LEADER_OLDONES_YOG_SOTHOTH', preps: ['PREP_YOG_CULTIST', 'PREP_YOG_SILVER_KEY', 'PREP_YOG_MARK_GATE'] },
+  { lorePack: 'LORE_PACK_CTHULHU', leader: 'LEADER_OLDONES_CTHULHU', preps: ['PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DREAMS', 'PREP_CTHULHU_DEEP_ONE'] },
+  { lorePack: 'LORE_PACK_NYARLATHOTEP', leader: 'LEADER_OLDONES_NYARLATHOTEP', preps: ['PREP_NYAR_CULTIST', 'PREP_NYAR_DREAMS', 'PREP_NYAR_DEEP_ONE'] },
+  { lorePack: 'LORE_PACK_HASTUR', leader: 'LEADER_OLDONES_HASTUR', preps: ['PREP_HASTUR_CULTIST', 'PREP_HASTUR_DREAMS', 'PREP_HASTUR_DEEP_ONE'] },
+  { lorePack: 'LORE_PACK_YOG_SOTHOTH', leader: 'LEADER_OLDONES_YOG_SOTHOTH', preps: ['PREP_YOG_CULTIST', 'PREP_YOG_DREAMS', 'PREP_YOG_DEEP_ONE'] },
 ];
-let totalTurns = 0, totalReloads = 0, desyncs = 0, crisesResolved = 0;
+let totalTurns = 0, totalReloads = 0, desyncs = 0, crisesResolved = 0, totalPaidPreps = 0, humanRequests = 0;
 for (let c = 0; c < numCampaigns; c++) {
   const pk = PACKS[c % 4];
-  const oldOnesHuman = (c % 2 === 0);
-  const speedMult = (c % 4 < 2) ? 100 : 50;
+  const oldOnesHuman = (Math.floor(c / 4) % 2 === 0);
+  const speedMult = (Math.floor(c / 8) % 2 === 0) ? 100 : 50;
   const seed = 1000 + c * 37;
   const reloadTurn = 16 + (c % 12);
-  const secretCultist = (c % 2 === 1); const awakenTurn = (c % 4 === 3) ? 28 : 200; const opts = { lorePack: pk.lorePack, leader: pk.leader, oldOnesHuman, speedMult, seed, secretCultist, awakenTurn };
+  const secretCultist = (c % 2 === 1);
+  const awakenTurn = (Math.floor(c / 16) % 2 === 0) ? 28 : 200; const opts = { lorePack: pk.lorePack, leader: pk.leader, oldOnesHuman, speedMult, seed, secretCultist, awakenTurn };
   const vmA = resetVM(VM_A, opts);
   let vmB = resetVM(VM_B, opts);
   let fz = seed * 13 + 7;
@@ -226,7 +227,8 @@ for (let c = 0; c < numCampaigns; c++) {
     if (oldOnesHuman && fRand(3) === 0) {
       const prep = pk.preps[fRand(pk.preps.length)];
       const wx = 2 + fRand(3), wy = 2 + fRand(4);
-      const opCode = '__ENV.fire("OldOnes_DoPrep", 0, { PrepOptionType="' + prep + '", X=' + wx + ', Y=' + wy + ' }); return ""';
+      humanRequests++;
+      const opCode = '__ENV.fire("OldOnes_DoPrep", 0, { OptionType="' + prep + '", X=' + wx + ', Y=' + wy + ' }); return ""';
       callLua(vmA, opCode); callLua(vmB, opCode);
     }
     const acA = callLua(vmA, 'return tostring(Game.GetProperty("OO_ACTIVE_CRISIS") or "")');
@@ -240,6 +242,7 @@ for (let c = 0; c < numCampaigns; c++) {
       vmB = resetVM(VM_B_RELOAD, { ...opts, startTurn: t, snapshot: snap });
       totalReloads++;
     }
+    if (t === 45) totalPaidPreps += Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_PAID_PREPS") or 0)'));
     const hA = callLua(vmA, 'return __ENV.hash()');
     const hB = callLua(vmB, 'return __ENV.hash()');
     totalTurns++;
@@ -248,8 +251,8 @@ for (let c = 0; c < numCampaigns; c++) {
     }
   }
 }
-console.log(JSON.stringify({ numCampaigns, totalTurns, totalReloads, crisesResolved, desyncs }));
-process.exit(desyncs > 0 ? 1 : 0);
+console.log(JSON.stringify({ numCampaigns, totalTurns, totalReloads, humanRequests, totalPaidPreps, crisesResolved, desyncs }));
+process.exit((desyncs > 0 || totalPaidPreps <= 0) ? 1 : 0);
 """
 
 def main():
@@ -271,7 +274,7 @@ def main():
             f"MP FUZZ RESULT: PASS — {s['numCampaigns']} randomized campaigns "
             f"(40 Cthulhu + 40 Nyarlathotep + 40 Hastur + 40 Yog-Sothoth; Human + AI Boss; Secret Cultist + Endgame), "
             f"{s['totalTurns']} turn hashes checked, {s['totalReloads']} mid-game Save->Fresh-VM-Reloads, "
-            f"{s['crisesResolved']} crises resolved, {s['desyncs']} desyncs ({elapsed:.2f}s)"
+            f"{s['totalPaidPreps']}/{s['humanRequests']} paid preps, {s['crisesResolved']} crises resolved, {s['desyncs']} desyncs ({elapsed:.2f}s)"
         )
         return 0
     finally:

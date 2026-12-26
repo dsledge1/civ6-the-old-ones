@@ -91,6 +91,24 @@ def check_modinfo():
             bad(f"{f} used but not in <Files>"); missing_files.append(f)
     if not missing_files:
         ok(f"all {len(used | listed)} modinfo files exist and are listed in <Files>")
+    dup_found = False
+    artdef_in_db = False
+    for section in ("FrontEndActions", "InGameActions"):
+        sec = root.find(section)
+        if sec is None: continue
+        for act in sec:
+            seen = set()
+            for f in act.findall("File"):
+                rel = (f.text or "").strip()
+                if rel in seen:
+                    bad(f"duplicate entry '{rel}' in {section}/{act.tag}[id={act.attrib.get('id','')}]")
+                    dup_found = True
+                seen.add(rel)
+                if act.tag == "UpdateDatabase" and rel.endswith(".artdef"):
+                    bad(f"artdef '{rel}' mistakenly placed in UpdateDatabase")
+                    artdef_in_db = True
+    if not dup_found: ok("zero duplicate file entries across all modinfo Action groups")
+    if not artdef_in_db: ok("no .artdef files placed inside UpdateDatabase")
     ids = {c.get("id") for c in root.find("ActionCriteria")}
     for crit in [a.get("criteria") for s in ("FrontEndActions", "InGameActions") for a in root.find(s) if a.get("criteria")]:
         (ok if crit in ids else bad)(f"criteria '{crit}' defined")
@@ -305,5 +323,5 @@ if __name__ == "__main__":
     check_dds_and_icons()
     check_wav()
     check_v062_live_fixes()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.7.0)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.7.1)")
     sys.exit(1 if failures else 0)

@@ -522,9 +522,10 @@ do
     env.fire("OldOnes_Investigate", 1, { X = 6, Y = 2 })
     AssertEq(Game.GetProperty("OO_INF_1_1"), 0, "Investigate purges city influence to 0")
     Assert(pOO:GetProperty("OO_EXPOSURE") >= 10, "Investigate raises Exposure when cell found")
-    -- Re-infiltrate Player 1 capital and hold Concord for scaled turns (Online: 5 turns)
+    -- Re-infiltrate Player 1 capital and hold Concord in classic stealth mode (Family Crisis OFF, late game)
+    env.cfg.OLDONES_FAMILY_CRISIS = 0
     for _ = 1, 3 do env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_INFILTRATE", X = 5, Y = 2 }) end
-    for t = 2, 10 do env.stepTurn(t) end
+    for t = 60, 70 do env.stepTurn(t) end
     AssertEq(Game.GetProperty("OO_WINNER_PATH"), "CABAL", "Shadow Cabal victory triggers after Concord hold")
 end
 
@@ -546,8 +547,9 @@ do
     env.stepTurn(3)
     AssertEq(pOO:GetProperty("OO_CHANNEL_START"), 0, "Enemy unit interrupts Ritual channel")
     Assert(pOO:GetProperty("OO_DREAD") <= 800, "Dread halved on Ritual interruption")
-    -- Remove enemy, restore Dread, and hold channel to victory (Online: 4 turns)
+    -- Remove enemy, Awaken, restore Dread, and hold channel to victory (Online: 4 turns)
     UnitManager.Kill(enemy)
+    Game.SetProperty("OO_AWAKENED", 1)
     pOO:SetProperty("OO_DREAD", 1500)
     for t = 4, 10 do env.stepTurn(t) end
     AssertEq(Game.GetProperty("OO_WINNER_PATH"), "RITUAL", "Summoning Ritual victory triggers after uninterrupted channel")
@@ -566,12 +568,14 @@ do
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 2, Y = 2 })
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 4, Y = 4 })
     Assert(Game.GetProperty("OO_SUNKEN_CO2") >= 60, "Opening 2 Abyssal Rifts adds CO2 pressure")
-    -- Counterplay: human Player 1 seals rift at (2,2)
+    -- Counterplay: human Player 1 moves a defender unit near (2,2) and seals the rift
+    UnitManager.InitUnit(1, "UNIT_WARRIOR", 3, 2)
     env.fire("OldOnes_SealRift", 1, { X = 2, Y = 2 })
     Assert(pOO:GetProperty("OO_EXPOSURE") >= 12, "SealRift raises Exposure")
     -- Re-open rift at (2,2) and open 3rd rift at (3,5), accelerate CO2 past threshold, then hold 4 turns (Online)
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 2, Y = 2 })
     env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 3, Y = 5 })
+    Game.SetProperty("OO_AWAKENED", 1)
     Game.SetProperty("OO_SUNKEN_CO2", 6000)
     for t = 2, 8 do env.stepTurn(t) end
     AssertEq(Game.GetProperty("OO_WINNER_PATH"), "SUNKEN_AGE", "The Sunken Age victory triggers when flood >= 40% & >= 3 rifts held")
@@ -594,7 +598,8 @@ do
     env.fire("OldOnes_SanityPurge", 1, { X = 6, Y = 2 })
     AssertEq(Game.GetProperty("OO_MAD_1_1"), 10, "Sanity Purge reduces city Madness by 50 (60 -> 10)")
     Assert(pOO:GetProperty("OO_EXPOSURE") >= 8, "Sanity Purge raises Exposure")
-    -- Push >= 60% of all 8 cities (at least 5 cities) to 95 Madness and hold (Online: 5 turns)
+    -- Awaken and push >= 60% of all 8 cities (at least 5 cities) to 95 Madness and hold (Online: 5 turns)
+    Game.SetProperty("OO_AWAKENED", 1)
     for i = 1, 3 do
         Game.SetProperty("OO_MAD_" .. i .. "_1", 95)
         Game.SetProperty("OO_MAD_" .. i .. "_2", 95)
@@ -1032,6 +1037,8 @@ do
         ActionsTab = makeCtrl(), NetworkTab = makeCtrl(), ActionFeedbackBox = makeCtrl(),
         ActionFeedbackLabel = makeCtrl(), CrisisBannerLine = makeCtrl(),
         SwayListText = makeCtrl(), ReactionsText = makeCtrl(),
+        CrisisActiveBox = makeCtrl(), CrisisActiveTitle = makeCtrl(),
+        CrisisSuppressBtn = makeCtrl(), CrisisEscalateBtn = makeCtrl(),
     }
     Game.GetLocalPlayer = function() return 0 end
     _G.Locale = { Lookup = function(s) return tostring(s or "") end }
@@ -1132,6 +1139,91 @@ do
     AssertEq(Game.GetProperty("OO_REACT_DONE_COALITION_PACT"), 1, "Emergency Coalition Pact triggers at Crisis Stage II+")
     for turn = 17, 26 do env.stepTurn(turn) end
     AssertEq(Game.GetProperty("OO_CRISIS_STAGE"), 3, "Crisis escalates to Stage III (The Convergence)")
+end
+
+
+-- =====================================================================================
+-- TEST 20: Astra PR #2 Technical Review Regression Suite (All P0, P1, Balance & API Fixes)
+-- =====================================================================================
+TLog("[Suite 20] Astra PR #2 Review Regressions (Banishment, R'lyeh Atomicity, R12, Balance Repros, Crisis Sway, Defender Counterplay)")
+do
+    -- 20a. Repro #1: Turn-50 pre-Awakening Dreaming rush blocked by Family Crisis preset (grants +40 Dread Invasion Bonus instead!)
+    local env1 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_WHISPERS", 80)
+    for _, y in ipairs({2, 4, 6}) do UnitManager.InitUnit(0, "UNIT_OLDONES_CULTIST", 5, y) end
+    for turn = 2, 60 do
+        env1.stepTurn(turn)
+        if turn >= 10 and (turn % 2) == 0 then
+            local ys = {2, 4, 6}
+            env1.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_DREAM_WEAVE", X = 5, Y = ys[((turn / 2) % 3) + 1] })
+        end
+    end
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "Family Crisis preset blocks Turn-50 pre-Awakening Dreaming win")
+    AssertEq(Game.GetProperty("OO_MILESTONE_DREAMING"), 1, "Pre-Awakening Dreaming milestone converted into Awakening Invasion Bonus")
+
+    -- 20b. Repro #2: Turn-227 zero-action passive win is IMPOSSIBLE!
+    local env2 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    for turn = 2, 235 do env2.stepTurn(turn) end
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "Taking zero player actions through T235 NEVER triggers an Old Ones victory")
+
+    -- 20c. Repro #3 & P0 #1: Defeating/banishing Cthulhu post-Awakening sets OO_BANISHED=1 and NEVER requests victory!
+    local env3 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_PAID_PREPS", 5)
+    OldOnes_Gameplay.DoAwaken("banish test")
+    Players[0]._units = {}
+    Players[0]._cities = {}
+    Players[0]._alive = false
+    for turn = 2, 35 do env3.stepTurn(turn) end
+    AssertEq(Game.GetProperty("OO_BANISHED"), 1, "Eliminating Cthulhu post-Awakening persists OO_BANISHED = 1")
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "Banished Cthulhu NEVER triggers victory even 30+ turns later")
+
+    -- 20d. P0 #2: Failed R'lyeh city creation rolls back P_AWAKENED instead of leaving 0 cities & awakened=1
+    local env4 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local origGetCities = Players[0].GetCities
+    Players[0].GetCities = function(self)
+        local c = origGetCities(self)
+        c.Create = function() error("injected city create failure") end
+        return c
+    end
+    OldOnes_Gameplay.DoAwaken("injected failure")
+    AssertEq(Game.GetProperty("OO_AWAKENED") or 0, 0, "Failed R'lyeh founding rolls back OO_AWAKENED = 0 cleanly")
+    AssertEq(Game.GetProperty("OO_AWAKEN_STEP_RAISED") or 0, 0, "OO_AWAKEN_STEP_RAISED remains 0 until city exists")
+    Players[0].GetCities = origGetCities
+    OldOnes_Gameplay.DoAwaken("clean retry")
+    AssertEq(Game.GetProperty("OO_AWAKENED"), 1, "Retry after failure cleanly awakens Cthulhu")
+    Assert(Players[0]:GetCities():GetCount() >= 1, "R'lyeh capital exists after clean Awakening retry")
+
+    -- 20e. P0 #3: R12 Domination does NOT fire prematurely when P1 holds eliminated P3's capital while P2 still holds its own!
+    local env5 = BuildMockEnv({ numOtherMajors = 3, quietLogs = true })
+    env5.cfg.OLDONES_R12_MITIGATION = 1
+    Players[3]._alive = false
+    Players[1]._cities[3] = table.remove(Players[3]._cities, 1)
+    env5.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "R12 does NOT award premature Domination while P2 still holds its capital")
+
+    -- 20f. P1 #6: Crisis addLeaderSway writes to boss player so ComputeSway() reflects the +15 reward!
+    local env6 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local swBefore = OldOnes_Gameplay.ComputeSway(1)
+    Game.SetProperty("OO_ACTIVE_CRISIS", "CRISIS_HIDDEN_CHOIR_SCHISM")
+    env6.fire("OldOnes_ResolveCrisis", 0, { CrisisType = "CRISIS_HIDDEN_CHOIR_SCHISM", Choice = "ESCALATE" })
+    Assert(OldOnes_Gameplay.ComputeSway(1) > swBefore, "Crisis ESCALATE leader Sway reward increases ComputeSway(1)")
+
+    -- 20g. P1 #7: Clean-city Sanity Purge charges 0 Gold, and remote SealRift without nearby unit is rejected!
+    local gBefore = Players[1]:GetTreasury():GetGoldBalance()
+    env6.fire("OldOnes_SanityPurge", 1, { X = 6, Y = 2 })
+    AssertEq(Players[1]:GetTreasury():GetGoldBalance(), gBefore, "Clean-city Sanity Purge rejects without spending Gold")
+    Game.SetProperty("OO_RIFTS", "1")
+    env6.fire("OldOnes_SealRift", 1, { X = 1, Y = 0 })
+    AssertEq(Game.GetProperty("OO_RIFTS"), "1", "Remote SealRift without nearby defender unit/city is rejected")
+
+    -- 20h. API fix: Lua boolean false in GameConfiguration actually disables Dreaming & Endgame Collapse!
+    local env7 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    env7.cfg.OLDONES_PATH_DREAMING = false
+    env7.cfg.OLDONES_ENDGAME_COLLAPSE = false
+    AssertEq(GameConfiguration.GetValue("OLDONES_PATH_DREAMING"), false, "Boolean false config preserved")
+    OldOnes_Gameplay.DoAwaken("bool test")
+    env7.stepTurn(201)
+    AssertEq(Game.GetProperty("OO_COALITION_ACTIVE") or 0, 0, "OLDONES_ENDGAME_COLLAPSE=false cleanly disables Endgame Collapse")
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))

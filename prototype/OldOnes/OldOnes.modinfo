@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Old Ones (v0.5.1 live-fix: FrontEnd DDS imports, LoadOrder SQL split, 3 Lore Packs, Crises). -->
-<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="6">
+<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="7">
   <Properties>
     <Name>The Old Ones (v0.6 prototype)</Name>
     <Teaser>Play or fight a hidden Elder God (Cthulhu, Nyarlathotep, or Hastur) across 5 win paths.</Teaser>
@@ -91,8 +91,7 @@
       </Properties>
       <File>Data/OldOnes_Civ.sql</File>
       <File>Data/OldOnes_Promotions.sql</File>
-      <File>Data/OldOnes_Promotions.sql</File>
-    <File>Data/OldOnes_Units.sql</File>
+      <File>Data/OldOnes_Units.sql</File>
     </UpdateDatabase>
     <UpdateDatabase id="OldOnes_LorePacks">
       <Properties>
@@ -102,12 +101,6 @@
       <File>Data/LorePack_Nyarlathotep.sql</File>
       <File>Data/LorePack_Hastur.sql</File>
       <File>Data/OldOnes_Crises.sql</File>
-    <File>Data/LorePack_YogSothoth.sql</File>
-    <File>Data/OldOnes_Governors.sql</File>
-    <File>Data/OldOnes_Arcana.sql</File>
-    <File>Data/OldOnes_SecretCultist.sql</File>
-    <File>Data/OldOnes_Endgame.sql</File>
-    <File>ArtDefs/FallbackLeaders.artdef</File>
       <File>Data/LorePack_YogSothoth.sql</File>
       <File>Data/OldOnes_Governors.sql</File>
       <File>Data/OldOnes_Arcana.sql</File>
@@ -134,11 +127,10 @@
       <File>Text/OldOnes_Text.xml</File>
     </UpdateText>
     <ImportFiles id="OldOnes_Imports">
+      <File>ArtDefs/FallbackLeaders.artdef</File>
       <File>Scripts/OldOnes_Omens.lua</File>
       <File>Scripts/OldOnes_AIBoss.lua</File>
       <File>Scripts/OldOnes_Crises.lua</File>
-    <File>Scripts/OldOnes_SecretCultist.lua</File>
-    <File>Scripts/OldOnes_Endgame.lua</File>
       <File>Scripts/OldOnes_SecretCultist.lua</File>
       <File>Scripts/OldOnes_Endgame.lua</File>
       <File>UI/OldOnes_PrepPanel.lua</File>
@@ -184,22 +176,6 @@
     <File>Art/Overlays/OldOnes_Fallback_Nyarlathotep.dds</File>
     <File>Art/Overlays/OldOnes_Fallback_Hastur.dds</File>
     <File>Art/Overlays/OldOnes_Fallback_YogSothoth.dds</File>
-      <File>Art/Overlays/OldOnes_Loading_Cthulhu.dds</File>
-      <File>Art/Overlays/OldOnes_Loading_Nyarlathotep.dds</File>
-      <File>Art/Overlays/OldOnes_Loading_Hastur.dds</File>
-      <File>Art/Overlays/OldOnes_Loading_YogSothoth.dds</File>
-      <File>Art/Overlays/OldOnes_Fallback_Cthulhu.dds</File>
-      <File>Art/Overlays/OldOnes_Fallback_Nyarlathotep.dds</File>
-      <File>Art/Overlays/OldOnes_Fallback_Hastur.dds</File>
-      <File>Art/Overlays/OldOnes_Fallback_YogSothoth.dds</File>
-      <File>Art/Overlays/OldOnes_Loading_Cthulhu.dds</File>
-      <File>Art/Overlays/OldOnes_Loading_Nyarlathotep.dds</File>
-      <File>Art/Overlays/OldOnes_Loading_Hastur.dds</File>
-      <File>Art/Overlays/OldOnes_Loading_YogSothoth.dds</File>
-      <File>Art/Overlays/OldOnes_Fallback_Cthulhu.dds</File>
-      <File>Art/Overlays/OldOnes_Fallback_Nyarlathotep.dds</File>
-      <File>Art/Overlays/OldOnes_Fallback_Hastur.dds</File>
-      <File>Art/Overlays/OldOnes_Fallback_YogSothoth.dds</File>
       <File>Art/Overlays/OldOnes_Overlay_T1_Whispers.dds</File>
       <File>Art/Overlays/OldOnes_Overlay_T2_Portents.dds</File>
       <File>Art/Overlays/OldOnes_Overlay_T3_Ruptures.dds</File>

@@ -15,6 +15,7 @@ FENGARI = os.path.join(REPO, ".cache", "luatools", "node_modules", "fengari")
 GAMEPLAY_SQL = [
     "Data/OldOnes_LorePackSchema.sql",
     "Data/OldOnes_Civ.sql",
+    "Data/OldOnes_Promotions.sql",
     "Data/OldOnes_Units.sql",
     "Data/LorePack_Cthulhu.sql",
     "Data/LorePack_Nyarlathotep.sql",
