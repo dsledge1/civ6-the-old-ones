@@ -94,7 +94,7 @@ local function CfgNumber(key, default)
     return default
 end
 
-local function IsBanished() return (tonumber(Game.GetProperty("OO_BANISHED")) or 0) == 1 end
+local function IsBanished() return (Game.GetProperty("OO_BANISHED") or 0) == 1 end
 
 local function CheckBossBanished()
     if g_OldOnesID < 0 then return false end
@@ -106,7 +106,7 @@ local function CheckBossBanished()
         Log("=== THE OLD ONES HAVE BEEN BANISHED! Supernatural crisis ended. ===")
         return true
     end
-    if (tonumber(Game.GetProperty(P_AWAKENED)) or 0) == 1 then
+    if (Game.GetProperty(P_AWAKENED) or 0) == 1 then
         local cities = pPlayer:GetCities():GetCount()
         local units = 0
         for _ in pPlayer:GetUnits():Members() do units = units + 1 end
@@ -403,6 +403,83 @@ local function RestoreHiddenPreAwakeningUnits(pPlayer)
     end)
 end
 
+local function IsAtWarSafe(pDiplo, i)
+    if pDiplo == nil or pDiplo.IsAtWarWith == nil then return nil end
+    local ok, w = pcall(function() return pDiplo:IsAtWarWith(i) end)
+    if not ok then return nil end
+    return w and true or false
+end
+
+-- Pre-Awakening the Old Ones must stay out of war. Any war (declared by either side) is ended.
+function EnforcePreAwakeningPeace(pPlayer)
+    if IsAwakened() or pPlayer == nil then return end
+    local okD, pDiplo = pcall(function() return pPlayer:GetDiplomacy() end)
+    if not okD or pDiplo == nil then return end
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
+            local atWar = IsAtWarSafe(pDiplo, i)
+            if atWar == true then
+                pcall(function() pDiplo:MakePeaceWith(i, true) end)
+                pcall(function()
+                    local od = p:GetDiplomacy()
+                    if od ~= nil and od.MakePeaceWith ~= nil then od:MakePeaceWith(g_OldOnesID, true) end
+                end)
+                Log("PRE-AWAKENING PEACE: ended war with player " .. tostring(i))
+            end
+        end
+    end
+end
+
+local function OnDiplomacyDeclareWarPreAwakening(player1ID, player2ID)
+    if g_OldOnesID < 0 or IsAwakened() then return end
+    if player1ID == g_OldOnesID or player2ID == g_OldOnesID then
+        EnforcePreAwakeningPeace(Players[g_OldOnesID])
+    end
+end
+
+-- ---------- scouting (Network & Sway hides unscouted rivals pre-Awakening) ----------
+local SCOUT_RANGE = 4
+local function MarkScoutedRivals()
+    local pOO = Players[g_OldOnesID]
+    if pOO == nil then return end
+    local awakened = IsAwakened()
+    local units = {}
+    if not awakened then
+        for _, u in pOO:GetUnits():Members() do table.insert(units, u) end
+    end
+    local vis = nil
+    pcall(function() if PlayersVisibility ~= nil then vis = PlayersVisibility[g_OldOnesID] end end)
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsMajor() then
+            local key = "OO_SCOUTED_" .. i
+            if awakened then
+                if p:IsAlive() then Game.SetProperty(key, 1) end
+            elseif GNum(key) ~= 1 then
+                local found = false
+                local targets = {}
+                for _, c in p:GetCities():Members() do table.insert(targets, { x = c:GetX(), y = c:GetY() }) end
+                for _, u in p:GetUnits():Members() do table.insert(targets, { x = u:GetX(), y = u:GetY() }) end
+                for _, t in ipairs(targets) do
+                    for _, u in ipairs(units) do
+                        if Map.GetPlotDistance(u:GetX(), u:GetY(), t.x, t.y) <= SCOUT_RANGE then found = true; break end
+                    end
+                    if not found and vis ~= nil and vis.IsVisible ~= nil then
+                        local okV, v = pcall(function() return vis:IsVisible(t.x, t.y) end)
+                        if okV and v then found = true end
+                    end
+                    if found then break end
+                end
+                if found then
+                    Game.SetProperty(key, 1)
+                    Log("SCOUTED rival player " .. tostring(i))
+                end
+            end
+        end
+    end
+end
+
 local function AuditIsolation()
     if IsAwakened() then return end
     local pPlayer = Players[g_OldOnesID]
@@ -410,6 +487,7 @@ local function AuditIsolation()
     StripPreAwakeningEnvoys(pPlayer)
     RestoreHiddenPreAwakeningUnits(pPlayer)
     local pDiplo = pPlayer:GetDiplomacy()
+    EnforcePreAwakeningPeace(pPlayer)
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
         if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
@@ -549,10 +627,15 @@ local function PublishNetworkSummary()
     Game.SetProperty("OO_NET_ALIGNED_CIVS", alignedCivs)
     Game.SetProperty("OO_NET_TOTAL_CIVS", totalCivs)
     -- Per-civ live Shadow Network & Sway breakdown for PrepPanel [Network & Sway] tab
+    MarkScoutedRivals()
     local parts = {}
+    local unscouted = 0
+    local hideUnscouted = not IsAwakened()
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
-        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
+        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() and hideUnscouted and GNum("OO_SCOUTED_" .. i) ~= 1 then
+            unscouted = unscouted + 1
+        elseif i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
             local sw = ComputeSway(i)
             local cInf, cTot, cMadSum = 0, 0, 0
             for _, city in p:GetCities():Members() do
@@ -578,7 +661,11 @@ local function PublishNetworkSummary()
             table.insert(parts, lName .. ": Sway " .. tostring(sw) .. "%" .. tag .. " | Inf " .. tostring(cInf) .. "/" .. tostring(cTot) .. " | Mad " .. tostring(avgM) .. "%")
         end
     end
+    if unscouted > 0 then
+        table.insert(parts, "+ " .. tostring(unscouted) .. " unexplored realm" .. (unscouted == 1 and "" or "s") .. " remain (scout with Deep Ones/Cultists)")
+    end
     Game.SetProperty("OO_SWAY_SUMMARY", table.concat(parts, "[NEWLINE]"))
+    Game.SetProperty("OO_NET_UNSCOUTED_CIVS", unscouted)
     local rCoords = {}
     for _, idx in ipairs(SplitRifts()) do
         local rp = Map.GetPlotByIndex(idx)
@@ -2182,6 +2269,7 @@ local function Initialize()
     GameEvents.OldOnes_UnmaskVote.Add(OnUnmaskVote)
     GameEvents.OldOnes_CleanseWonder.Add(OnCleanseWonder)
     if Events ~= nil and Events.DiplomacyMeet ~= nil then Events.DiplomacyMeet.Add(OnDiplomacyMeetPreAwakening) end
+    if Events ~= nil and Events.DiplomacyDeclareWar ~= nil then Events.DiplomacyDeclareWar.Add(OnDiplomacyDeclareWarPreAwakening) end
     if Events ~= nil and Events.UnitDamageChanged ~= nil then Events.UnitDamageChanged.Add(OnUnitDamagePreAwakening) end
     if CfgNumber("OLDONES_SECRET_CULTIST_MODE", 0) ~= 0 and OldOnes_SecretCultist ~= nil then
         OldOnes_SecretCultist.AssignTraitor(g_OldOnesID, MAX_PLAYER_SLOTS)

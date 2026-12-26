@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Old Ones (v0.5.1 live-fix: FrontEnd DDS imports, LoadOrder SQL split, 3 Lore Packs, Crises). -->
-<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="8">
+<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="9">
   <Properties>
     <Name>The Old Ones (v0.6 prototype)</Name>
     <Teaser>Play or fight a hidden Elder God (Cthulhu, Nyarlathotep, or Hastur) across 5 win paths.</Teaser>

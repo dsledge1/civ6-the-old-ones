@@ -21,8 +21,8 @@ INSERT INTO Tags (Tag, Vocabulary) VALUES
 INSERT INTO Units (UnitType, Name, Description, BaseSightRange, BaseMoves, Combat, Domain, FormationClass, Cost, FoundCity, CanCapture, CanTrain, ZoneOfControl, CanEarnExperience) VALUES
  ('UNIT_OLDONES_LAIR', 'LOC_UNIT_OLDONES_LAIR_NAME', 'LOC_UNIT_OLDONES_LAIR_DESCRIPTION', 2, 0, 0, 'DOMAIN_SEA', 'FORMATION_CLASS_CIVILIAN', 1, 1, 0, 0, 0, 0);
 
-INSERT INTO Units (UnitType, Name, Description, BaseSightRange, BaseMoves, Combat, Domain, FormationClass, Cost, PromotionClass, CanTrain, TraitType, ZoneOfControl) VALUES
- ('UNIT_OLDONES_DEEP_ONE', 'LOC_UNIT_OLDONES_DEEP_ONE_NAME', 'LOC_UNIT_OLDONES_DEEP_ONE_DESCRIPTION', 2, 3, 25, 'DOMAIN_LAND', 'FORMATION_CLASS_LAND_COMBAT', 60, 'PROMOTION_CLASS_OLDONES_DEEP', 0, 'TRAIT_CIVILIZATION_OLDONES_UNITS', 0);
+INSERT INTO Units (UnitType, Name, Description, BaseSightRange, BaseMoves, Combat, Domain, FormationClass, Cost, PromotionClass, CanTrain, TraitType, ZoneOfControl, CanCapture) VALUES
+ ('UNIT_OLDONES_DEEP_ONE', 'LOC_UNIT_OLDONES_DEEP_ONE_NAME', 'LOC_UNIT_OLDONES_DEEP_ONE_DESCRIPTION', 2, 3, 25, 'DOMAIN_LAND', 'FORMATION_CLASS_LAND_COMBAT', 60, 'PROMOTION_CLASS_OLDONES_DEEP', 0, 'TRAIT_CIVILIZATION_OLDONES_UNITS', 0, 0);
 
 INSERT INTO Units (UnitType, Name, Description, BaseSightRange, BaseMoves, Domain, FormationClass, Cost, CanCapture, CanTrain, TraitType) VALUES
  ('UNIT_OLDONES_CULTIST', 'LOC_UNIT_OLDONES_CULTIST_NAME', 'LOC_UNIT_OLDONES_CULTIST_DESCRIPTION', 2, 3, 'DOMAIN_LAND', 'FORMATION_CLASS_CIVILIAN', 40, 0, 0, 'TRAIT_CIVILIZATION_OLDONES_UNITS');

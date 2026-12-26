@@ -12,7 +12,7 @@ Checks:
   7. Visual assets: OldOnes_Icons.xml atlas refs + all 37 .dds files (valid DDS header, 32-bit BGRA, exact byte size).
   8. Audio assets: all 8 .wav files (44.1 kHz, 16-bit PCM, non-silent, no clipping).
 """
-import math, os, re, sqlite3, struct, subprocess, sys, urllib.request, wave
+import glob, math, os, re, sqlite3, struct, subprocess, sys, urllib.request, wave
 import xml.etree.ElementTree as ET
 import numpy as np
 
@@ -246,6 +246,39 @@ def check_loc():
     else:
         ok(f"{len(used)} tags used, all defined ({len(defined)} total in Text XML)")
 
+def check_zero_return_tonumber():
+    print("[6b] Lua 5.1 zero-return GetProperty guard")
+    import re as _re
+    bad_hits = []
+    files = sorted(glob.glob(os.path.join(MOD, "Scripts", "*.lua")) + glob.glob(os.path.join(MOD, "UI", "*.lua")))
+    pat = _re.compile(r"tonumber\(\s*[A-Za-z_][A-Za-z0-9_.:]*[:.]GetProperty\s*\(")
+    for fp_ in files:
+        for ln, line in enumerate(open(fp_, encoding="utf-8").read().splitlines(), 1):
+            code = line.split("--", 1)[0]
+            m = pat.search(code)
+            if m:
+                # find matching close paren of tonumber(
+                start = code.index("tonumber(", m.start())
+                depth, j = 0, start + len("tonumber")
+                end = None
+                while j < len(code):
+                    if code[j] == "(": depth += 1
+                    elif code[j] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            end = j
+                            break
+                    j += 1
+                inner = code[start + len("tonumber("):end] if end is not None else code[start:]
+                if " or " not in inner:
+                    bad_hits.append(f"{os.path.relpath(fp_, MOD)}:{ln}")
+    if bad_hits:
+        for h in bad_hits:
+            bad(f"tonumber(GetProperty(...)) without 'or' default (crashes on Civ VI zero-return): {h}")
+    else:
+        ok(f"no raw tonumber(GetProperty(...)) without 'or' default across {len(files)} Lua files")
+
+
 def check_dds_and_icons():
     print("[7] DDS visual assets & OldOnes_Icons.xml")
     icons_root = ET.parse(os.path.join(MOD, "Data", "OldOnes_Icons.xml")).getroot()
@@ -323,5 +356,6 @@ if __name__ == "__main__":
     check_dds_and_icons()
     check_wav()
     check_v062_live_fixes()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.7.2)")
+    check_zero_return_tonumber()
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.7.3)")
     sys.exit(1 if failures else 0)

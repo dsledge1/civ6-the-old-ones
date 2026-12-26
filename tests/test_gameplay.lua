@@ -226,7 +226,7 @@ local function BuildMockEnv(opts)
             IsMajor = function(s) return s._major end,
             IsHuman = function(s) return s._human end,
             GetStartingPlot = function() return MapMock.GetPlot(startX, startY) end,
-            GetProperty = function(_, k) return props[k] end,
+            GetProperty = function(_, k) local v = props[k]; if v == nil then return end; return v end, -- Civ VI Lua 5.1: unset key returns ZERO values
             SetProperty = function(_, k, v) props[k] = v end,
             GetUnits = function()
                 return {
@@ -265,6 +265,8 @@ local function BuildMockEnv(opts)
                     HasMet = function(_, o) return met[o] == true end,
                     SetHasMet = function(_, o) met[o] = true end,
                     DeclareWarOn = function(_, o) wars[o] = true end,
+                    IsAtWarWith = function(_, o) return wars[o] == true end,
+                    MakePeaceWith = function(_, o) wars[o] = nil end,
                     NeverMakePeaceWith = function(_, o) neverPeace[o] = true end,
                 }
             end,
@@ -310,7 +312,7 @@ local function BuildMockEnv(opts)
 
     local GameMock = {
         GetCurrentGameTurn = function() return curTurn end,
-        GetProperty = function(k) return gameProps[k] end,
+        GetProperty = function(k) local v = gameProps[k]; if v == nil then return end; return v end, -- zero-return when unset
         SetProperty = function(k, v) gameProps[k] = v end,
         GetRandNum = function(n, _) return NextRand(n) end,
         SetWinningTeam = function(team, vIdx) table.insert(winningCalls, { team = team, vIdx = vIdx }) end,
@@ -1378,6 +1380,51 @@ do
     end
     AssertEq(Game.GetProperty("OO_RESPONSE_WINDOW_LEFT"), 0, "Response window expired")
     AssertEq(Game.GetProperty("OO_WINNER_PATH"), "DREAMING", "Non-Conquest victory allowed after the response window expires")
+end
+
+
+-- =====================================================================================
+-- TEST 22: v0.7.3 live playtest fixes (zero-return GetProperty crash, scouting, pre-Awakening peace)
+-- =====================================================================================
+TLog("[Suite 22] v0.7.3 Live Playtest Fixes (Lua 5.1 zero-return crash, Scouting, Pre-Awakening Peace)")
+do
+    -- 22a. Unset property returns zero values (like Civ VI); turn ticks must still grant Whispers & Dread
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    AssertEq(select("#", Game.GetProperty("OO_NEVER_SET_KEY")), 0, "Mock Game.GetProperty returns zero values for unset keys")
+    AssertEq(select("#", Players[0]:GetProperty("OO_NEVER_SET_KEY")), 0, "Mock Player:GetProperty returns zero values for unset keys")
+    for turn = 2, 12 do env.stepTurn(turn) end
+    Assert((Players[0]:GetProperty("OO_WHISPERS") or 0) > 0, "Whispers accrue over turns 2-12 with zero-return unset properties")
+    Assert((Players[0]:GetProperty("OO_DREAD") or 0) > 0, "Dread accrues over turns 2-12 with zero-return unset properties")
+
+    -- 22b. Network & Sway hides unscouted rivals until an Old Ones unit comes within 4 tiles
+    local envb = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    -- Test map is tiny: park Old Ones units in the far corner (0,11) so no rival starts within 4 tiles
+    for _, u in ipairs(Players[0]._units) do u._x, u._y = 0, 11 end
+    for i = 1, 4 do Game.SetProperty("OO_SCOUTED_" .. i, 0) end -- clear scouting recorded at load on the tiny test map
+    envb.stepTurn(2)
+    local summary = tostring(Game.GetProperty("OO_SWAY_SUMMARY") or "")
+    AssertEq(Game.GetProperty("OO_NET_UNSCOUTED_CIVS"), 4, "All 4 rivals unscouted at start")
+    Assert(string.find(summary, "unexplored realm", 1, true) ~= nil, "Summary lists unexplored realms")
+    Assert(string.find(summary, "Sway", 1, true) == nil, "No rival Sway stats shown before scouting")
+    -- Move/spawn an Old Ones unit within 4 tiles of Player 1's capital (6,2)
+    UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 4, 0)
+    envb.stepTurn(3)
+    AssertEq(Game.GetProperty("OO_SCOUTED_1"), 1, "Rival 1 scouted when an Old Ones unit is within 4 tiles")
+    local unscoutedAfter = Game.GetProperty("OO_NET_UNSCOUTED_CIVS")
+    Assert(unscoutedAfter >= 1 and unscoutedAfter < 4, "Scouting reveals nearby rival(s) while distant realms stay hidden")
+    summary = tostring(Game.GetProperty("OO_SWAY_SUMMARY") or "")
+    Assert(string.find(summary, "Sway", 1, true) ~= nil, "Scouted rival shows Sway stats")
+    for _, u in ipairs(Players[0]._units) do u._x, u._y = 3, 5 end
+    OldOnes_Gameplay.DoAwaken("scout reveal")
+    AssertEq(Game.GetProperty("OO_AWAKENED"), 1, "Awakening succeeded in scouting test")
+    envb.stepTurn(4)
+    AssertEq(Game.GetProperty("OO_NET_UNSCOUTED_CIVS"), 0, "Awakening reveals all living rivals")
+
+    -- 22c. Pre-Awakening war with a major civ is ended
+    local envc = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]._wars[1] = true
+    envc.stepTurn(2)
+    AssertEq(Players[0]._wars[1] == true, false, "Pre-Awakening war against Rome-like rival is ended by peace enforcement")
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
