@@ -76,6 +76,7 @@
           <Label ID="CrisisBannerLine" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="288"/>
           <Label ID="WinStatus" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="288"/>
           <Stack ID="OptionStack" Anchor="C,T" StackGrowth="Bottom" Padding="2"/>
+          <GridButton ID="EnthrallMortalButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_ENTHRALL_BUTTON" Hidden="1"/>
 
           <!-- Human Counterplay Buttons (non-Old-Ones players) -->
           <GridButton ID="InvestigateButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_INVESTIGATE_BUTTON"/>

@@ -66,7 +66,7 @@ const LUA_HARNESS = [
 '  gi.OldOnes_SecretCultistOps = MakeTable(__SQL_DATA.OldOnes_SecretCultistOps, "OpType")',
 '  gi.OldOnes_EndgameStages = MakeTable(__SQL_DATA.OldOnes_EndgameStages, "StageLevel")',
 '  gi.OldOnes_MapMutations = MakeTable(__SQL_DATA.OldOnes_MapMutations, "MutationType")',
-'  gi.Units = MakeTable(__SQL_DATA.Units, "UnitType")',
+'  local uList = {}; for i, r in ipairs(__SQL_DATA.Units) do uList[i] = r end; table.insert(uList, { UnitType="UNIT_SCOUT", Combat=10, PromotionClass="PROMOTION_CLASS_RECON" }); gi.Units = MakeTable(uList, "UnitType")',
 '  gi.Victories = MakeTable(__SQL_DATA.Victories, "VictoryType")',
 '  gi.Terrains = MakeTable({ { TerrainType="TERRAIN_OCEAN" }, { TerrainType="TERRAIN_COAST" }, { TerrainType="TERRAIN_GRASS" }, { TerrainType="TERRAIN_DESERT" }, { TerrainType="TERRAIN_PLAINS" } }, "TerrainType")',
 '  gi.Features = MakeTable({ { FeatureType="FEATURE_VOLCANO", NaturalWonder=false } }, "FeatureType")',
@@ -134,7 +134,7 @@ const LUA_HARNESS = [
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -183,7 +183,7 @@ const VMA = initVM(), VMB = initVM();
 const PREPS = ['PREP_CTHULHU_DREAMS', 'PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DEEP_ONE', 'PREP_CTHULHU_MARK_SITE', 'PREP_CTHULHU_ABYSSAL_RIFT'];
 const stats = {
   campaigns: 0, pairedChecked: 0, desyncs: 0, crashes: 0, zeroActionWins: 0, responseWindowViolations: 0,
-  stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0,
+  stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0, totalEnthralls: 0, catastropheFired: 0, elderSignBanishments: 0,
   winsByPath: {}, cohorts: {}, dreadSum: 0, exposureSum: 0
 };
 
@@ -205,6 +205,10 @@ for (let i = 0; i < count; i++) {
   try {
     resetVM(VMA, opts);
     if (checkPair) { resetVM(VMB, opts); stats.pairedChecked++; }
+    if (cohortIdx !== 3 && opts.oldOnesHuman) {
+      const setupOp = 'UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 5, 2); UnitManager.InitUnit(1, "UNIT_SCOUT", 6, 2); return ""';
+      evalLua(VMA, setupOp); if (checkPair) evalLua(VMB, setupOp);
+    }
     let fz = opts.seed * 31 + 9;
     const fRand = (m) => { fz = (fz * 1664525 + 1013904223) >>> 0; return fz % m; };
     for (let t = 2; t <= endTurn; t++) {
@@ -216,9 +220,17 @@ for (let i = 0; i < count; i++) {
           const op = '__ENV.fire("OldOnes_DoPrep", 0, { OptionType="' + p + '", X=2, Y=2 }); return ""';
           evalLua(VMA, op); if (checkPair) evalLua(VMB, op);
         }
+        if (opts.oldOnesHuman && t === 12) {
+          const eOp = '__ENV.fire("OldOnes_EnthrallMortal", 0, { X=5, Y=2 }); return ""';
+          evalLua(VMA, eOp); if (checkPair) evalLua(VMB, eOp);
+        }
         if (t >= opts.awakenTurn && (t % 4) === 0) {
           const op = '__ENV.fire("OldOnes_ChannelCounterRitual", 1, {}); return ""';
           evalLua(VMA, op); if (checkPair) evalLua(VMB, op);
+          if (cohortIdx === 0 && (t % 8) === 0) {
+            const op2 = '__ENV.fire("OldOnes_ChannelCounterRitual", 2, {}); return ""';
+            evalLua(VMA, op2); if (checkPair) evalLua(VMB, op2);
+          }
         }
       }
       if (opts.familyCrisis === 1) {
@@ -239,6 +251,9 @@ for (let i = 0; i < count; i++) {
     stats.totalWorldReactions += Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_REACT_COUNT") or 0)'));
     stats.totalCoalitionCasts += Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_COALITION_CASTS") or 0)'));
     stats.totalPaidPreps += Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_PAID_PREPS") or 0)'));
+    stats.totalEnthralls += Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_ENTHRALL_COUNT") or 0)'));
+    if (Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_CATASTROPHE_DONE") or 0)')) === 1) stats.catastropheFired++;
+    if (Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_ELDER_SIGN_BANISHED") or 0)')) === 1) stats.elderSignBanishments++;
     stats.dreadSum += Number(evalLua(VMA, 'return tostring(Players[0]:GetProperty("OO_DREAD") or 0)'));
     stats.exposureSum += Number(evalLua(VMA, 'return tostring(Players[0]:GetProperty("OO_EXPOSURE") or 0)'));
     stats.campaigns++;
@@ -279,6 +294,9 @@ def main():
             "totalWorldReactions": sum(r["totalWorldReactions"] for r in results),
             "totalCoalitionCasts": sum(r["totalCoalitionCasts"] for r in results),
             "totalPaidPreps": sum(r["totalPaidPreps"] for r in results),
+            "totalEnthralls": sum(r["totalEnthralls"] for r in results),
+            "catastropheFired": sum(r["catastropheFired"] for r in results),
+            "elderSignBanishments": sum(r["elderSignBanishments"] for r in results),
             "avgDread": round(sum(r["dreadSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "avgExposure": round(sum(r["exposureSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "winsByPath": {},
@@ -290,7 +308,7 @@ def main():
 
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
         md = [
-            "# The Old Ones v0.8.0 — 1,000-Game Balance & Desync Soak Report",
+            "# The Old Ones v0.9.0 — 1,000-Game Balance & Desync Soak Report",
             "",
             f"- **Total campaigns simulated:** {agg['campaigns']} (real Lua scripts via Fengari, {elapsed:.1f}s)",
             f"- **Paired 2-VM lockstep MP desync checks:** {agg['pairedChecked']} campaigns -> **{agg['desyncs']} desyncs**",
@@ -301,6 +319,9 @@ def main():
             f"- **Dynamic World Reactions triggered:** {agg['totalWorldReactions']}",
             f"- **Arcane Coalition Counter-Rituals cast:** {agg['totalCoalitionCasts']}",
             f"- **Paid preparations executed:** {agg['totalPaidPreps']}",
+            f"- **Enthrall Mortal conversions:** {agg['totalEnthralls']}",
+            f"- **Awakening Global Catastrophes fired:** {agg['catastropheFired']}/{agg['campaigns']}",
+            f"- **Elder Sign Banishment victories:** {agg['elderSignBanishments']}",
             f"- **Mean final Dread / Exposure:** {agg['avgDread']} Dread / {agg['avgExposure']}% Exposure",
             "",
             "## Cohorts (250 campaigns each)",

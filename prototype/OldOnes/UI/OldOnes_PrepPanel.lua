@@ -182,6 +182,14 @@ local function OnCleanseWonderClicked()
     SendScriptOp("OldOnes_CleanseWonder", nil)
 end
 
+local function OnEnthrallMortalClicked()
+    local u = UI.GetHeadSelectedUnit and UI.GetHeadSelectedUnit() or nil
+    local x, y = -1, -1
+    if u ~= nil then x, y = u:GetX(), u:GetY() end
+    PlaySoundSafe("Play_OldOnes_Action_Infiltrate")
+    SendScriptOp("OldOnes_EnthrallMortal", { { k = "X", v = x }, { k = "Y", v = y } })
+end
+
 local function OnChannelCounterRitualClicked()
     PlaySoundSafe("Play_OldOnes_Action_Ritual")
     SendScriptOp("OldOnes_ChannelCounterRitual", nil)
@@ -437,6 +445,7 @@ local function Refresh()
     ApplyTabVisibility(show)
 
     Controls.OptionStack:SetHide(not show)
+    if Controls.EnthrallMortalButton then Controls.EnthrallMortalButton:SetHide(not (show and (tonumber(Game.GetProperty("OO_BANISHED") or 0) or 0) == 0)) end
     Controls.MeterBox:SetHide(not show)
     Controls.InvestigateButton:SetHide(not showCounterplay)
     Controls.SanityPurgeButton:SetHide(not showCounterplay)
@@ -491,7 +500,8 @@ local function Refresh()
         local remCd = math.max(0, cdUntil - Game.GetCurrentGameTurn())
         if coalitionActive then
             local cdTxt = remCd > 0 and (" | Recharging " .. remCd .. "t") or " | Ready"
-            Controls.CoalitionText:SetText("Resolve: " .. res .. "/100 | Casts: " .. casts .. cdTxt)
+            local pCasts = tonumber(Game.GetProperty("OO_POST_AWAKEN_CASTS") or 0) or 0
+            Controls.CoalitionText:SetText("Resolve: " .. res .. "/100 | Casts: " .. casts .. cdTxt .. "[NEWLINE]Elder Sign Banishment: " .. pCasts .. "/3 Counter-Rituals")
         else
             Controls.CoalitionText:SetText("Unlocks at 50% Exposure or Awakening.")
         end
@@ -675,6 +685,7 @@ local function Initialize()
     Controls.SealRiftButton:RegisterCallback(Mouse.eLClick, OnSealRiftClicked)
     if Controls.CleanseWonderButton then Controls.CleanseWonderButton:RegisterCallback(Mouse.eLClick, OnCleanseWonderClicked) end
     if Controls.ChannelCounterRitualButton then Controls.ChannelCounterRitualButton:RegisterCallback(Mouse.eLClick, OnChannelCounterRitualClicked) end
+    if Controls.EnthrallMortalButton then Controls.EnthrallMortalButton:RegisterCallback(Mouse.eLClick, OnEnthrallMortalClicked) end
     Events.LoadGameViewStateDone.Add(Refresh)
     Events.LoadScreenClose.Add(Refresh)
     Events.LocalPlayerTurnBegin.Add(Refresh)

@@ -362,6 +362,7 @@ local function BuildMockEnv(opts)
         OldOnes_UnmaskVote = MakeEvent(),
         OldOnes_CleanseWonder = MakeEvent(),
         OldOnes_ChannelCounterRitual = MakeEvent(),
+        OldOnes_EnthrallMortal = MakeEvent(),
         OnPillage           = MakeEvent(),
     }
 
@@ -1953,6 +1954,117 @@ do
 
     _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events, _G.Network, _G.ChatTargetTypes =
         prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv, prevNet, prevCT
+end
+
+
+-- =====================================================================================
+-- SUITE 26: Wave 8 v0.9.0 (Enthrall Mortal, Awakening Catastrophe, Elder Sign Banishment)
+-- =====================================================================================
+do
+    TLog("--- SUITE 26: Wave 8 v0.9.0 Enthrall, Catastrophe & Elder Sign Banishment ---")
+
+    -- 26a. Enthrall Mortal: rejects Settler pre-Awakening & Great Person, converts Scout/Builder into Cultist Thrall
+    local envE = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local function addUnitRow(uType, fields)
+        local idx = 100
+        while GameInfo.Units[idx] ~= nil do idx = idx + 1 end
+        local row = { Index = idx, UnitType = uType }
+        for k, v in pairs(fields or {}) do row[k] = v end
+        GameInfo.Units[idx] = row
+        GameInfo.Units[uType] = row
+        return row
+    end
+    addUnitRow("UNIT_SETTLER", { FormationClass = "FORMATION_CLASS_CIVILIAN" })
+    addUnitRow("UNIT_GREAT_SCIENTIST", { GreatPersonClassType = "GREAT_PERSON_CLASS_SCIENTIST", FormationClass = "FORMATION_CLASS_CIVILIAN" })
+    addUnitRow("UNIT_SCOUT", { Combat = 10, PromotionClass = "PROMOTION_CLASS_RECON" })
+    addUnitRow("UNIT_WARRIOR", { Combat = 20 })
+
+    local sentNotifs = {}
+    local prevNM, prevNT = _G.NotificationManager, _G.NotificationTypes
+    _G.NotificationTypes = { USER_DEFINED_1 = 901, DEFAULT = 0 }
+    _G.NotificationManager = {
+        SendNotification = function(pid, nType, title, body, x, y)
+            table.insert(sentNotifs, { pid = pid, title = title, body = body, x = x, y = y })
+        end,
+    }
+
+    Players[0]:SetProperty("OO_WHISPERS", 10)
+    Players[0]:SetProperty("OO_DREAD", 0)
+    Players[0]:SetProperty("OO_EXPOSURE", 0)
+    UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 5, 3)
+    local settler = UnitManager.InitUnit(1, "UNIT_SETTLER", 6, 3)
+    local gpUnit = UnitManager.InitUnit(1, "UNIT_GREAT_SCIENTIST", 6, 4)
+    envE.fire("OldOnes_EnthrallMortal", 0, { X = 5, Y = 3 })
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT") or 0, 0, "v0.9.0: Enthrall Mortal rejects Settler (pre-Awakening) and Great Person")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 10, "v0.9.0: Rejected Enthrall spends 0 Whispers")
+    AssertEq(Players[1]:GetUnits():GetCount(), 2, "v0.9.0: Rival Settler and Great Person stay alive")
+
+    local scout = UnitManager.InitUnit(1, "UNIT_SCOUT", 6, 3)
+    local cultistsBefore = 0
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_CULTIST" then cultistsBefore = cultistsBefore + 1 end
+    end
+    envE.fire("OldOnes_EnthrallMortal", 0, { X = 5, Y = 3 })
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT"), 1, "v0.9.0: Enthrall Mortal succeeds on rival Scout")
+    AssertEq(Players[1]:GetUnits():GetCount(), 2, "v0.9.0: Enthralled rival Scout is dissolved (3 -> 2 rival units)")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 8, "v0.9.0: Enthrall Mortal costs 2 Whispers (10 -> 8)")
+    AssertEq(Players[0]:GetProperty("OO_DREAD"), 10, "v0.9.0: Enthrall Mortal grants +10 Dread")
+    AssertEq(Players[0]:GetProperty("OO_EXPOSURE"), 15, "v0.9.0: Enthrall Mortal raises +15 Exposure")
+    local cultistsAfter = 0
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_CULTIST" then cultistsAfter = cultistsAfter + 1 end
+    end
+    AssertEq(cultistsAfter, cultistsBefore + 1, "v0.9.0: Enthrall Mortal spawns a new Cultist Thrall")
+    Assert(#sentNotifs >= 1 and sentNotifs[#sentNotifs].title == "Mortal Enthralled" and sentNotifs[#sentNotifs].x == 6 and sentNotifs[#sentNotifs].y == 3, "v0.9.0: Enthrall Mortal sends camera-jump side notification")
+    local recapE = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
+    Assert(string.find(recapE, "vanished into the mist", 1, true) ~= nil, "v0.9.0: Enthrall Mortal logs mystery clue to Chronicle Recap")
+
+    -- 26b. Awakening Global Catastrophe Shockwave (1 HP floor + persisted OO_CATASTROPHE_DONE, no double-fire)
+    local sitePl = Map.GetPlot(5, 3)
+    Game.SetProperty("OO_SITES", tostring(sitePl:GetIndex()))
+    local coastalW = UnitManager.InitUnit(1, "UNIT_WARRIOR", 6, 3)
+    coastalW._dmg = 92
+    coastalW.GetDamage = function(s) return s._dmg end
+    coastalW.SetDamage = function(s, d) s._dmg = d end
+    envE.setTurn(200)
+    OldOnes_Gameplay.DoAwaken("v0.9.0 catastrophe test")
+    AssertEq(Game.GetProperty("OO_CATASTROPHE_DONE"), 1, "v0.9.0: Awakening Catastrophe persists OO_CATASTROPHE_DONE = 1")
+    AssertEq(Game.GetProperty("OO_CATASTROPHE_HITS"), 1, "v0.9.0: Catastrophe Shockwave battered coastal rival combat unit")
+    AssertEq(coastalW:GetDamage(), 99, "v0.9.0: Catastrophe Shockwave obeys strict 1 HP floor (92 + 15 -> 99)")
+    local recapC = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
+    Assert(string.find(recapC, "THE STARS ARE RIGHT", 1, true) ~= nil, "v0.9.0: Catastrophe logs THE STARS ARE RIGHT in Chronicle")
+    local hitsBefore = Game.GetProperty("OO_CATASTROPHE_HITS")
+    envE.stepTurn(201)
+    AssertEq(Game.GetProperty("OO_CATASTROPHE_HITS"), hitsBefore, "v0.9.0: Catastrophe does NOT double-fire on subsequent turns")
+    _G.NotificationManager, _G.NotificationTypes = prevNM, prevNT
+
+    -- 26c. Cooperative Elder Sign Banishment (pre-Awakening cast does NOT banish; 3 post-Awakening casts banish & win!)
+    local envB = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_EXPOSURE", 60)
+    envB.setTurn(50)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Pre-Awaken Cast", 1)
+    AssertEq(Game.GetProperty("OO_COALITION_CASTS"), 1, "v0.9.0: Pre-Awakening Counter-Ritual increments OO_COALITION_CASTS")
+    AssertEq(Game.GetProperty("OO_POST_AWAKEN_CASTS") or 0, 0, "v0.9.0: Pre-Awakening cast does NOT count toward Elder Sign Banishment")
+    AssertEq(Game.GetProperty("OO_BANISHED") or 0, 0, "v0.9.0: Pre-Awakening cast does NOT banish Cthulhu")
+
+    envB.setTurn(200)
+    OldOnes_Gameplay.DoAwaken("elder sign test")
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Post-Awaken #1", 1)
+    AssertEq(Game.GetProperty("OO_POST_AWAKEN_CASTS"), 1, "v0.9.0: Post-Awakening Cast #1 increments OO_POST_AWAKEN_CASTS to 1")
+    AssertEq(Game.GetProperty("OO_BANISHED") or 0, 0, "v0.9.0: 1/3 casts does not yet banish")
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Post-Awaken #2", 2)
+    AssertEq(Game.GetProperty("OO_POST_AWAKEN_CASTS"), 2, "v0.9.0: Post-Awakening Cast #2 increments OO_POST_AWAKEN_CASTS to 2")
+    AssertEq(Game.GetProperty("OO_BANISHED") or 0, 0, "v0.9.0: 2/3 casts does not yet banish")
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Post-Awaken #3", 1)
+    AssertEq(Game.GetProperty("OO_POST_AWAKEN_CASTS"), 3, "v0.9.0: Post-Awakening Cast #3 reaches 3/3")
+    AssertEq(Game.GetProperty("OO_BANISHED"), 1, "v0.9.0: 3 post-Awakening Counter-Rituals trigger Elder Sign Banishment")
+    AssertEq(Game.GetProperty("OO_ELDER_SIGN_BANISHED"), 1, "v0.9.0: OO_ELDER_SIGN_BANISHED persisted")
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED"), 1, "v0.9.0: Elder Sign Banishment records confirmed Defender victory")
+    AssertEq(Game.GetProperty("OO_WINNER_TEAM"), 1, "v0.9.0: Top contributing defender team (Team 1) awarded Elder Sign victory")
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "ELDER_SIGN", "v0.9.0: Winner path recorded as ELDER_SIGN")
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
