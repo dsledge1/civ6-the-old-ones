@@ -338,5 +338,180 @@
     <Row Language="en_US" Tag="LOC_CULTIST_RANK_1_NAME"><Text>Initiate</Text></Row>
     <Row Language="en_US" Tag="LOC_CULTIST_RANK_2_NAME"><Text>Acolyte</Text></Row>
     <Row Language="en_US" Tag="LOC_CULTIST_RANK_3_NAME"><Text>High Priest</Text></Row>
+
+    <!-- v0.6: Loading Screen Lore, Yog-Sothoth (16 Omens), Eldritch Governors, Arcana, Secret Cultist, Post-Awakening Endgame -->
+    <Row Tag="LOC_LOADING_INFO_LEADER_OLDONES_CTHULHU" Language="en_US"><Text>Beneath the crushing dark of sunken R'lyeh, Cthulhu dreams. Guide your hidden Deep Ones and Cultists from the abyss, bend the tides, and rise when the stars are right.</Text></Row>
+    <Row Tag="LOC_LOADING_INFO_LEADER_OLDONES_NYARLATHOTEP" Language="en_US"><Text>A thousand masks walk among mortal courts. Weave your Shadow Cabal unseen, erode rival sanity, and let Nyarlathotep's Faceless Heralds claim a broken world.</Text></Row>
+    <Row Tag="LOC_LOADING_INFO_LEADER_OLDONES_HASTUR" Language="en_US"><Text>Act I has already been read in every grand salon. Spread the Yellow Sign through Theater Squares and Holy Sites until Carcosa rises over every shore.</Text></Row>
+    <Row Tag="LOC_LOADING_INFO_LEADER_OLDONES_YOG_SOTHOTH" Language="en_US"><Text>Yog-Sothoth knows the gate; Yog-Sothoth is the gate. Link Planar Gateways across oceans and peaks, unlock Forbidden Arcana, and unleash the Dunwich Horrors.</Text></Row>
+
+    <Row Tag="LOC_LORE_PACK_YOG_SOTHOTH_NAME" Language="en_US"><Text>Yog-Sothoth, The Key and the Gate</Text></Row>
+    <Row Tag="LOC_LORE_PACK_YOG_SOTHOTH_DESC" Language="en_US"><Text>Planar Gateways: linked rifts generate bonus Dread and phase-shift units, paired with hidden Dunwich Horrors and a PLANAR AI Boss.</Text></Row>
+    <Row Tag="LOC_LEADER_OLDONES_YOG_SOTHOTH_NAME" Language="en_US"><Text>Yog-Sothoth</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_YOG_SOTHOTH_NAME" Language="en_US"><Text>The Key and the Gate</Text></Row>
+    <Row Tag="LOC_TRAIT_LEADER_OLDONES_YOG_SOTHOTH_DESCRIPTION" Language="en_US"><Text>Opening Planar Gateways links your rifts for +25% bonus Dread and dimensional phase-shifting. Awakenings summon hidden Dunwich Horrors.</Text></Row>
+    <Row Tag="LOC_CITY_NAME_OLDONES_DUNWICH" Language="en_US"><Text>Sentinel Hill</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_DUNWICH_HORROR_NAME" Language="en_US"><Text>Dunwich Horror</Text></Row>
+    <Row Tag="LOC_UNIT_OLDONES_DUNWICH_HORROR_DESC" Language="en_US"><Text>Hidden planar stalker (Combat 76, Moves 5) that traverses mountains and oceans unseen.</Text></Row>
+
+    <Row Tag="LOC_PREP_YOG_DUNWICH_NAME" Language="en_US"><Text>Summon Dunwich Horror</Text></Row>
+    <Row Tag="LOC_PREP_YOG_DUNWICH_DESC" Language="en_US"><Text>Call a hidden planar stalker to traverse oceans and mountains unseen.</Text></Row>
+    <Row Tag="LOC_PREP_YOG_DEEP_ONE_NAME" Language="en_US"><Text>Summon Gate Scout</Text></Row>
+    <Row Tag="LOC_PREP_YOG_DEEP_ONE_DESC" Language="en_US"><Text>Spawn a hidden scout to harvest Dread across peaks and seas.</Text></Row>
+    <Row Tag="LOC_PREP_YOG_CULTIST_NAME" Language="en_US"><Text>Summon Whateley Acolyte</Text></Row>
+    <Row Tag="LOC_PREP_YOG_CULTIST_DESC" Language="en_US"><Text>Spawn a hidden Cultist to infiltrate mortal universities and courts.</Text></Row>
+    <Row Tag="LOC_PREP_YOG_PLANAR_GATE_NAME" Language="en_US"><Text>Open Planar Gateway</Text></Row>
+    <Row Tag="LOC_PREP_YOG_PLANAR_GATE_DESC" Language="en_US"><Text>Tear open a linked dimensional rift that accelerates flooding and feeds Yog-Sothoth bonus Dread.</Text></Row>
+    <Row Tag="LOC_PREP_YOG_SILVER_KEY_NAME" Language="en_US"><Text>Turn the Silver Key</Text></Row>
+    <Row Tag="LOC_PREP_YOG_SILVER_KEY_DESC" Language="en_US"><Text>Distill Whispers into pure temporal Dread for the Summoning Ritual.</Text></Row>
+    <Row Tag="LOC_PREP_YOG_INFILTRATE_NAME" Language="en_US"><Text>Infiltrate Observatory</Text></Row>
+    <Row Tag="LOC_PREP_YOG_INFILTRATE_DESC" Language="en_US"><Text>Plant a hidden Whateley cell inside a foreign city.</Text></Row>
+    <Row Tag="LOC_PREP_YOG_TIME_DREAM_NAME" Language="en_US"><Text>Temporal Dream-Weave</Text></Row>
+    <Row Tag="LOC_PREP_YOG_TIME_DREAM_DESC" Language="en_US"><Text>Flood a foreign city with simultaneous visions of past and future eras.</Text></Row>
+    <Row Tag="LOC_PREP_YOG_MARK_GATE_NAME" Language="en_US"><Text>Mark Threshold Site</Text></Row>
+    <Row Tag="LOC_PREP_YOG_MARK_GATE_DESC" Language="en_US"><Text>Designate an emergence threshold where Dunwich Horrors step through on Awakening.</Text></Row>
+    <Row Tag="LOC_PREP_YOG_LEADER_ECHO_NAME" Language="en_US"><Text>Echo Across Time</Text></Row>
+    <Row Tag="LOC_PREP_YOG_LEADER_ECHO_DESC" Language="en_US"><Text>Sway a foreign ruler with prophecies of their empire's final century.</Text></Row>
+
+    <!-- 16 Yog-Sothoth Omens -->
+    <Row Tag="LOC_OMEN_YOG_T1_CLOCKS_NAME" Language="en_US"><Text>Sundials Run Backward</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T1_CLOCKS_DESC" Language="en_US"><Text>Across three continents, tower clocks chime thirteen at noon and shadow-dials reverse for an hour.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T1_KEY_NAME" Language="en_US"><Text>Dreams of the Silver Key</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T1_KEY_DESC" Language="en_US"><Text>Scholars sketch the same ornate silver key upon waking, swearing it unlocks a door inside their own walls.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T1_HUM_NAME" Language="en_US"><Text>Astrolabes Hum at Dusk</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T1_HUM_DESC" Language="en_US"><Text>Brass navigation rings vibrate in harmony with unseen spheres beyond the outer planets.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T1_TOME_NAME" Language="en_US"><Text>Missing Necronomicon Leaves</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T1_TOME_DESC" Language="en_US"><Text>Locked library vaults are found unbroken, yet forbidden treatises on the Gate have been copied overnight.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T2_HORIZON_NAME" Language="en_US"><Text>Mirage of Twin Horizons</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T2_HORIZON_DESC" Language="en_US"><Text>Sailors glimpse ancient cities standing on empty ocean waves before vanishing in a shimmer.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T2_SHIP_NAME" Language="en_US"><Text>The Vessel That Returned Early</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T2_SHIP_DESC" Language="en_US"><Text>A merchant galleon docks two weeks before it set sail, its crew whispering of luminous spheres.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T2_HOWL_NAME" Language="en_US"><Text>Invisible Footsteps on the Ridge</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T2_HOWL_DESC" Language="en_US"><Text>Timber splits along mountain trails beneath colossal, unseen strides that leave ozone in the air.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T2_SPHERES_NAME" Language="en_US"><Text>Iridescent Spheres Above the Clouds</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T2_SPHERES_DESC" Language="en_US"><Text>Clusters of glowing golden globes drift silently across the night sky in impossible formations.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T3_FOLD_NAME" Language="en_US"><Text>The Chrono-Fold</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T3_FOLD_DESC" Language="en_US"><Text>An entire valley relives yesterday's storm while its neighbors stand in blinding sunshine.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T3_HILL_NAME" Language="en_US"><Text>Lightning Crowns Sentinel Hill</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T3_HILL_DESC" Language="en_US"><Text>Violet arcs leap from standing stones into cloudless skies as distant tremors crack city walls.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T3_GATE_NAME" Language="en_US"><Text>Planar Gateways Fracture</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T3_GATE_DESC" Language="en_US"><Text>Air shimmers like heated glass over every harbor; birds fly in and emerge centuries older.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T3_SOLAR_NAME" Language="en_US"><Text>Solar Rift Flare</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T3_SOLAR_DESC" Language="en_US"><Text>An unearthly aurora scorches the upper atmosphere, disrupting every observatory and port.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T4_ALLONE_NAME" Language="en_US"><Text>Past, Present, and Future Are One</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T4_ALLONE_DESC" Language="en_US"><Text>Citizens walk past ghostly echoes of their own ancestors and descendants in every plaza.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T4_MOONS_NAME" Language="en_US"><Text>Thirteen Moons in the Zenith</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T4_MOONS_DESC" Language="en_US"><Text>Refracted lunar silhouettes crowd the night sky as oceans surge against every seawall.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T4_STEPS_NAME" Language="en_US"><Text>The Unseen March</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T4_STEPS_DESC" Language="en_US"><Text>Colossal invisible forms crush watchtowers along the borderlands ahead of the Gate's opening.</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T4_FINALE_NAME" Language="en_US"><Text>The Gate Swings Wide</Text></Row>
+    <Row Tag="LOC_OMEN_YOG_T4_FINALE_DESC" Language="en_US"><Text>Yog-Sothoth parts the veil of time! Dunwich Horrors step through every linked threshold into total war!</Text></Row>
+
+    <!-- v0.6 Setup Options -->
+    <Row Tag="LOC_OLDONES_SECRET_CULTIST_NAME" Language="en_US"><Text>Secret Cultist Among Players</Text></Row>
+    <Row Tag="LOC_OLDONES_SECRET_CULTIST_DESC" Language="en_US"><Text>Optional multiplayer traitor mode: one non-Old-Ones civ is secretly bound to a Whispered Pact with covert sabotage ops and Inquisition Unmask Votes.</Text></Row>
+    <Row Tag="LOC_OLDONES_ENDGAME_COLLAPSE_NAME" Language="en_US"><Text>Post-Awakening Sanity Collapse</Text></Row>
+    <Row Tag="LOC_OLDONES_ENDGAME_COLLAPSE_DESC" Language="en_US"><Text>Enables escalating post-Awakening Global Sanity Collapse stages, Elder Sign Counter-Alliances, Corrupted Wonders, and dynamic map mutations.</Text></Row>
+
+    <!-- v0.6 Unique Eldritch Governors (3 Governors x 6 Promotions) -->
+    <Row Tag="LOC_GOV_OBED_NAME" Language="en_US"><Text>Obed Marsh</Text></Row>
+    <Row Tag="LOC_GOV_OBED_TITLE" Language="en_US"><Text>Hierophant of the Deep</Text></Row>
+    <Row Tag="LOC_GOV_OBED_DESC" Language="en_US"><Text>Master of coastal smuggling, Abyssal Rifts, and Deep One Dread harvesting.</Text></Row>
+    <Row Tag="LOC_GOV_ALHAZRED_NAME" Language="en_US"><Text>Abdul Alhazred</Text></Row>
+    <Row Tag="LOC_GOV_ALHAZRED_TITLE" Language="en_US"><Text>The Mad Poet</Text></Row>
+    <Row Tag="LOC_GOV_ALHAZRED_DESC" Language="en_US"><Text>Author of forbidden codices; accelerates Cultist Ranks, Sway, Madness, and Rituals.</Text></Row>
+    <Row Tag="LOC_GOV_WHATELEY_NAME" Language="en_US"><Text>Wilbur Whateley</Text></Row>
+    <Row Tag="LOC_GOV_WHATELEY_TITLE" Language="en_US"><Text>Keeper of the Threshold</Text></Row>
+    <Row Tag="LOC_GOV_WHATELEY_DESC" Language="en_US"><Text>Warden of Planar Gateways, Emergence Sites, and Post-Awakening Sanity Collapse.</Text></Row>
+
+    <Row Tag="LOC_GOVP_OBED_1A_NAME" Language="en_US"><Text>Innsmouth Tides</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_1A_DESC" Language="en_US"><Text>+2 CO2 pressure per turn from every active Abyssal Rift.</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_1B_NAME" Language="en_US"><Text>Deep Gold Tithes</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_1B_DESC" Language="en_US"><Text>+25% Dread harvested by Deep Ones and Sunken Lair.</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_2A_NAME" Language="en_US"><Text>Drowned Wardens</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_2A_DESC" Language="en_US"><Text>35% resistance against rival Seal Rift attempts.</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_2B_NAME" Language="en_US"><Text>Harbor Fog</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_2B_DESC" Language="en_US"><Text>Extra -1 Exposure cooling every 3 turns.</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_3A_NAME" Language="en_US"><Text>Esoteric Order</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_3A_DESC" Language="en_US"><Text>+1 bonus Whisper immediately and faster preparation cadence.</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_3B_NAME" Language="en_US"><Text>Tidal Legion</Text></Row>
+    <Row Tag="LOC_GOVP_OBED_3B_DESC" Language="en_US"><Text>+1 bonus Spawn unit per Emergence Site on Awakening.</Text></Row>
+
+    <Row Tag="LOC_GOVP_ALHA_1A_NAME" Language="en_US"><Text>Black Ink Initiation</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_1A_DESC" Language="en_US"><Text>+10 bonus Cultist XP on every Infiltrate or Dream-Weave.</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_1B_NAME" Language="en_US"><Text>Whispered Tithes</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_1B_DESC" Language="en_US"><Text>+1 Dread per turn from every infiltrated city.</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_2A_NAME" Language="en_US"><Text>Lucid Nightmares</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_2A_DESC" Language="en_US"><Text>+20% Madness potency on all Dream-Weaves.</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_2B_NAME" Language="en_US"><Text>Court of Mirrors</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_2B_DESC" Language="en_US"><Text>+20% Sway gained from Leader Dreams.</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_3A_NAME" Language="en_US"><Text>Al Azif Incantation</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_3A_DESC" Language="en_US"><Text>-15% Dread required to begin the Summoning Ritual.</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_3B_NAME" Language="en_US"><Text>Prophet of Ruin</Text></Row>
+    <Row Tag="LOC_GOVP_ALHA_3B_DESC" Language="en_US"><Text>+10 Global Omen Tension amplification.</Text></Row>
+
+    <Row Tag="LOC_GOVP_WHAT_1A_NAME" Language="en_US"><Text>Threshold Resonance</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_1A_DESC" Language="en_US"><Text>+12 Dread immediately whenever a new Rift or Site is marked.</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_1B_NAME" Language="en_US"><Text>Expanded Horizon</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_1B_DESC" Language="en_US"><Text>+1 maximum Emergence Site cap.</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_2A_NAME" Language="en_US"><Text>Veiled Crisis</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_2A_DESC" Language="en_US"><Text>-5 Exposure whenever a Mid-Game World Crisis is resolved.</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_2B_NAME" Language="en_US"><Text>Phase-Shift Lattice</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_2B_DESC" Language="en_US"><Text>Linked Planar Gateways grant bonus Dread every turn.</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_3A_NAME" Language="en_US"><Text>Fractured Reality</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_3A_DESC" Language="en_US"><Text>+20% faster Post-Awakening Global Sanity Collapse.</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_3B_NAME" Language="en_US"><Text>Heralds of the Gate</Text></Row>
+    <Row Tag="LOC_GOVP_WHAT_3B_DESC" Language="en_US"><Text>+2 bonus awakened horrors on Wave 1.</Text></Row>
+
+    <!-- v0.6 Unique Eldritch Arcana & Forbidden Lore (12 Doctrines) -->
+    <Row Tag="LOC_ARCANA_CURRENTS_NAME" Language="en_US"><Text>Abyssal Currents</Text></Row>
+    <Row Tag="LOC_ARCANA_CURRENTS_DESC" Language="en_US"><Text>Eldritch Research I: +2 flat Dread harvested per turn by your Sunken Lair.</Text></Row>
+    <Row Tag="LOC_ARCANA_EUCLIDEAN_NAME" Language="en_US"><Text>Non-Euclidean Geometry</Text></Row>
+    <Row Tag="LOC_ARCANA_EUCLIDEAN_DESC" Language="en_US"><Text>Eldritch Research I: Extra -1 Exposure cooling every 3 turns.</Text></Row>
+    <Row Tag="LOC_ARCANA_RIFTING_NAME" Language="en_US"><Text>Tectonic Rifting</Text></Row>
+    <Row Tag="LOC_ARCANA_RIFTING_DESC" Language="en_US"><Text>Eldritch Research II: +2 CO2 pressure per turn from every Abyssal Rift.</Text></Row>
+    <Row Tag="LOC_ARCANA_SILVERKEY_NAME" Language="en_US"><Text>Silver Key Harmonics</Text></Row>
+    <Row Tag="LOC_ARCANA_SILVERKEY_DESC" Language="en_US"><Text>Eldritch Research II: +15 bonus Dread per linked Planar Gateway.</Text></Row>
+    <Row Tag="LOC_ARCANA_STARS_NAME" Language="en_US"><Text>When the Stars Are Right</Text></Row>
+    <Row Tag="LOC_ARCANA_STARS_DESC" Language="en_US"><Text>Eldritch Research III: -15% Ritual Dread target.</Text></Row>
+    <Row Tag="LOC_ARCANA_VOID_NAME" Language="en_US"><Text>Void Apotheosis</Text></Row>
+    <Row Tag="LOC_ARCANA_VOID_DESC" Language="en_US"><Text>Eldritch Research III: +2 bonus awakened horrors on Awakening.</Text></Row>
+
+    <Row Tag="LOC_LORE_OATHS_NAME" Language="en_US"><Text>Esoteric Oaths</Text></Row>
+    <Row Tag="LOC_LORE_OATHS_DESC" Language="en_US"><Text>Forbidden Lore I: +12 bonus Cultist XP per operation.</Text></Row>
+    <Row Tag="LOC_LORE_DREAMMAP_NAME" Language="en_US"><Text>Dream Cartography</Text></Row>
+    <Row Tag="LOC_LORE_DREAMMAP_DESC" Language="en_US"><Text>Forbidden Lore I: +15% Madness from Dream-Weaves.</Text></Row>
+    <Row Tag="LOC_LORE_PATRONAGE_NAME" Language="en_US"><Text>Shadow Patronage</Text></Row>
+    <Row Tag="LOC_LORE_PATRONAGE_DESC" Language="en_US"><Text>Forbidden Lore II: +20% Sway from Leader Dreams.</Text></Row>
+    <Row Tag="LOC_LORE_FOLIO_NAME" Language="en_US"><Text>The Yellow Folio</Text></Row>
+    <Row Tag="LOC_LORE_FOLIO_DESC" Language="en_US"><Text>Forbidden Lore II: +8 extra Madness splash to sister cities.</Text></Row>
+    <Row Tag="LOC_LORE_CHORUS_NAME" Language="en_US"><Text>Chorus of Madness</Text></Row>
+    <Row Tag="LOC_LORE_CHORUS_DESC" Language="en_US"><Text>Forbidden Lore III: -15% Exposure gain from all covert actions.</Text></Row>
+    <Row Tag="LOC_LORE_CODEX_NAME" Language="en_US"><Text>Necronomicon Codex</Text></Row>
+    <Row Tag="LOC_LORE_CODEX_DESC" Language="en_US"><Text>Forbidden Lore III: +25% Post-Awakening Global Sanity Collapse rate.</Text></Row>
+
+    <!-- v0.6 Secret Cultist Mode -->
+    <Row Tag="LOC_SC_OP_SANITY_NAME" Language="en_US"><Text>Sabotage: Drain Sanity</Text></Row>
+    <Row Tag="LOC_SC_OP_SANITY_DESC" Language="en_US"><Text>Secretly inject +22 Madness into a rival city (+16 Suspicion).</Text></Row>
+    <Row Tag="LOC_SC_OP_GATE_NAME" Language="en_US"><Text>Sabotage: Open Coastal Gate</Text></Row>
+    <Row Tag="LOC_SC_OP_GATE_DESC" Language="en_US"><Text>Secretly accelerate sea-level rise by +180 CO2 (+20 Suspicion).</Text></Row>
+    <Row Tag="LOC_SC_OP_INTEL_NAME" Language="en_US"><Text>Sabotage: Leak Court Intel</Text></Row>
+    <Row Tag="LOC_SC_OP_INTEL_DESC" Language="en_US"><Text>Funnel +90 Dread to The Old Ones (+12 Suspicion).</Text></Row>
+
+    <!-- v0.6 Post-Awakening Sanity Collapse & Map Mutations -->
+    <Row Tag="LOC_ENDGAME_S1_NAME" Language="en_US"><Text>Stage I: Fractured Skies</Text></Row>
+    <Row Tag="LOC_ENDGAME_S1_DESC" Language="en_US"><Text>The Awakening fractures global sanity (+2 Madness/turn, +12 CO2/turn). Surviving civs convene the Elder Sign Coalition.</Text></Row>
+    <Row Tag="LOC_ENDGAME_S2_NAME" Language="en_US"><Text>Stage II: Corrupted Wonders</Text></Row>
+    <Row Tag="LOC_ENDGAME_S2_DESC" Language="en_US"><Text>Wonders near Rifts radiate eldritch Dread until cleansed by Coalition forces.</Text></Row>
+    <Row Tag="LOC_ENDGAME_S3_NAME" Language="en_US"><Text>Stage III: Sinking Continents</Text></Row>
+    <Row Tag="LOC_ENDGAME_S3_DESC" Language="en_US"><Text>Dynamic map mutations accelerate: coastal subsidence and obsidian monoliths reshape the world.</Text></Row>
+    <Row Tag="LOC_ENDGAME_S4_NAME" Language="en_US"><Text>Stage IV: Total Sanity Collapse</Text></Row>
+    <Row Tag="LOC_ENDGAME_S4_DESC" Language="en_US"><Text>Mortal civilization teeters on the brink; only the Elder Sign Coalition's final stand can halt eternal night.</Text></Row>
+    <Row Tag="LOC_MUT_SUBSIDENCE_NAME" Language="en_US"><Text>Map Mutation: Coastal Subsidence</Text></Row>
+    <Row Tag="LOC_MUT_SUBSIDENCE_DESC" Language="en_US"><Text>Abyssal tremors drag coastal lowlands beneath the rising tide.</Text></Row>
+    <Row Tag="LOC_MUT_MONOLITH_NAME" Language="en_US"><Text>Map Mutation: Obsidian Monolith</Text></Row>
+    <Row Tag="LOC_MUT_MONOLITH_DESC" Language="en_US"><Text>A black non-Euclidean spire erupts from the earth, radiating Madness and Dread.</Text></Row>
+    <Row Tag="LOC_MUT_STORM_NAME" Language="en_US"><Text>Map Mutation: Eldritch Storm</Text></Row>
+    <Row Tag="LOC_MUT_STORM_DESC" Language="en_US"><Text>A violet hurricane tears across rival coasts, accelerating Global Sanity Collapse.</Text></Row>
   </LocalizedText>
 </GameData>

@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS OldOnes_LorePacks (
     AwakenWaveIntervalTurns INTEGER NOT NULL DEFAULT 5,
     AIBossStyle             TEXT NOT NULL DEFAULT 'ABYSSAL', -- ABYSSAL | MANIPULATOR | THEATRICAL
     MadnessContagionPerTurn INTEGER NOT NULL DEFAULT 0,      -- Passive Madness spread to linked cities (Hastur Yellow Sign)
-    AwakeningBannerDDS      TEXT NOT NULL DEFAULT 'OldOnes_Awakening_Banner.dds'
+    AwakeningBannerDDS      TEXT NOT NULL DEFAULT 'OldOnes_Awakening_Banner.dds',
+    PlanarGateBonus         INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS OldOnes_WinConditions (
@@ -178,4 +179,71 @@ CREATE TABLE IF NOT EXISTS OldOnes_CultistRanks (
     SwayBonusPct    INTEGER NOT NULL DEFAULT 0,
     MadnessBonusPct INTEGER NOT NULL DEFAULT 0,
     ExposureExtra   INTEGER NOT NULL DEFAULT 0
+);
+
+-- v0.6: Unique Eldritch Governors (Base/R&F/GS safe custom tables)
+CREATE TABLE IF NOT EXISTS OldOnes_Governors (
+    GovernorType   TEXT NOT NULL PRIMARY KEY,
+    Name           TEXT NOT NULL,
+    Title          TEXT NOT NULL,
+    Description    TEXT NOT NULL,
+    FocusDomain    TEXT NOT NULL, -- FLOOD | ARCANA | PLANAR
+    SortIndex      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS OldOnes_GovernorPromotions (
+    PromotionType  TEXT NOT NULL PRIMARY KEY,
+    GovernorType   TEXT NOT NULL,
+    Tier           INTEGER NOT NULL, -- 1..3 (2 per tier = 6 per governor)
+    Name           TEXT NOT NULL,
+    Description    TEXT NOT NULL,
+    EffectKind     TEXT NOT NULL,
+    EffectValue    INTEGER NOT NULL DEFAULT 0,
+    CostDread      INTEGER NOT NULL DEFAULT 80
+);
+
+-- v0.6: Old Ones-Exclusive Eldritch Arcana & Forbidden Lore Progression
+CREATE TABLE IF NOT EXISTS OldOnes_Arcana (
+    ArcanaType     TEXT NOT NULL PRIMARY KEY,
+    Branch         TEXT NOT NULL, -- ARCANA_TECH | FORBIDDEN_LORE
+    Tier           INTEGER NOT NULL, -- 1..3
+    Name           TEXT NOT NULL,
+    Description    TEXT NOT NULL,
+    PrereqArcana   TEXT,
+    CostDread      INTEGER NOT NULL DEFAULT 100,
+    EffectKind     TEXT NOT NULL,
+    EffectValue    INTEGER NOT NULL DEFAULT 0,
+    SortIndex      INTEGER NOT NULL DEFAULT 0
+);
+
+-- v0.6: Secret Cultist Among Players (Traitor/Infiltration Mode)
+CREATE TABLE IF NOT EXISTS OldOnes_SecretCultistOps (
+    OpType          TEXT NOT NULL PRIMARY KEY,
+    Name            TEXT NOT NULL,
+    Description     TEXT NOT NULL,
+    CooldownTurns   INTEGER NOT NULL DEFAULT 6,
+    SuspicionDelta  INTEGER NOT NULL DEFAULT 15,
+    EffectKind      TEXT NOT NULL,
+    EffectValue     INTEGER NOT NULL DEFAULT 0
+);
+
+-- v0.6: Post-Awakening Global Sanity Collapse & Map-Mutation Endgame
+CREATE TABLE IF NOT EXISTS OldOnes_EndgameStages (
+    StageLevel        INTEGER NOT NULL PRIMARY KEY,
+    Name              TEXT NOT NULL,
+    Description       TEXT NOT NULL,
+    MinCollapsePoints INTEGER NOT NULL,
+    MadnessPerTurn    INTEGER NOT NULL DEFAULT 2,
+    FloodPerTurn      INTEGER NOT NULL DEFAULT 10,
+    CoalitionBonus    INTEGER NOT NULL DEFAULT 0,
+    SoundEvent        TEXT NOT NULL DEFAULT 'Play_OldOnes_Sanity_Collapse'
+);
+
+CREATE TABLE IF NOT EXISTS OldOnes_MapMutations (
+    MutationType   TEXT NOT NULL PRIMARY KEY,
+    Name           TEXT NOT NULL,
+    Description    TEXT NOT NULL,
+    MinStage       INTEGER NOT NULL DEFAULT 1,
+    EffectKind     TEXT NOT NULL, -- COASTAL_SUBSIDENCE | OBSIDIAN_MONOLITH | ELDRITCH_STORM
+    Magnitude      INTEGER NOT NULL DEFAULT 1
 );

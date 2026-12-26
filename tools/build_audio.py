@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible DSP audio synthesizer for The Old Ones v0.5 (Wwise 2015.1.9 ready).
+"""Reproducible DSP audio synthesizer for The Old Ones v0.6 (Wwise 2015.1.9 ready).
 
 Generates 8 atmospheric, non-clipping 44.1 kHz 16-bit PCM .wav sound effects
 under prototype/OldOnes/Audio/ plus OldOnes_SFX.ini.
@@ -182,6 +182,24 @@ def synth_all():
     rumble = fft_bandpass(rng.standard_normal(len(t)), 50, 260) * np.exp(-t * 1.4) * 0.45
     sig = (0.68 * brass + 0.55 * bell + rumble) * fade_env(len(t), 0.02, 0.65)
     normalize_and_write(os.path.join(AUDIO_DIR, "OldOnes_Crisis_Alert.wav"), sig)
+
+    # 11. OldOnes_Planar_Gate.wav (~2.8s) - Yog-Sothoth crystalline astrolabe & dimensional phase-shift
+    dur = 2.8
+    t = np.linspace(0, dur, int(SR * dur), endpoint=False)
+    sweep_f = 180.0 + 340.0 * np.sin(np.pi * t / dur) ** 2
+    ph = 2 * np.pi * np.cumsum(sweep_f) / SR
+    crystal = (0.55 * np.sin(ph) + 0.35 * np.sin(2.005 * ph) + 0.25 * np.sin(3.01 * ph)) * np.exp(-((t - 1.2) / 0.85) ** 2)
+    sub = 0.50 * np.sin(2 * np.pi * 55.0 * t) * (0.6 + 0.4 * np.cos(2 * np.pi * 1.5 * t))
+    sig = (0.65 * crystal + 0.55 * sub) * fade_env(len(t), 0.12, 0.75)
+    normalize_and_write(os.path.join(AUDIO_DIR, "OldOnes_Planar_Gate.wav"), sig)
+
+    # 12. OldOnes_Sanity_Collapse.wav (~4.2s) - Post-Awakening Endgame dread choir & dissonant bell toll
+    dur = 4.2
+    t = np.linspace(0, dur, int(SR * dur), endpoint=False)
+    toll = (0.65 * np.sin(2 * np.pi * 73.42 * t) + 0.45 * np.sin(2 * np.pi * 103.83 * t) + 0.35 * np.sin(2 * np.pi * 155.56 * t)) * np.exp(-t * 0.48)
+    choir = fft_bandpass(rng.standard_normal(len(t)), 280, 1400) * (0.35 + 0.25 * np.sin(2 * np.pi * 0.6 * t))
+    sig = (0.72 * toll + 0.45 * choir) * fade_env(len(t), 0.10, 1.1)
+    normalize_and_write(os.path.join(AUDIO_DIR, "OldOnes_Sanity_Collapse.wav"), sig)
 
     ini = (
         "; Civ VI Custom Soundbank Loader Template for The Old Ones v0.4\n"

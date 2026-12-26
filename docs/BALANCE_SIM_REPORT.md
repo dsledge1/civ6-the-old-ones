@@ -1,7 +1,7 @@
-# The Old Ones v0.5 - 3-Lore-Pack & AI Boss Balance Simulation Report
+# The Old Ones v0.6 - 4-Lore-Pack & AI Boss Balance Simulation Report
 
 Offline Monte Carlo simulator hydrated directly from SQLite (all 3 Lore Packs, Crises, Cultist Ranks, Yellow Sign Contagion).
-**Total simulated games:** 21,600 (200 runs x 3 Lore Packs x 2 speeds x 3 player counts x 6 strategies).
+**Total simulated games:** 28,800 (200 runs x 4 Lore Packs x 2 speeds x 3 player counts x 6 strategies).
 
 ## LORE_PACK_CTHULHU (AI Boss: ABYSSAL, Exposure: 100%, Contagion: +0/t)
 
@@ -125,4 +125,45 @@ Offline Monte Carlo simulator hydrated directly from SQLite (all 3 Lore Packs, C
 | Online | 8p | SUNKEN_AGE | 100.0% | 100.0% | T76 | T75-T78 | 1.2 |
 | Online | 8p | DREAMING | 42.0% | 0.0% | T146 | T124-T158 | 108.1 |
 | Online | 8p | AI_BOSS | 44.0% | 44.0% | T140 | T125-T154 | 75.2 |
+
+## LORE_PACK_YOG_SOTHOTH (AI Boss: PLANAR, Exposure: 80%, Contagion: +0/t)
+
+| Speed | Players | Strategy | Win% | Primary% | Median Turn | P10-P90 | Avg Disruptions |
+|---|---:|---|---:|---:|---:|---|---:|
+| Standard | 3p | CABAL | 100.0% | 0.0% | T211 | T201-T232 | 82.3 |
+| Standard | 3p | RITUAL | 100.0% | 91.0% | T128 | T126-T185 | 0.4 |
+| Standard | 3p | CONQUEST | 100.0% | 100.0% | T208 | T201-T225 | 0.0 |
+| Standard | 3p | SUNKEN_AGE | 100.0% | 98.5% | T108 | T106-T128 | 1.8 |
+| Standard | 3p | DREAMING | 100.0% | 22.0% | T206 | T45-T229 | 56.3 |
+| Standard | 3p | AI_BOSS | 100.0% | 100.0% | T103 | T100-T159 | 1.7 |
+| Standard | 6p | CABAL | 96.5% | 0.0% | T241 | T218-T282 | 74.3 |
+| Standard | 6p | RITUAL | 100.0% | 69.5% | T172 | T172-T252 | 0.3 |
+| Standard | 6p | CONQUEST | 100.0% | 100.0% | T225 | T211-T247 | 0.0 |
+| Standard | 6p | SUNKEN_AGE | 100.0% | 100.0% | T129 | T128-T129 | 1.5 |
+| Standard | 6p | DREAMING | 97.5% | 0.0% | T248 | T221-T283 | 52.3 |
+| Standard | 6p | AI_BOSS | 100.0% | 100.0% | T137 | T133-T218 | 1.7 |
+| Standard | 8p | CABAL | 91.5% | 0.0% | T261 | T229-T297 | 69.1 |
+| Standard | 8p | RITUAL | 99.5% | 71.5% | T204 | T203-T264 | 0.3 |
+| Standard | 8p | CONQUEST | 100.0% | 100.0% | T231 | T214-T257 | 0.0 |
+| Standard | 8p | SUNKEN_AGE | 100.0% | 100.0% | T120 | T118-T120 | 1.5 |
+| Standard | 8p | DREAMING | 93.5% | 0.0% | T258 | T231-T296 | 47.8 |
+| Standard | 8p | AI_BOSS | 98.5% | 98.5% | T160 | T156-T262 | 1.8 |
+| Online | 3p | CABAL | 98.0% | 0.0% | T109 | T101-T131 | 70.9 |
+| Online | 3p | RITUAL | 100.0% | 100.0% | T47 | T46-T66 | 0.2 |
+| Online | 3p | CONQUEST | 100.0% | 100.0% | T108 | T101-T126 | 0.0 |
+| Online | 3p | SUNKEN_AGE | 100.0% | 100.0% | T33 | T33-T40 | 0.4 |
+| Online | 3p | DREAMING | 100.0% | 97.0% | T22 | T20-T40 | 6.7 |
+| Online | 3p | AI_BOSS | 100.0% | 100.0% | T41 | T40-T58 | 0.6 |
+| Online | 6p | CABAL | 75.5% | 0.0% | T135 | T115-T154 | 78.3 |
+| Online | 6p | RITUAL | 99.0% | 98.0% | T62 | T62-T88 | 0.2 |
+| Online | 6p | CONQUEST | 95.0% | 95.0% | T125 | T111-T148 | 0.0 |
+| Online | 6p | SUNKEN_AGE | 100.0% | 100.0% | T47 | T46-T47 | 0.5 |
+| Online | 6p | DREAMING | 64.0% | 0.0% | T137 | T116-T157 | 66.1 |
+| Online | 6p | AI_BOSS | 100.0% | 100.0% | T53 | T53-T75 | 0.5 |
+| Online | 8p | CABAL | 44.5% | 0.0% | T145 | T126-T155 | 66.1 |
+| Online | 8p | RITUAL | 93.0% | 88.0% | T72 | T72-T104 | 0.2 |
+| Online | 8p | CONQUEST | 95.0% | 95.0% | T131 | T117-T149 | 0.0 |
+| Online | 8p | SUNKEN_AGE | 100.0% | 100.0% | T47 | T45-T47 | 0.6 |
+| Online | 8p | DREAMING | 48.0% | 0.0% | T136 | T124-T156 | 60.4 |
+| Online | 8p | AI_BOSS | 98.5% | 98.5% | T61 | T61-T89 | 0.6 |
 

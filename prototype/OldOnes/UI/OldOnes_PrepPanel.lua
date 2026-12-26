@@ -18,6 +18,15 @@ local TIER_OVERLAYS = {
 }
 
 local m_OptionIM = InstanceManager:new("OptionInstance", "Button", Controls.OptionStack)
+local m_PanelExpanded = true
+
+local function OnTogglePanelClicked()
+    m_PanelExpanded = not m_PanelExpanded
+    if Controls.Root then Controls.Root:SetHide(not m_PanelExpanded) end
+    if Controls.OldOnesToggleBtn then
+        Controls.OldOnesToggleBtn:SetText(m_PanelExpanded and "Hide Old Ones" or "Old Ones Panel")
+    end
+end
 local m_LastRenderedOmenCount = 0
 local m_LastAwakenBannerTurn = 0
 
@@ -214,6 +223,11 @@ local function Refresh()
 
     Controls.NetworkLine1:SetText("Aligned Civs: " .. alnV .. "/" .. totV .. "   |   Infiltrated: " .. infC .. "/" .. totC)
     Controls.NetworkLine2:SetText("Dreaming: " .. drmC .. "/" .. totC .. "   |   Rifts: " .. rifts .. "   |   Sites: " .. sites)
+    if Controls.ArcanaGovLine then
+        local egStage = tonumber(Game.GetProperty("OldOnes_EndgameStage") or 0) or 0
+        local egTxt = egStage > 0 and (" | Collapse Stage " .. egStage) or ""
+        Controls.ArcanaGovLine:SetText("Eldritch Arcana & Governors Ready" .. egTxt)
+    end
     Controls.WinStatus:SetText("Holds -> Cabal " .. hold .. " | Sunken " .. sunkenHold .. " | Dream " .. dreamHold)
 
     m_OptionIM:ResetInstances()
@@ -233,6 +247,7 @@ local function Refresh()
 end
 
 local function Initialize()
+    if Controls.OldOnesToggleBtn then Controls.OldOnesToggleBtn:RegisterCallback(Mouse.eLClick, OnTogglePanelClicked) end
     Controls.PingButton:RegisterCallback(Mouse.eLClick, OnPingClicked)
     Controls.InvestigateButton:RegisterCallback(Mouse.eLClick, OnInvestigateClicked)
     Controls.SanityPurgeButton:RegisterCallback(Mouse.eLClick, OnSanityPurgeClicked)

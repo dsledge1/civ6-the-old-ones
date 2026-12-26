@@ -8,6 +8,8 @@ if include ~= nil then
     include("OldOnes_Omens.lua")
     include("OldOnes_AIBoss.lua")
     include("OldOnes_Crises.lua")
+    include("OldOnes_SecretCultist.lua")
+    include("OldOnes_Endgame.lua")
 end
 
 local OO_CIV = "CIVILIZATION_OLDONES"
@@ -530,7 +532,13 @@ local function TickSunkenAge()
     local rifts = SplitRifts()
     if #rifts > 0 then
         local perRift = g_Pack.SunkenRiftCO2PerTurn or 3
-        AddClimatePressure(#rifts * perRift, "abyssal rifts")
+        local govArcRift = GNum("OO_BONUS_RIFT_CO2")
+        AddClimatePressure(#rifts * (perRift + govArcRift), "abyssal rifts")
+        local gateBonus = g_Pack.PlanarGateBonus or 0
+        if gateBonus > 0 and #rifts >= 2 then
+            local gateDread = math.max(1, math.floor((#rifts - 1) * gateBonus / 5))
+            AddDread(gateDread, "planar gateway resonance")
+        end
         local pPlayer = Players[g_OldOnesID]
         local exp = PNum(pPlayer, P_EXPOSURE)
         local floodPct = ComputeCoastalFloodPercent()
@@ -1206,6 +1214,80 @@ local function OnResolveCrisis(playerID, params)
     ResolveCrisisOp(params.CrisisType, params.Choice)
 end
 
+local function UnlockGovPromo(promoType)
+    if g_OldOnesID < 0 or GameInfo.OldOnes_GovernorPromotions == nil then return false end
+    local key = "OO_GOVP_" .. tostring(promoType)
+    if GNum(key) == 1 then return false end
+    local row = GameInfo.OldOnes_GovernorPromotions[promoType]
+    if row == nil then return false end
+    local pPlayer = Players[g_OldOnesID]
+    local dread = PNum(pPlayer, P_DREAD)
+    local cost = row.CostDread or 80
+    if dread < cost then return false end
+    pPlayer:SetProperty(P_DREAD, dread - cost)
+    Game.SetProperty(key, 1)
+    Game.SetProperty("OO_GOV_COUNT", GNum("OO_GOV_COUNT") + 1)
+    if row.EffectKind == "RIFT_CO2_BONUS" then Game.SetProperty("OO_BONUS_RIFT_CO2", GNum("OO_BONUS_RIFT_CO2") + (row.EffectValue or 0))
+    elseif row.EffectKind == "EXTRA_WHISPER" then pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + (row.EffectValue or 1))
+    elseif row.EffectKind == "COLLAPSE_ACCEL" then Game.SetProperty("OO_COLLAPSE_ACCEL", GNum("OO_COLLAPSE_ACCEL") + (row.EffectValue or 0)) end
+    Log("Unlocked Eldritch Governor Promotion: " .. tostring(promoType))
+    return true
+end
+
+local function UnlockArcana(arcanaType)
+    if g_OldOnesID < 0 or GameInfo.OldOnes_Arcana == nil then return false end
+    local key = "OO_ARC_" .. tostring(arcanaType)
+    if GNum(key) == 1 then return false end
+    local row = GameInfo.OldOnes_Arcana[arcanaType]
+    if row == nil then return false end
+    if row.PrereqArcana ~= nil and row.PrereqArcana ~= "" and GNum("OO_ARC_" .. tostring(row.PrereqArcana)) == 0 then return false end
+    local pPlayer = Players[g_OldOnesID]
+    local dread = PNum(pPlayer, P_DREAD)
+    local cost = row.CostDread or 100
+    if dread < cost then return false end
+    pPlayer:SetProperty(P_DREAD, dread - cost)
+    Game.SetProperty(key, 1)
+    Game.SetProperty("OO_ARCANA_COUNT", GNum("OO_ARCANA_COUNT") + 1)
+    if row.EffectKind == "RIFT_CO2_BONUS" then Game.SetProperty("OO_BONUS_RIFT_CO2", GNum("OO_BONUS_RIFT_CO2") + (row.EffectValue or 0))
+    elseif row.EffectKind == "PLANAR_DREAD" then AddDread(row.EffectValue or 15, "arcana planar dread")
+    elseif row.EffectKind == "COLLAPSE_ACCEL" then Game.SetProperty("OO_COLLAPSE_ACCEL", GNum("OO_COLLAPSE_ACCEL") + (row.EffectValue or 0)) end
+    Log("Unlocked Eldritch Arcana: " .. tostring(arcanaType))
+    return true
+end
+
+local function OnUnlockGovPromo(playerID, params)
+    if playerID ~= g_OldOnesID or params == nil then return end
+    UnlockGovPromo(params.PromotionType)
+end
+
+local function OnUnlockArcana(playerID, params)
+    if playerID ~= g_OldOnesID or params == nil then return end
+    UnlockArcana(params.ArcanaType)
+end
+
+local function BuildEndgameContext()
+    local ctx = BuildCrisisContext()
+    ctx.maxSlots = MAX_PLAYER_SLOTS
+    ctx.riftCount = #SplitRifts()
+    ctx.collapseAccelPct = GNum("OO_COLLAPSE_ACCEL")
+    return ctx
+end
+
+local function OnSecretOp(playerID, params)
+    if OldOnes_SecretCultist == nil or params == nil then return end
+    OldOnes_SecretCultist.ExecuteSabotage(BuildEndgameContext(), playerID, params.OpType)
+end
+
+local function OnUnmaskVote(playerID, params)
+    if OldOnes_SecretCultist == nil or params == nil then return end
+    OldOnes_SecretCultist.CastInquisitionVote(BuildEndgameContext(), playerID, params.AccusedID)
+end
+
+local function OnCleanseWonder(playerID)
+    if OldOnes_Endgame == nil then return end
+    OldOnes_Endgame.CleanseWonder(BuildEndgameContext(), playerID)
+end
+
 local function ComputeStateHash()
     if g_OldOnesID < 0 then return "IDLE" end
     local p = Players[g_OldOnesID]
@@ -1233,6 +1315,14 @@ local function ComputeStateHash()
         "CR=" .. I(GNum("OO_CRISES_RESOLVED")),
         "CXP=" .. I(GNum("OO_CULTIST_XP")),
         "CRK=" .. I(GNum("OO_CULTIST_RANK")),
+        "GOV=" .. I(GNum("OO_GOV_COUNT")),
+        "ARC=" .. I(GNum("OO_ARCANA_COUNT")),
+        "SCT=" .. I(GNum("OO_SC_TRAITOR_ID")),
+        "SCS=" .. I(GNum("OO_SC_SUSPICION")),
+        "SCU=" .. I(GNum("OO_SC_UNMASKED")),
+        "EGS=" .. I(GNum("OO_ENDGAME_STAGE")),
+        "EGP=" .. I(GNum("OO_ENDGAME_POINTS")),
+        "EGM=" .. I(GNum("OO_MAP_MUTATIONS")),
         "WP=" .. tostring(Game.GetProperty(P_WINNER_PATH) or ""),
     }, "|")
 end
@@ -1276,6 +1366,9 @@ local function OnGameTurnStarted(turn)
         if OldOnes_Crises ~= nil then
             OldOnes_Crises.CheckAndTriggerCrises(BuildCrisisContext())
         end
+        if OldOnes_SecretCultist ~= nil and OldOnes_SecretCultist.IsEnabled() then
+            OldOnes_SecretCultist.TickSecretCultist(BuildEndgameContext(), turn)
+        end
 
         if CfgNumber("OLDONES_OMENS_ENABLED", 1) ~= 0 and OldOnes_Omens ~= nil then
             local _, _, avgMadness = ComputeMadnessStats()
@@ -1309,6 +1402,9 @@ local function OnGameTurnStarted(turn)
         if turn >= GetAwakenTurn() then DoAwaken("scheduled turn " .. GetAwakenTurn()) end
     else
         TickAwakeningWaves(turn)
+        if CfgNumber("OLDONES_ENDGAME_COLLAPSE", 1) ~= 0 and OldOnes_Endgame ~= nil then
+            OldOnes_Endgame.TickEndgame(BuildEndgameContext(), turn)
+        end
         TickInfluenceAndMadness(turn)
         TickSunkenAge()
         PublishNetworkSummary()
@@ -1333,7 +1429,8 @@ local function Initialize()
     Game.SetProperty(P_ACTIVE_PACK, g_Pack.LorePackType)
     local lIdx = 0
     if g_Pack.LorePackType == "LORE_PACK_NYARLATHOTEP" then lIdx = 1
-    elseif g_Pack.LorePackType == "LORE_PACK_HASTUR" then lIdx = 2 end
+    elseif g_Pack.LorePackType == "LORE_PACK_HASTUR" then lIdx = 2
+    elseif g_Pack.LorePackType == "LORE_PACK_YOG_SOTHOTH" then lIdx = 3 end
     Game.SetProperty(P_ACTIVE_LEADER, lIdx)
     Game.SetProperty("OO_AWAKEN_BANNER_DDS", g_Pack.AwakeningBannerDDS or "OldOnes_Awakening_Banner.dds")
     print("[OldOnes] Old Ones player = " .. g_OldOnesID .. ", pack = " .. g_Pack.LorePackType ..
@@ -1341,6 +1438,14 @@ local function Initialize()
     GameEvents.OnGameTurnStarted.Add(OnGameTurnStarted)
     GameEvents.OldOnes_DoPrep.Add(OnDoPrep)
     GameEvents.OldOnes_ResolveCrisis.Add(OnResolveCrisis)
+    GameEvents.OldOnes_UnlockGovPromo.Add(OnUnlockGovPromo)
+    GameEvents.OldOnes_UnlockArcana.Add(OnUnlockArcana)
+    GameEvents.OldOnes_SecretOp.Add(OnSecretOp)
+    GameEvents.OldOnes_UnmaskVote.Add(OnUnmaskVote)
+    GameEvents.OldOnes_CleanseWonder.Add(OnCleanseWonder)
+    if CfgNumber("OLDONES_SECRET_CULTIST_MODE", 0) ~= 0 and OldOnes_SecretCultist ~= nil then
+        OldOnes_SecretCultist.AssignTraitor(g_OldOnesID, MAX_PLAYER_SLOTS)
+    end
     GameEvents.OnPillage.Add(OnPillage)
     local ok, err = pcall(EnsureLair)
     if not ok then Log("EnsureLair at load failed:", tostring(err)) end
@@ -1355,6 +1460,8 @@ OldOnes_Gameplay = {
     ApplyPrep = ApplyPrep,
     DoAwaken = DoAwaken,
     ResolveCrisis = ResolveCrisisOp,
+    UnlockGovPromo = UnlockGovPromo,
+    UnlockArcana = UnlockArcana,
     GetOldOnesID = function() return g_OldOnesID end,
     GetActivePack = function() return g_Pack and g_Pack.LorePackType or nil end,
 }

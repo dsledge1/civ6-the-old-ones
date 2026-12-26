@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible Civ VI visual asset builder for The Old Ones v0.5.
+"""Reproducible Civ VI visual asset builder for The Old Ones v0.6.
 
 Generates:
   - Uncompressed 32-bit B8G8R8A8 .dds icon atlases (128-byte DDS header) + PNG previews:
@@ -33,6 +33,7 @@ HERO_SOURCES = {
     "rlyeh_awakening_banner.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/304bf4e9741946c6eed26d08e6234d7985c00b4c4d280b9883ecb9ba6d5f40fb.jpg",
     "hastur_leader.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/b5d1299df479bec82476f88e84883edb1e62df5a732a47acadb1f082f36ea1f8.jpg",
     "carcosa_awakening_banner.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/13f54fb6f1c031f6c1c701ad211db69c4832d9a9c98298ff007dbb4c233f1c35.jpg",
+    "yog_sothoth_leader.png": "/cursor/stores/user/grok-bot/agents/cf6a0b8d-ce22-4bb4-9612-408ff61d109d/assets/9cee2934850348d8124264f239497ab2c7d61bc4a47fa3cad0887fce65a31bb0.jpg",
 }
 
 def write_dds_bgra(img: Image.Image, path: str):
@@ -121,7 +122,8 @@ def make_stylized_icon(kind: str, size: int = 256) -> Image.Image:
         "spawn":     ((52, 26, 28, 255), (176, 92, 82, 255),  (238, 214, 188, 255)),
         "star_spawn":((28, 34, 52, 255), (198, 164, 92, 255), (244, 232, 192, 255)),
         "herald":    ((34, 28, 22, 255), (206, 170, 94, 255), (246, 234, 196, 255)),
-        "pallid_mask": ((36, 30, 18), (212, 168, 62), (246, 232, 178)),
+        "pallid_mask": ((36, 30, 18, 255), (212, 168, 62, 255), (246, 232, 178, 255)),
+        "dunwich_horror": ((24, 24, 46, 255), (146, 126, 206, 255), (236, 218, 152, 255)),
         "whispers":  ((24, 48, 58, 255), (124, 174, 178, 255),(232, 236, 224, 255)),
         "dread":     ((54, 24, 26, 255), (184, 82, 74, 255),  (242, 216, 192, 255)),
         "rift":      ((18, 42, 58, 255), (92, 156, 176, 255), (226, 234, 224, 255)),
@@ -182,6 +184,14 @@ def make_stylized_icon(kind: str, size: int = 256) -> Image.Image:
         d.ellipse((cx - 18*s, cy - 16*s, cx - 5*s, cy - 4*s), fill=bg)
         d.ellipse((cx + 5*s, cy - 16*s, cx + 18*s, cy - 4*s), fill=bg)
         d.arc((cx - 16*s, cy + 4*s, cx + 16*s, cy + 24*s), 15, 165, fill=bg, width=max(2, int(4*s)))
+    elif kind == "dunwich_horror":
+        # Yog-Sothoth's Dunwich Horror: cosmic astrolabe gate + cluster of glowing spheres
+        d.ellipse((cx - 64*s, cy - 64*s, cx + 64*s, cy + 64*s), outline=mid, width=max(3, int(6*s)))
+        for ang in range(0, 360, 60):
+            rad = math.radians(ang)
+            sx, sy = cx + math.cos(rad)*42*s, cy + math.sin(rad)*42*s
+            d.ellipse((sx - 16*s, sy - 16*s, sx + 16*s, sy + 16*s), fill=mid, outline=hi, width=max(2, int(3*s)))
+        d.ellipse((cx - 22*s, cy - 22*s, cx + 22*s, cy + 22*s), fill=hi, outline=bg, width=max(2, int(4*s)))
     elif kind == "whispers":
         # Concentric acoustic wave ripples
         for rr in (20, 42, 64):
@@ -283,41 +293,36 @@ def build_contact_sheet(heroes, unit_icons, action_icons, overlays):
     sheet = Image.new("RGBA", (W, H), (14, 18, 24, 255))
     d = ImageDraw.Draw(sheet)
     d.rectangle((0, 0, W, 58), fill=(22, 30, 38, 255))
-    d.text((24, 18), "THE OLD ONES v0.5 - CIV VI ASSET PACK PREVIEW (3 ELDER GODS, 2 HISTORIC MOMENT BANNERS, 38 DDS ATLASES & OVERLAYS)", fill=(232, 212, 156, 255))
+    d.text((24, 18), "THE OLD ONES v0.6 - CIV VI ASSET PACK PREVIEW (4 ELDER GODS, LOADING/FALLBACK ART, 46 DDS ATLASES & OVERLAYS)", fill=(232, 212, 156, 255))
 
     # Row 1: 3 Leader portraits + Civ Emblem + 2 Historic Moment Banners
     y1 = 74
-    p_cth = circular_icon(heroes["cthulhu_leader.png"], 156)
-    p_nya = circular_icon(heroes["nyarlathotep_leader.png"], 156)
-    p_has = circular_icon(heroes["hastur_leader.png"], 156)
-    p_emb = circular_icon(heroes["oldones_emblem.png"], 156)
-    b_rlyeh = heroes["rlyeh_awakening_banner.png"].resize((385, 156), Image.Resampling.LANCZOS)
-    b_carc = heroes["carcosa_awakening_banner.png"].resize((385, 156), Image.Resampling.LANCZOS)
+    p_cth = circular_icon(heroes["cthulhu_leader.png"], 144)
+    p_nya = circular_icon(heroes["nyarlathotep_leader.png"], 144)
+    p_has = circular_icon(heroes["hastur_leader.png"], 144)
+    p_yog = circular_icon(heroes["yog_sothoth_leader.png"], 144)
+    p_emb = circular_icon(heroes["oldones_emblem.png"], 144)
+    b_rlyeh = heroes["rlyeh_awakening_banner.png"].resize((355, 144), Image.Resampling.LANCZOS)
+    b_carc = heroes["carcosa_awakening_banner.png"].resize((355, 144), Image.Resampling.LANCZOS)
 
-    sheet.paste(p_cth, (24, y1), p_cth)
-    d.text((38, y1 + 162), "Cthulhu (Leader 0)", fill=(195, 225, 220, 255))
-    sheet.paste(p_nya, (204, y1), p_nya)
-    d.text((208, y1 + 162), "Nyarlathotep (Leader 1)", fill=(235, 205, 138, 255))
-    sheet.paste(p_has, (384, y1), p_has)
-    d.text((400, y1 + 162), "Hastur (Leader 2)", fill=(244, 220, 132, 255))
-    sheet.paste(p_emb, (564, y1), p_emb)
-    d.text((582, y1 + 162), "Old Ones Emblem", fill=(195, 225, 220, 255))
+    sheet.paste(p_cth, (20, y1), p_cth); d.text((28, y1 + 150), "Cthulhu (0)", fill=(195, 225, 220, 255))
+    sheet.paste(p_nya, (182, y1), p_nya); d.text((182, y1 + 150), "Nyarlathotep (1)", fill=(235, 205, 138, 255))
+    sheet.paste(p_has, (344, y1), p_has); d.text((356, y1 + 150), "Hastur (2)", fill=(244, 220, 132, 255))
+    sheet.paste(p_yog, (506, y1), p_yog); d.text((506, y1 + 150), "Yog-Sothoth (3)", fill=(205, 195, 245, 255))
+    sheet.paste(p_emb, (668, y1), p_emb); d.text((678, y1 + 150), "Civ Emblem", fill=(195, 225, 220, 255))
 
-    sheet.paste(b_rlyeh, (756, y1))
-    d.rectangle((756, y1, 756 + 385, y1 + 156), outline=(188, 162, 104, 210), width=2)
-    d.text((756, y1 + 162), "R'lyeh Rising Historic Moment (1024x576 DDS)", fill=(235, 205, 165, 255))
-
-    sheet.paste(b_carc, (1166, y1))
-    d.rectangle((1166, y1, 1166 + 385, y1 + 156), outline=(218, 184, 96, 210), width=2)
-    d.text((1166, y1 + 162), "Carcosa Rising Historic Moment (1024x576 DDS)", fill=(244, 220, 132, 255))
+    sheet.paste(b_rlyeh, (844, y1)); d.rectangle((844, y1, 844 + 355, y1 + 144), outline=(188, 162, 104, 210), width=2)
+    d.text((844, y1 + 150), "R'lyeh Rising Banner (1024x576 DDS)", fill=(235, 205, 165, 255))
+    sheet.paste(b_carc, (1222, y1)); d.rectangle((1222, y1, 1222 + 355, y1 + 144), outline=(218, 184, 96, 210), width=2)
+    d.text((1222, y1 + 150), "Carcosa Rising Banner (1024x576 DDS)", fill=(244, 220, 132, 255))
 
     # Row 2: 7 Unit icons & 6 Action icons
     y2 = 278
-    d.text((24, y2), "UNIT ICON ATLAS (7 SLOTS, 256..22px DDS)", fill=(140, 215, 200, 255))
-    u_labels = ["Sunken Lair", "Deep One", "Cultist", "Spawn", "Star-Spawn", "Faceless", "Pallid Mask"]
+    d.text((24, y2), "UNIT ICON ATLAS (8 SLOTS, 256..22px DDS)", fill=(140, 215, 200, 255))
+    u_labels = ["Lair", "Deep One", "Cultist", "Spawn", "Star-Spawn", "Faceless", "Pallid", "Dunwich"]
     for i, (ic, lbl) in enumerate(zip(unit_icons, u_labels)):
-        x = 24 + i * 116
-        im96 = ic.resize((96, 96), Image.Resampling.LANCZOS)
+        x = 24 + i * 102
+        im96 = ic.resize((88, 88), Image.Resampling.LANCZOS)
         sheet.paste(im96, (x, y2 + 24), im96)
         d.text((x + 4, y2 + 126), lbl, fill=(215, 224, 228, 255))
 
@@ -367,6 +372,7 @@ def main():
         circular_icon(heroes["cthulhu_leader.png"], 256),
         circular_icon(heroes["nyarlathotep_leader.png"], 256),
         circular_icon(heroes["hastur_leader.png"], 256),
+        circular_icon(heroes["yog_sothoth_leader.png"], 256),
     ]
     save_atlas(leader_icons, "OldOnes_Leaders", [256, 80, 64, 55, 50, 45, 32])
 
@@ -374,7 +380,7 @@ def main():
     save_atlas(civ_icons, "OldOnes_Civ", [256, 80, 64, 50, 48, 45, 44, 36, 32, 30, 22])
 
     # 2. Stylized Unit & Action Atlases
-    unit_icons = [make_stylized_icon(k, 256) for k in ("lair", "deep_one", "cultist", "spawn", "star_spawn", "herald", "pallid_mask")]
+    unit_icons = [make_stylized_icon(k, 256) for k in ("lair", "deep_one", "cultist", "spawn", "star_spawn", "herald", "pallid_mask", "dunwich_horror")]
     save_atlas(unit_icons, "OldOnes_Units", [256, 80, 64, 50, 38, 32, 22])
 
     action_icons = [make_stylized_icon(k, 256) for k in ("whispers", "dread", "rift", "dream", "purge", "infiltrate")]
@@ -401,6 +407,33 @@ def main():
         overlays.append(ov)
         write_dds_bgra(ov, os.path.join(OVERLAYS_DIR, f"{name}.dds"))
         ov.save(os.path.join(PREVIEW_DIR, f"{name}.png"), "PNG")
+
+    # 4b. Loading Screen Foreground (512x512) & 2D Diplomacy Fallback Leader Art (1024x576) for all 4 leaders
+    # Eliminates blank loading screen and Cleopatra 3D fallback in live Civ VI!
+    leader_art_specs = [
+        ("Cthulhu",      "cthulhu_leader.png",      (16, 36, 42)),
+        ("Nyarlathotep", "nyarlathotep_leader.png", (38, 28, 24)),
+        ("Hastur",       "hastur_leader.png",       (42, 34, 20)),
+        ("YogSothoth",   "yog_sothoth_leader.png",  (22, 22, 44)),
+    ]
+    for lname, hkey, bg_col in leader_art_specs:
+        src_im = heroes[hkey].convert("RGBA")
+        # Loading foreground: crisp 512x512 circular-framed bust with subtle antique gold ring
+        ld = circular_icon(src_im, 512)
+        write_dds_bgra(ld, os.path.join(OVERLAYS_DIR, f"OldOnes_Loading_{lname}.dds"))
+        # Diplomacy / 2D Fallback Leader screen (1024x576): atmospheric dark backdrop + centered portrait
+        fb = Image.new("RGBA", (1024, 576), (*bg_col, 255))
+        # Subtle blurred background aura from the portrait itself
+        aura = src_im.resize((1024, 576), Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(radius=22))
+        aura_arr = np.array(aura, dtype=np.float32)
+        aura_arr[:, :, :3] *= 0.38
+        fb = Image.alpha_composite(fb, Image.fromarray(aura_arr.astype(np.uint8), "RGBA"))
+        bust = src_im.resize((520, 520), Image.Resampling.LANCZOS)
+        # Soft radial edge fade on bust
+        fb.paste(bust, (252, 28), bust)
+        fd = ImageDraw.Draw(fb)
+        fd.rectangle((250, 26, 774, 550), outline=(198, 168, 102, 210), width=3)
+        write_dds_bgra(fb, os.path.join(OVERLAYS_DIR, f"OldOnes_Fallback_{lname}.dds"))
 
     # 5. Contact sheet
     build_contact_sheet(heroes, unit_icons, action_icons, overlays)

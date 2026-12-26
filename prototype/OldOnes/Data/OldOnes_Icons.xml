@@ -3,13 +3,13 @@
 <GameData>
   <IconTextureAtlases>
     <!-- Leaders (3 slots: 0=Cthulhu, 1=Nyarlathotep, 2=Hastur) -->
-    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="256" IconsPerRow="3" IconsPerColumn="1" Filename="OldOnes_Leaders_256.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="80"  IconsPerRow="3" IconsPerColumn="1" Filename="OldOnes_Leaders_80.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="64"  IconsPerRow="3" IconsPerColumn="1" Filename="OldOnes_Leaders_64.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="55"  IconsPerRow="3" IconsPerColumn="1" Filename="OldOnes_Leaders_55.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="50"  IconsPerRow="3" IconsPerColumn="1" Filename="OldOnes_Leaders_50.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="45"  IconsPerRow="3" IconsPerColumn="1" Filename="OldOnes_Leaders_45.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="32"  IconsPerRow="3" IconsPerColumn="1" Filename="OldOnes_Leaders_32.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="256" IconsPerRow="4" IconsPerColumn="1" Filename="OldOnes_Leaders_256.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="80"  IconsPerRow="4" IconsPerColumn="1" Filename="OldOnes_Leaders_80.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="64"  IconsPerRow="4" IconsPerColumn="1" Filename="OldOnes_Leaders_64.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="55"  IconsPerRow="4" IconsPerColumn="1" Filename="OldOnes_Leaders_55.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="50"  IconsPerRow="4" IconsPerColumn="1" Filename="OldOnes_Leaders_50.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="45"  IconsPerRow="4" IconsPerColumn="1" Filename="OldOnes_Leaders_45.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_LEADERS" IconSize="32"  IconsPerRow="4" IconsPerColumn="1" Filename="OldOnes_Leaders_32.dds"/>
 
     <!-- Civ Emblem (1 slot: 0=The Old Ones) -->
     <Row Name="ICON_ATLAS_OLDONES_CIV" IconSize="256" IconsPerRow="1" IconsPerColumn="1" Filename="OldOnes_Civ_256.dds"/>
@@ -25,13 +25,13 @@
     <Row Name="ICON_ATLAS_OLDONES_CIV" IconSize="22"  IconsPerRow="1" IconsPerColumn="1" Filename="OldOnes_Civ_22.dds"/>
 
     <!-- Units (7 slots: Lair, Deep One, Cultist, Spawn, Star-Spawn, Faceless Herald, Pallid Mask) -->
-    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="256" IconsPerRow="7" IconsPerColumn="1" Filename="OldOnes_Units_256.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="80"  IconsPerRow="7" IconsPerColumn="1" Filename="OldOnes_Units_80.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="64"  IconsPerRow="7" IconsPerColumn="1" Filename="OldOnes_Units_64.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="50"  IconsPerRow="7" IconsPerColumn="1" Filename="OldOnes_Units_50.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="38"  IconsPerRow="7" IconsPerColumn="1" Filename="OldOnes_Units_38.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="32"  IconsPerRow="7" IconsPerColumn="1" Filename="OldOnes_Units_32.dds"/>
-    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="22"  IconsPerRow="7" IconsPerColumn="1" Filename="OldOnes_Units_22.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="256" IconsPerRow="8" IconsPerColumn="1" Filename="OldOnes_Units_256.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="80"  IconsPerRow="8" IconsPerColumn="1" Filename="OldOnes_Units_80.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="64"  IconsPerRow="8" IconsPerColumn="1" Filename="OldOnes_Units_64.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="50"  IconsPerRow="8" IconsPerColumn="1" Filename="OldOnes_Units_50.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="38"  IconsPerRow="8" IconsPerColumn="1" Filename="OldOnes_Units_38.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="32"  IconsPerRow="8" IconsPerColumn="1" Filename="OldOnes_Units_32.dds"/>
+    <Row Name="ICON_ATLAS_OLDONES_UNITS" IconSize="22"  IconsPerRow="8" IconsPerColumn="1" Filename="OldOnes_Units_22.dds"/>
 
     <!-- Actions & Resources (6 slots: Whispers, Dread, Abyssal Rift, Dream-Weave, Sanity Purge, Infiltrate) -->
     <Row Name="ICON_ATLAS_OLDONES_ACTIONS" IconSize="256" IconsPerRow="6" IconsPerColumn="1" Filename="OldOnes_Actions_256.dds"/>

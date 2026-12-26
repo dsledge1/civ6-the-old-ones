@@ -85,6 +85,12 @@ local function BuildMockEnv(opts)
     gi.OldOnes_Omens           = MakeTable(__SQL_DATA.OldOnes_Omens, "OmenType")
     gi.OldOnes_Crises          = MakeTable(__SQL_DATA.OldOnes_Crises, "CrisisType")
     gi.OldOnes_CultistRanks    = MakeTable(__SQL_DATA.OldOnes_CultistRanks, "RankLevel")
+    gi.OldOnes_Governors       = MakeTable(__SQL_DATA.OldOnes_Governors, "GovernorType")
+    gi.OldOnes_GovernorPromotions = MakeTable(__SQL_DATA.OldOnes_GovernorPromotions, "PromotionType")
+    gi.OldOnes_Arcana          = MakeTable(__SQL_DATA.OldOnes_Arcana, "ArcanaType")
+    gi.OldOnes_SecretCultistOps = MakeTable(__SQL_DATA.OldOnes_SecretCultistOps, "OpType")
+    gi.OldOnes_EndgameStages   = MakeTable(__SQL_DATA.OldOnes_EndgameStages, "StageLevel")
+    gi.OldOnes_MapMutations    = MakeTable(__SQL_DATA.OldOnes_MapMutations, "MutationType")
     gi.Units                   = MakeTable(__SQL_DATA.Units, "UnitType")
     gi.Victories               = MakeTable(__SQL_DATA.Victories, "VictoryType")
     gi.Terrains = MakeTable({
@@ -320,6 +326,8 @@ local function BuildMockEnv(opts)
         OLDONES_PATH_SUNKEN_AGE = 1,
         OLDONES_PATH_DREAMING = 1,
         OLDONES_OMENS_ENABLED = 1,
+        OLDONES_SECRET_CULTIST_MODE = (opts and opts.secretCultist) and 1 or 0,
+        OLDONES_ENDGAME_COLLAPSE = 1,
         OLDONES_R12_MITIGATION = 1,
     }
     local GameConfigMock = {
@@ -345,6 +353,11 @@ local function BuildMockEnv(opts)
         OldOnes_SanityPurge = MakeEvent(),
         OldOnes_SealRift    = MakeEvent(),
         OldOnes_ResolveCrisis = MakeEvent(),
+        OldOnes_UnlockGovPromo = MakeEvent(),
+        OldOnes_UnlockArcana = MakeEvent(),
+        OldOnes_SecretOp = MakeEvent(),
+        OldOnes_UnmaskVote = MakeEvent(),
+        OldOnes_CleanseWonder = MakeEvent(),
         OnPillage           = MakeEvent(),
     }
 
@@ -416,12 +429,16 @@ local function BuildMockEnv(opts)
     OldOnes_Omens = nil
     OldOnes_AIBoss = nil
     OldOnes_Crises = nil
+    OldOnes_SecretCultist = nil
+    OldOnes_Endgame = nil
     OldOnes_Gameplay = nil
 
     if quietLogs then print = function() end end
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_Omens.lua")
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_AIBoss.lua")
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_Crises.lua")
+    dofile(__MOD_ROOT .. "/Scripts/OldOnes_SecretCultist.lua")
+    dofile(__MOD_ROOT .. "/Scripts/OldOnes_Endgame.lua")
     dofile(__MOD_ROOT .. "/Scripts/OldOnes_Gameplay.lua")
     print = _origPrint
 
@@ -837,6 +854,83 @@ end
 
 
 
+
+
+-- =====================================================================================
+-- TEST 15: Yog-Sothoth Lore Pack #4 + Eldritch Governors + Eldritch Arcana
+-- =====================================================================================
+TLog("[Suite 15] Yog-Sothoth Lore Pack #4, Planar Gateways, Governors & Arcana")
+do
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_YOG_SOTHOTH", leader = "LEADER_OLDONES_YOG_SOTHOTH" })
+    AssertEq(OldOnes_Gameplay.GetActivePack(), "LORE_PACK_YOG_SOTHOTH", "Active pack switched to Yog-Sothoth")
+    AssertEq(Game.GetProperty("OO_ACTIVE_LEADER_INDEX"), 3, "Yog-Sothoth leader atlas slot is 3")
+
+    -- Open 2 linked Planar Gateways and verify PlanarGateBonus Dread resonance
+    Game.SetProperty("OO_RIFTS", "10;20")
+    local dBefore = Players[0]:GetProperty("OO_DREAD") or 0
+    env.stepTurn(2)
+    Assert((Players[0]:GetProperty("OO_DREAD") or 0) > dBefore + 2, "Linked Planar Gateways generate bonus Dread")
+
+    -- Unlock Eldritch Governor Promotion & Eldritch Arcana via MP-safe GameEvents
+    Players[0]:SetProperty("OO_DREAD", 300)
+    env.fire("OldOnes_UnlockGovPromo", 0, { PromotionType = "GOVP_OBED_1A" })
+    AssertEq(Game.GetProperty("OO_GOV_COUNT"), 1, "Eldritch Governor promotion unlocked via MP-safe op")
+    AssertEq(Game.GetProperty("OO_BONUS_RIFT_CO2"), 2, "Obed Marsh promotion adds +2 Rift CO2 bonus")
+
+    env.fire("OldOnes_UnlockArcana", 0, { ArcanaType = "ARCANA_ABYSSAL_CURRENTS" })
+    AssertEq(Game.GetProperty("OO_ARCANA_COUNT"), 1, "Eldritch Arcana doctrine unlocked via MP-safe op")
+
+    -- Awaken Yog-Sothoth and verify Dunwich Horrors emerge
+    OldOnes_Gameplay.DoAwaken("yog test")
+    local hasDunwich = false
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_DUNWICH_HORROR" then hasDunwich = true end
+    end
+    Assert(hasDunwich, "Yog-Sothoth Awakening spawns UNIT_OLDONES_DUNWICH_HORROR")
+end
+
+-- =====================================================================================
+-- TEST 16: Secret Cultist Among Players (Traitor Sabotage & Inquisition Unmask Vote)
+-- =====================================================================================
+TLog("[Suite 16] Secret Cultist Traitor Sabotage & Inquisition Unmask Vote")
+do
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_NYARLATHOTEP", leader = "LEADER_OLDONES_NYARLATHOTEP", secretCultist = true, seed = 404 })
+    AssertEq(Game.GetProperty("OO_SC_ENABLED"), 1, "Secret Cultist mode enabled on Turn 1")
+    local traitorID = Game.GetProperty("OO_SC_TRAITOR_ID")
+    Assert(type(traitorID) == "number" and traitorID > 0, "Secret Cultist traitor deterministically assigned")
+
+    local d0 = Players[0]:GetProperty("OO_DREAD") or 0
+    env.fire("OldOnes_SecretOp", traitorID, { OpType = "SC_OP_LEAK_INTEL" })
+    Assert((Players[0]:GetProperty("OO_DREAD") or 0) >= d0 + 90, "Traitor Leak Intel funnels +90 Dread")
+    Assert((Game.GetProperty("OO_SC_SUSPICION") or 0) >= 12, "Traitor sabotage increases Suspicion")
+
+    -- Raise suspicion to >= 30 and cast Inquisition Unmask Vote from a loyalist
+    Game.SetProperty("OO_SC_SUSPICION", 35)
+    local voter = (traitorID == 1) and 2 or 1
+    env.fire("OldOnes_UnmaskVote", voter, { AccusedID = traitorID })
+    AssertEq(Game.GetProperty("OO_SC_UNMASKED"), 1, "Inquisition Unmask Vote successfully unmasks Secret Cultist")
+end
+
+-- =====================================================================================
+-- TEST 17: Post-Awakening Global Sanity Collapse, Corrupted Wonders & Map Mutations
+-- =====================================================================================
+TLog("[Suite 17] Post-Awakening Sanity Collapse, Elder Sign Coalition & Map Mutations")
+do
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_RIFTS", "10;20;30")
+    OldOnes_Gameplay.DoAwaken("endgame test")
+    for t = 2, 14 do env.stepTurn(t) end
+    AssertEq(Game.GetProperty("OO_COALITION_ACTIVE"), 1, "Elder Sign Counter-Alliance active post-Awakening")
+    Assert((Game.GetProperty("OO_ENDGAME_POINTS") or 0) >= 100, "Global Sanity Collapse accumulates post-Awakening")
+    Assert((Game.GetProperty("OO_ENDGAME_STAGE") or 0) >= 2, "Sanity Collapse escalates to Stage 2+")
+    Assert((Game.GetProperty("OO_MAP_MUTATIONS") or 0) >= 1, "Dynamic Map-Mutation event triggered post-Awakening")
+
+    local cwBefore = Game.GetProperty("OO_CORRUPT_WONDERS") or 0
+    if cwBefore > 0 then
+        env.fire("OldOnes_CleanseWonder", 1)
+        AssertEq(Game.GetProperty("OO_CORRUPT_WONDERS"), cwBefore - 1, "Coalition player can cleanse a Corrupted Wonder")
+    end
+end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end

@@ -74,3 +74,11 @@ If anything looks off during your first live test:
 2. Check **`Database.log`** for any SQL errors on load.
 3. Check **`Lua.log`** and search for `[OldOnes]` — every turn, Omen, Crisis, AI Boss action, and Awakening wave logs cleanly there.
 4. Use the in-game **Debug Ping** button in the Old Ones Preparation Panel to confirm multiplayer script operations are syncing across all clients.
+
+---
+
+## Wave 4 (v0.6) Additions for Game Night
+- **4th Elder God — Yog-Sothoth, The Key and the Gate:** Spawns the **Dunwich Horror** (hidden planar stalker traversing mountains & ocean) and links open Abyssal Rifts into **Planar Gateways** (+25% ritual/phase-shift power).
+- **Optional Secret Cultist Traitor Mode:** Enable **Secret Cultist Mode** in the lobby setup (3–6 players) to secretly assign one rival player as an Old Ones collaborator with covert sabotage operations (*Drain Sanity*, *Open Coastal Gate*, *Leak Intel*) and an **Inquisition Unmask Vote** for loyal players.
+- **Post-Awakening Sanity Collapse Endgame:** After Awakening, the world escalates through 4 Collapse Stages with Corrupted Wonders, Dynamic Map Mutations, and an **Elder Sign Counter-Alliance** for surviving civs.
+- **Prep Dashboard Toggle:** Click the pinned **Old Ones** toggle button on the right edge of the HUD at any time from Turn 1 to open/collapse the Preparation Dashboard, unlock Eldritch Arcana, or promote your 3 unique Eldritch Governors.

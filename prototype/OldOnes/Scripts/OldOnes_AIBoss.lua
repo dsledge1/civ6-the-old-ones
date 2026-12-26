@@ -105,7 +105,30 @@ function M.TakeTurn(ctx)
         local cultCount = CountUnitsOfType(pPlayer, "UNIT_OLDONES_CULTIST")
         local applied = false
 
-        if style == "THEATRICAL" then
+        if style == "PLANAR" then
+            -- Yog-Sothoth (PLANAR) AI Boss: prioritizes Planar Gateways, Dunwich Horrors, Silver Key Dread, and Threshold Sites
+            if deepCount < 2 then
+                local opt = FindPrepByKind(pack.LorePackType, "SPAWN_UNIT", "UNIT_OLDONES_DEEP_ONE")
+                if opt ~= nil then applied = ctx.applyPrep(ctx.oldOnesID, opt.PrepOptionType, -1, -1) end
+            end
+            if not applied and ctx.getRiftCount() < (pack.SunkenMinRifts or 3) then
+                local opt = FindPrepByKind(pack.LorePackType, "OPEN_RIFT", nil)
+                if opt ~= nil then
+                    if whispers < opt.Cost then break end
+                    local wp = FindWaterPlotNearLair(lair)
+                    if wp ~= nil then applied = ctx.applyBossWaterOp(opt.PrepOptionType, wp) end
+                end
+            end
+            if not applied and ctx.getSiteCount() < ctx.siteCap() then
+                local opt = FindPrepByKind(pack.LorePackType, "MARK_SITE", nil)
+                local wp = FindWaterPlotNearLair(lair)
+                if opt ~= nil and wp ~= nil then applied = ctx.applyBossWaterOp(opt.PrepOptionType, wp) end
+            end
+            if not applied then
+                local opt = FindPrepByKind(pack.LorePackType, "DREAD", nil)
+                if opt ~= nil then applied = ctx.applyPrep(ctx.oldOnesID, opt.PrepOptionType, -1, -1) end
+            end
+        elseif style == "THEATRICAL" then
             -- Hastur (THEATRICAL) AI Boss: prioritizes Cultists, Yellow Play (Dream-Weave), Infiltrate, Pallid Masquerade, and Carcosa Shores
             if cultCount < 2 then
                 local opt = FindPrepByKind(pack.LorePackType, "SPAWN_UNIT", "UNIT_OLDONES_CULTIST")

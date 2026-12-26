@@ -60,6 +60,12 @@ const HARNESS_LUA = [
 '  gi.OldOnes_Omens = MakeTable(__SQL_DATA.OldOnes_Omens, "OmenType")',
 '  gi.OldOnes_Crises = MakeTable(__SQL_DATA.OldOnes_Crises, "CrisisType")',
 '  gi.OldOnes_CultistRanks = MakeTable(__SQL_DATA.OldOnes_CultistRanks, "RankLevel")',
+'  gi.OldOnes_Governors = MakeTable(__SQL_DATA.OldOnes_Governors, "GovernorType")',
+'  gi.OldOnes_GovernorPromotions = MakeTable(__SQL_DATA.OldOnes_GovernorPromotions, "PromotionType")',
+'  gi.OldOnes_Arcana = MakeTable(__SQL_DATA.OldOnes_Arcana, "ArcanaType")',
+'  gi.OldOnes_SecretCultistOps = MakeTable(__SQL_DATA.OldOnes_SecretCultistOps, "OpType")',
+'  gi.OldOnes_EndgameStages = MakeTable(__SQL_DATA.OldOnes_EndgameStages, "StageLevel")',
+'  gi.OldOnes_MapMutations = MakeTable(__SQL_DATA.OldOnes_MapMutations, "MutationType")',
 '  gi.Units = MakeTable(__SQL_DATA.Units, "UnitType")',
 '  gi.Victories = MakeTable(__SQL_DATA.Victories, "VictoryType")',
 '  gi.Terrains = MakeTable({ { TerrainType="TERRAIN_OCEAN" }, { TerrainType="TERRAIN_COAST" }, { TerrainType="TERRAIN_GRASS" }, { TerrainType="TERRAIN_DESERT" }, { TerrainType="TERRAIN_PLAINS" }, { TerrainType="TERRAIN_GRASS_MOUNTAIN" } }, "TerrainType")',
@@ -119,12 +125,12 @@ const HARNESS_LUA = [
 '  local gameProps = {}',
 '  local GameMock = { GetCurrentGameTurn=function() return curTurn end, GetProperty=function(k) return gameProps[k] end,',
 '    SetProperty=function(k, v) gameProps[k] = v end, GetRandNum=function(n) return NextRand(n) end, SetWinningPlayer=function() end }',
-'  local cfgVals = { OLDONES_MODE=1, OLDONES_LORE_PACK=opts.lorePack, OLDONES_AWAKEN_TURN=200, OLDONES_OMENS_ENABLED=1, OLDONES_R12_MITIGATION=1,',
+'  local cfgVals = { OLDONES_MODE=1, OLDONES_LORE_PACK=opts.lorePack, OLDONES_AWAKEN_TURN=opts.awakenTurn or 200, OLDONES_OMENS_ENABLED=1, OLDONES_R12_MITIGATION=1, OLDONES_SECRET_CULTIST_MODE=opts.secretCultist and 1 or 0, OLDONES_ENDGAME_COLLAPSE=1,',
 '    OLDONES_PATH_CABAL=1, OLDONES_PATH_RITUAL=1, OLDONES_PATH_CONQUEST=1, OLDONES_PATH_SUNKEN_AGE=1, OLDONES_PATH_DREAMING=1 }',
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -135,7 +141,7 @@ const HARNESS_LUA = [
 '  TerrainBuilder = { SetTerrainType=function(pl, ti) pl._terrain = ti; pl._water = false end }',
 '  ImprovementBuilder = { SetImprovementPillaged=function() end }',
 '  GameRandomEvents = { ApplyEvent=function() end }; GameClimate = { AddCO2=function() end }',
-'  include = nil; OldOnes_Omens = nil; OldOnes_AIBoss = nil; OldOnes_Crises = nil; OldOnes_Gameplay = nil',
+'  include = nil; OldOnes_Omens = nil; OldOnes_AIBoss = nil; OldOnes_Crises = nil; OldOnes_SecretCultist = nil; OldOnes_Endgame = nil; OldOnes_Gameplay = nil',
 '  if opts.snapshot ~= nil then',
 '    rng = opts.snapshot.rng; curTurn = opts.snapshot.turn; nextUID = opts.snapshot.nextUID',
 '    for k, v in pairs(opts.snapshot.gameProps) do gameProps[k] = v end',
@@ -146,6 +152,8 @@ const HARNESS_LUA = [
 '  dofile(__MOD_ROOT .. "/Scripts/OldOnes_Omens.lua")',
 '  dofile(__MOD_ROOT .. "/Scripts/OldOnes_AIBoss.lua")',
 '  dofile(__MOD_ROOT .. "/Scripts/OldOnes_Crises.lua")',
+'  dofile(__MOD_ROOT .. "/Scripts/OldOnes_SecretCultist.lua")',
+'  dofile(__MOD_ROOT .. "/Scripts/OldOnes_Endgame.lua")',
 '  dofile(__MOD_ROOT .. "/Scripts/OldOnes_Gameplay.lua")',
 '  print = _origPrint',
 '  return {',
@@ -198,15 +206,16 @@ const PACKS = [
   { lorePack: 'LORE_PACK_CTHULHU', leader: 'LEADER_OLDONES_CTHULHU', preps: ['PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DARK_RITUAL', 'PREP_CTHULHU_MARK_SITE'] },
   { lorePack: 'LORE_PACK_NYARLATHOTEP', leader: 'LEADER_OLDONES_NYARLATHOTEP', preps: ['PREP_NYAR_CULTIST', 'PREP_NYAR_DARK_SERMON', 'PREP_NYAR_MARK_SITE'] },
   { lorePack: 'LORE_PACK_HASTUR', leader: 'LEADER_OLDONES_HASTUR', preps: ['PREP_HAS_CULTIST', 'PREP_HAS_CARCOSA_HYMN', 'PREP_HAS_MARK_SITE'] },
+  { lorePack: 'LORE_PACK_YOG_SOTHOTH', leader: 'LEADER_OLDONES_YOG_SOTHOTH', preps: ['PREP_YOG_CULTIST', 'PREP_YOG_SILVER_KEY', 'PREP_YOG_MARK_GATE'] },
 ];
 let totalTurns = 0, totalReloads = 0, desyncs = 0, crisesResolved = 0;
 for (let c = 0; c < numCampaigns; c++) {
-  const pk = PACKS[c % 3];
+  const pk = PACKS[c % 4];
   const oldOnesHuman = (c % 2 === 0);
   const speedMult = (c % 4 < 2) ? 100 : 50;
   const seed = 1000 + c * 37;
   const reloadTurn = 16 + (c % 12);
-  const opts = { lorePack: pk.lorePack, leader: pk.leader, oldOnesHuman, speedMult, seed };
+  const secretCultist = (c % 2 === 1); const awakenTurn = (c % 4 === 3) ? 28 : 200; const opts = { lorePack: pk.lorePack, leader: pk.leader, oldOnesHuman, speedMult, seed, secretCultist, awakenTurn };
   const vmA = resetVM(VM_A, opts);
   let vmB = resetVM(VM_B, opts);
   let fz = seed * 13 + 7;
@@ -250,7 +259,7 @@ def main():
         json.dump(data, tf)
         data_path = tf.name
     try:
-        res = subprocess.run(["node", "-e", FUZZ_JS, FENGARI, data_path, MOD, "120"], capture_output=True, text=True)
+        res = subprocess.run(["node", "-e", FUZZ_JS, FENGARI, data_path, MOD, "160"], capture_output=True, text=True)
         elapsed = time.time() - t0
         if res.stderr:
             print(res.stderr, end="", file=sys.stderr)
@@ -260,7 +269,7 @@ def main():
         s = json.loads(res.stdout.strip())
         print(
             f"MP FUZZ RESULT: PASS — {s['numCampaigns']} randomized campaigns "
-            f"(40 Cthulhu + 40 Nyarlathotep + 40 Hastur; Human + AI Boss; Standard + Online), "
+            f"(40 Cthulhu + 40 Nyarlathotep + 40 Hastur + 40 Yog-Sothoth; Human + AI Boss; Secret Cultist + Endgame), "
             f"{s['totalTurns']} turn hashes checked, {s['totalReloads']} mid-game Save->Fresh-VM-Reloads, "
             f"{s['crisesResolved']} crises resolved, {s['desyncs']} desyncs ({elapsed:.2f}s)"
         )

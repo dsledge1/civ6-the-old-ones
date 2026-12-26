@@ -31,6 +31,11 @@ GAMEPLAY_SQL = [
     "Data/LorePack_Nyarlathotep.sql",
     "Data/LorePack_Hastur.sql",
     "Data/OldOnes_Crises.sql",
+    "Data/LorePack_YogSothoth.sql",
+    "Data/OldOnes_Governors.sql",
+    "Data/OldOnes_Arcana.sql",
+    "Data/OldOnes_SecretCultist.sql",
+    "Data/OldOnes_Endgame.sql",
     "Data/OldOnes_StealthRules.sql",
     "Data/OldOnes_R12_VictoryFix.sql",
     "Data/OldOnes_NoReligiousVictory.sql",
@@ -98,7 +103,7 @@ def run_sql(db, rel):
         bad(f"{rel}: {e}")
 
 def check_sql():
-    print("[3] gameplay SQL vs real base-game schema (all 3 Lore Packs + Crises + Cultist Ranks)")
+    print("[3] gameplay SQL vs real base-game schema (all 4 Lore Packs + Governors + Arcana + Secret Cultist + Endgame)")
     os.makedirs(CACHE, exist_ok=True)
     schema = os.path.join(CACHE, "01_GameplaySchema.sql")
     if not os.path.exists(schema):
@@ -115,7 +120,7 @@ def check_sql():
         run_sql(db, rel)
 
     packs = [r[0] for r in db.execute("SELECT LorePackType FROM OldOnes_LorePacks ORDER BY LorePackType")]
-    (ok if len(packs) == 3 else bad)(f"LorePacks loaded: {packs} (expected 3)")
+    (ok if len(packs) == 4 else bad)(f"LorePacks loaded: {packs} (expected 4)")
 
     units = {r[0] for r in db.execute("SELECT UnitType FROM Units")}
     for (u,) in db.execute(
@@ -127,7 +132,7 @@ def check_sql():
         (ok if u in units else bad)(f"lore pack unit {u} defined")
 
     wc_rows = list(db.execute("SELECT LorePackType, WinConditionType, ConfigKey FROM OldOnes_WinConditions"))
-    (ok if len(wc_rows) == 15 else bad)(f"OldOnes_WinConditions has {len(wc_rows)} rows (expected 15 = 5 x 3 packs)")
+    (ok if len(wc_rows) == 20 else bad)(f"OldOnes_WinConditions has {len(wc_rows)} rows (expected 20 = 5 x 4 packs)")
     victories = {r[0] for r in db.execute("SELECT VictoryType FROM Victories")}
     for lp, wt, _ in wc_rows:
         vtype = "VICTORY_OLDONES_" + wt.replace("WIN_", "")
@@ -154,13 +159,37 @@ def check_sql():
     rk_n = db.execute("SELECT COUNT(*) FROM OldOnes_CultistRanks").fetchone()[0]
     (ok if rk_n == 3 else bad)(f"OldOnes_CultistRanks has {rk_n} faction escalation ranks (expected 3)")
 
+    gov_n = db.execute("SELECT COUNT(*) FROM OldOnes_Governors").fetchone()[0]
+    govp_n = db.execute("SELECT COUNT(*) FROM OldOnes_GovernorPromotions").fetchone()[0]
+    (ok if gov_n == 3 and govp_n == 18 else bad)(f"Eldritch Governors: {gov_n} governors, {govp_n} promotions (expected 3/18)")
+    arc_n = db.execute("SELECT COUNT(*) FROM OldOnes_Arcana").fetchone()[0]
+    (ok if arc_n == 12 else bad)(f"OldOnes_Arcana has {arc_n} doctrines (expected 12)")
+    sc_n = db.execute("SELECT COUNT(*) FROM OldOnes_SecretCultistOps").fetchone()[0]
+    (ok if sc_n == 3 else bad)(f"OldOnes_SecretCultistOps has {sc_n} ops (expected 3)")
+    eg_n = db.execute("SELECT COUNT(*) FROM OldOnes_EndgameStages").fetchone()[0]
+    mut_n = db.execute("SELECT COUNT(*) FROM OldOnes_MapMutations").fetchone()[0]
+    (ok if eg_n == 4 and mut_n == 3 else bad)(f"Endgame: {eg_n} Collapse Stages, {mut_n} Map Mutations (expected 4/3)")
+    # Live Civ VI playtest check: every leader has Types, Leaders, CivilizationLeaders, LoadingInfo, DiplomacyInfo
+    for ldr in ("LEADER_OLDONES_CTHULHU", "LEADER_OLDONES_NYARLATHOTEP", "LEADER_OLDONES_HASTUR", "LEADER_OLDONES_YOG_SOTHOTH"):
+        has_all = all(
+            db.execute(q, (ldr,)).fetchone()[0] == 1
+            for q in (
+                "SELECT COUNT(*) FROM Types WHERE Type=?",
+                "SELECT COUNT(*) FROM Leaders WHERE LeaderType=?",
+                "SELECT COUNT(*) FROM CivilizationLeaders WHERE LeaderType=?",
+                "SELECT COUNT(*) FROM LoadingInfo WHERE LeaderType=?",
+                "SELECT COUNT(*) FROM DiplomacyInfo WHERE Type=?",
+            )
+        )
+        (ok if has_all else bad)(f"Leader {ldr} complete in Types/Leaders/CivLeaders/LoadingInfo/DiplomacyInfo")
+
     print("[4] front-end SQL vs stub config tables")
     cdb = sqlite3.connect(":memory:")
     cdb.executescript(CONFIG_STUBS)
     for rel in CONFIG_SQL:
         run_sql(cdb, rel)
     n = cdb.execute("SELECT COUNT(*) FROM Players WHERE CivilizationType='CIVILIZATION_OLDONES'").fetchone()[0]
-    (ok if n == 9 else bad)(f"Players rows for 3 leaders x 3 rulesets ({n}, expected 9)")
+    (ok if n == 12 else bad)(f"Players rows for 4 leaders x 3 rulesets ({n}, expected 12)")
     cfg_ids = {r[0] for r in cdb.execute("SELECT ConfigurationId FROM Parameters")}
     (ok if "OLDONES_LORE_PACK" in cfg_ids else bad)("OLDONES_LORE_PACK parameter defined")
 
@@ -183,6 +212,9 @@ def check_lua():
 def check_loc():
     print("[6] LOC_ tags defined")
     text = open(os.path.join(MOD, "Text", "OldOnes_Text.xml"), encoding="utf-8").read()
+    t_root = ET.fromstring(text)
+    bad_lang = [r.get("Tag") for r in t_root.findall(".//Row") if r.get("Language") != "en_US"]
+    (ok if not bad_lang else bad)(f"All Text XML rows carry Language='en_US' (missing: {len(bad_lang)})")
     defined = set(re.findall(r'Tag="(LOC_[A-Z0-9_]+)"', text))
     used = set()
     for dp, _, fs in os.walk(MOD):
@@ -219,7 +251,7 @@ def check_dds_and_icons():
                     bad(f"{f}: expected 32-bit BGRA len={expected_len}, got bpp={bpp} len={len(raw)}")
                     continue
                 dds_count += 1
-    (ok if dds_count >= 38 else bad)(f"validated {dds_count} uncompressed 32-bit BGRA .dds files")
+    (ok if dds_count >= 46 else bad)(f"validated {dds_count} uncompressed 32-bit BGRA .dds files")
 
 def check_wav():
     print("[8] Wwise-ready WAV audio pack")
@@ -245,7 +277,7 @@ def check_wav():
                 bad(f"{f}: too quiet/silent (rms={rms_db:.1f}dB)")
             else:
                 wav_count += 1
-    (ok if wav_count == 10 else bad)(f"validated {wav_count}/10 44.1kHz 16-bit PCM .wav files (non-silent, no clipping)")
+    (ok if wav_count == 12 else bad)(f"validated {wav_count}/12 44.1kHz 16-bit PCM .wav files (non-silent, no clipping)")
 
 if __name__ == "__main__":
     check_xml()
@@ -255,5 +287,5 @@ if __name__ == "__main__":
     check_loc()
     check_dds_and_icons()
     check_wav()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.5)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.6)")
     sys.exit(1 if failures else 0)

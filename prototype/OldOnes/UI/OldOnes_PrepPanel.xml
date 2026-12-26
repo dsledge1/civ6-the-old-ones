@@ -15,6 +15,9 @@
     </Box>
   </Container>
 
+  <!-- Always-Accessible Right-Edge Toggle Button (v0.6) -->
+  <GridButton ID="OldOnesToggleBtn" Anchor="R,T" Offset="12,78" Size="148,28" Style="ButtonControl" String="Old Ones Panel"/>
+
   <!-- Full Custom Old Ones Preparation Dashboard -->
   <Container ID="Root" Anchor="R,T" Offset="12,110" Size="324,620" Hidden="1">
     <Box ID="Frame" Anchor="L,T" Size="324,620" Color="12,22,28,236">
@@ -53,6 +56,7 @@
           </Stack>
         </Box>
 
+        <Label ID="ArcanaGovLine" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="296"/>
         <Label ID="WinStatus" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="296"/>
         <Stack ID="OptionStack" Anchor="C,T" StackGrowth="Bottom" Padding="3"/>
 

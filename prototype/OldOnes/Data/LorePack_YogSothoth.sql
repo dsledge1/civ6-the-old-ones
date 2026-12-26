@@ -1,0 +1,106 @@
+-- Lore Pack 4: Yog-Sothoth, The Key and the Gate (v0.6).
+-- Unique mechanic: Planar Gateways (rift-linking + unit phase-shift + bonus Dread from linked gates),
+-- Dunwich Horror hidden planar stalker, PLANAR AI Boss archetype, and 16 unique Yog-Sothoth omens.
+
+INSERT INTO OldOnes_LorePacks (
+    LorePackType, Name, CivilizationType, LeaderType, LairUnitType, RisenTerrainType,
+    WhisperEveryNTurns, WhispersPerStep,
+    RitualDreadTarget, RitualChannelTurns,
+    CabalAlignedSway, CabalAlignedPercent, CabalHoldTurns, CabalExposureLimit,
+    ConquestCapitalsPercent,
+    SunkenFloodPercent, SunkenHoldTurns, SunkenMinRifts, SunkenRiftCO2PerTurn, SunkenRiftFloodRadius,
+    DreamingCityPercent, DreamingHoldTurns, DreamingCityThreshold, DreamingMadnessDecay, DreamingDistrictBonus, DreamWeaveSplash,
+    TithePerInfluenceLevel, MaxInfluenceLevel, ExposureMultiplierPct, PurgeBasePercent, PurgePerExposure,
+    OmenWeightTime, OmenWeightDread, OmenWeightSway, OmenWeightSites, OmenWeightMadness, OmenExposureBonus,
+    AwakenWaveCount, AwakenWaveIntervalTurns, AIBossStyle,
+    MadnessContagionPerTurn, AwakeningBannerDDS, PlanarGateBonus
+) VALUES (
+    'LORE_PACK_YOG_SOTHOTH', 'LOC_LORE_PACK_YOG_SOTHOTH_NAME', 'CIVILIZATION_OLDONES', 'LEADER_OLDONES_YOG_SOTHOTH',
+    'UNIT_OLDONES_LAIR', 'TERRAIN_GRASS',
+    4, 1,
+    1900, 8,
+    68, 70, 9, 65,
+    50,
+    50, 9, 3, 3, 3,
+    65, 10, 74, 1, 22, 16,
+    1, 3, 80, 1, 12,
+    25, 25, 15, 15, 20, 10,
+    3, 5, 'PLANAR',
+    0, 'OldOnes_Carcosa_Banner.dds', 25
+);
+
+INSERT INTO OldOnes_WinConditions (
+    LorePackType, WinConditionType, ConfigKey, Name, Description, Category,
+    Weight, RequiresAwakened, ForfeitedOnAwaken, EnabledByDefault, SortIndex
+) VALUES
+ ('LORE_PACK_YOG_SOTHOTH', 'WIN_RITUAL',     'OLDONES_PATH_RITUAL',     'LOC_WIN_RITUAL_NAME',     'LOC_WIN_RITUAL_DESC',     'ARCANE',     150, 0, 0, 1, 1),
+ ('LORE_PACK_YOG_SOTHOTH', 'WIN_SUNKEN_AGE', 'OLDONES_PATH_SUNKEN_AGE', 'LOC_WIN_SUNKEN_AGE_NAME', 'LOC_WIN_SUNKEN_AGE_DESC', 'ECOLOGICAL', 130, 0, 0, 1, 2),
+ ('LORE_PACK_YOG_SOTHOTH', 'WIN_DREAMING',   'OLDONES_PATH_DREAMING',   'LOC_WIN_DREAMING_NAME',   'LOC_WIN_DREAMING_DESC',   'PSIONIC',    115, 0, 0, 1, 3),
+ ('LORE_PACK_YOG_SOTHOTH', 'WIN_CONQUEST',   'OLDONES_PATH_CONQUEST',   'LOC_WIN_CONQUEST_NAME',   'LOC_WIN_CONQUEST_DESC',   'MILITARY',   105, 1, 0, 1, 4),
+ ('LORE_PACK_YOG_SOTHOTH', 'WIN_CABAL',      'OLDONES_PATH_CABAL',      'LOC_WIN_CABAL_NAME',      'LOC_WIN_CABAL_DESC',      'DIPLOMATIC', 90,  0, 1, 1, 5);
+
+INSERT INTO OldOnes_PrepOptions (PrepOptionType, LorePackType, Name, Description, Kind, Cost, UnitType, Amount, MaxUses, Path, SortIndex) VALUES
+ ('PREP_YOG_DUNWICH',     'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_DUNWICH_NAME',     'LOC_PREP_YOG_DUNWICH_DESC',     'SPAWN_UNIT',   2, 'UNIT_OLDONES_DUNWICH_HORROR', 0, 0, 'CONQUEST',   1),
+ ('PREP_YOG_DEEP_ONE',    'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_DEEP_ONE_NAME',    'LOC_PREP_YOG_DEEP_ONE_DESC',    'SPAWN_UNIT',   1, 'UNIT_OLDONES_DEEP_ONE',       0, 0, 'ANY',        2),
+ ('PREP_YOG_CULTIST',     'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_CULTIST_NAME',     'LOC_PREP_YOG_CULTIST_DESC',     'SPAWN_UNIT',   1, 'UNIT_OLDONES_CULTIST',        0, 0, 'CABAL',      3),
+ ('PREP_YOG_PLANAR_GATE', 'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_PLANAR_GATE_NAME', 'LOC_PREP_YOG_PLANAR_GATE_DESC', 'OPEN_RIFT',    2, NULL,                          1, 0, 'SUNKEN_AGE', 4),
+ ('PREP_YOG_SILVER_KEY',  'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_SILVER_KEY_NAME',  'LOC_PREP_YOG_SILVER_KEY_DESC',  'DREAD',        1, NULL,                         24, 0, 'RITUAL',     5),
+ ('PREP_YOG_INFILTRATE',  'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_INFILTRATE_NAME',  'LOC_PREP_YOG_INFILTRATE_DESC',  'INFILTRATE',   1, NULL,                          1, 0, 'CABAL',      6),
+ ('PREP_YOG_TIME_DREAM',  'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_TIME_DREAM_NAME',  'LOC_PREP_YOG_TIME_DREAM_DESC',  'DREAM_WEAVE',  1, NULL,                         40, 0, 'DREAMING',   7),
+ ('PREP_YOG_MARK_GATE',   'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_MARK_GATE_NAME',   'LOC_PREP_YOG_MARK_GATE_DESC',   'MARK_SITE',    1, NULL,                          0, 0, 'CONQUEST',   8),
+ ('PREP_YOG_LEADER_ECHO', 'LORE_PACK_YOG_SOTHOTH', 'LOC_PREP_YOG_LEADER_ECHO_NAME', 'LOC_PREP_YOG_LEADER_ECHO_DESC', 'LEADER_DREAM', 1, NULL,                         20, 0, 'CABAL',      9);
+
+INSERT INTO OldOnes_HarvestSources (LorePackType, SourceKind, SourceType, DreadPerTurn, DepletionTurns) VALUES
+ ('LORE_PACK_YOG_SOTHOTH', 'TERRAIN',        'TERRAIN_OCEAN',          2, 30),
+ ('LORE_PACK_YOG_SOTHOTH', 'TERRAIN',        'TERRAIN_GRASS_MOUNTAIN', 3, 25),
+ ('LORE_PACK_YOG_SOTHOTH', 'TERRAIN',        'TERRAIN_PLAINS_MOUNTAIN',3, 25),
+ ('LORE_PACK_YOG_SOTHOTH', 'FEATURE',        'FEATURE_VOLCANO',        3, 20),
+ ('LORE_PACK_YOG_SOTHOTH', 'NATURAL_WONDER', 'ANY',                    5, 25);
+
+INSERT INTO OldOnes_DreadEvents (LorePackType, EventType, Dread) VALUES
+ ('LORE_PACK_YOG_SOTHOTH', 'PILLAGE', 25);
+
+INSERT INTO OldOnes_EmergenceSpawns (LorePackType, UnitType, CountPerSite, WaveNumber) VALUES
+ ('LORE_PACK_YOG_SOTHOTH', 'UNIT_OLDONES_DUNWICH_HORROR', 2, 1),
+ ('LORE_PACK_YOG_SOTHOTH', 'UNIT_OLDONES_STAR_SPAWN',     1, 1),
+ ('LORE_PACK_YOG_SOTHOTH', 'UNIT_OLDONES_DUNWICH_HORROR', 1, 2),
+ ('LORE_PACK_YOG_SOTHOTH', 'UNIT_OLDONES_STAR_SPAWN',     1, 3);
+
+INSERT INTO OldOnes_AwakenUpgrades (LorePackType, FromUnitType, ToUnitType) VALUES
+ ('LORE_PACK_YOG_SOTHOTH', 'UNIT_OLDONES_DEEP_ONE', 'UNIT_OLDONES_DUNWICH_HORROR');
+
+INSERT INTO OldOnes_Catastrophes (LorePackType, RandomEventType, TargetKind, Count) VALUES
+ ('LORE_PACK_YOG_SOTHOTH', 'RANDOM_EVENT_SOLAR_FLARE',   'COASTAL_CITY', 4),
+ ('LORE_PACK_YOG_SOTHOTH', 'RANDOM_EVENT_METEOR_SHOWER', 'COASTAL_CITY', 3);
+
+INSERT INTO OldOnes_OmenTiers (LorePackType, Tier, Name, MinLevel, MaxLevel, CadenceTurns, OverlayTintHex, OverlayAlpha, SoundEvent) VALUES
+ ('LORE_PACK_YOG_SOTHOTH', 1, 'LOC_OMEN_TIER_1_NAME', 0,  24, 11, '202442', 10, 'Play_OldOnes_Omen_Tier1'),
+ ('LORE_PACK_YOG_SOTHOTH', 2, 'LOC_OMEN_TIER_2_NAME', 25, 49, 7,  '302A58', 20, 'Play_OldOnes_Planar_Gate'),
+ ('LORE_PACK_YOG_SOTHOTH', 3, 'LOC_OMEN_TIER_3_NAME', 50, 74, 5,  '4A3070', 32, 'Play_OldOnes_Planar_Gate'),
+ ('LORE_PACK_YOG_SOTHOTH', 4, 'LOC_OMEN_TIER_4_NAME', 75, 100, 3, '722446', 46, 'Play_OldOnes_Omen_Tier4');
+
+-- 16 Distinct Yog-Sothoth Omens across Tiers 1-4 (78 total omens across all 4 packs!)
+INSERT INTO OldOnes_Omens (
+    OmenType, LorePackType, Tier, Kind, Weight, Name, Description, Icon,
+    RequiresExpansion, FallbackOmenType, EffectType, EffectArg, EffectMagnitude, MadnessDelta,
+    OverlayPreset, SoundEvent, IsFinale
+) VALUES
+ ('OMEN_YOG_T1_CLOCKS_STOP',    'LORE_PACK_YOG_SOTHOTH', 1, 'NOTIFY',       14, 'LOC_OMEN_YOG_T1_CLOCKS_NAME',  'LOC_OMEN_YOG_T1_CLOCKS_DESC',  'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'MADNESS_SURGE',   NULL, 4,  5,  'SUBTLE_FOG', 'Play_OldOnes_Omen_Tier1', 0),
+ ('OMEN_YOG_T1_SILVER_KEY',     'LORE_PACK_YOG_SOTHOTH', 1, 'NOTIFY',       12, 'LOC_OMEN_YOG_T1_KEY_NAME',     'LOC_OMEN_YOG_T1_KEY_DESC',     'ICON_NOTIFICATION_RESOURCE_DISCOVERED',       NULL, NULL, 'NONE',            NULL, 0,  4,  'NONE',       'Play_OldOnes_Omen_Tier1', 0),
+ ('OMEN_YOG_T1_ASTROLABE_HUM',  'LORE_PACK_YOG_SOTHOTH', 1, 'VISUAL_AUDIO', 12, 'LOC_OMEN_YOG_T1_HUM_NAME',     'LOC_OMEN_YOG_T1_HUM_DESC',     'ICON_NOTIFICATION_DISCOVER_CONTINENT',        NULL, NULL, 'NONE',            NULL, 0,  4,  'SUBTLE_FOG', 'Play_OldOnes_Planar_Gate', 0),
+ ('OMEN_YOG_T1_WHATELEY_TOME',  'LORE_PACK_YOG_SOTHOTH', 1, 'REAL_EFFECT',  12, 'LOC_OMEN_YOG_T1_TOME_NAME',    'LOC_OMEN_YOG_T1_TOME_DESC',    'ICON_NOTIFICATION_SPY_ENEMY_CAPTURED',        NULL, NULL, 'MADNESS_SURGE',   NULL, 6,  6,  'NONE',       'Play_OldOnes_Omen_Tier1', 0),
+
+ ('OMEN_YOG_T2_TWIN_HORIZONS',  'LORE_PACK_YOG_SOTHOTH', 2, 'VISUAL_AUDIO', 15, 'LOC_OMEN_YOG_T2_HORIZON_NAME', 'LOC_OMEN_YOG_T2_HORIZON_DESC', 'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'MADNESS_SURGE',   NULL, 9,  9,  'SUBTLE_FOG', 'Play_OldOnes_Planar_Gate', 0),
+ ('OMEN_YOG_T2_VANISHED_SHIP',  'LORE_PACK_YOG_SOTHOTH', 2, 'REAL_EFFECT',  14, 'LOC_OMEN_YOG_T2_SHIP_NAME',    'LOC_OMEN_YOG_T2_SHIP_DESC',    'ICON_NOTIFICATION_BARBARIANS_SIGHTED',        NULL, NULL, 'COAST_YIELD_DIP', NULL, 1,  8,  'DEEP_FOG',   'Play_OldOnes_Planar_Gate', 0),
+ ('OMEN_YOG_T2_DUNWICH_HOWL',   'LORE_PACK_YOG_SOTHOTH', 2, 'NOTIFY',       12, 'LOC_OMEN_YOG_T2_HOWL_NAME',    'LOC_OMEN_YOG_T2_HOWL_DESC',    'ICON_NOTIFICATION_BARBARIANS_SIGHTED',        NULL, NULL, 'EXPOSURE_WHISPER',NULL, 2,  7,  'SUBTLE_FOG', 'Play_OldOnes_Omen_Tier2', 0),
+ ('OMEN_YOG_T2_GOLDEN_SPHERES', 'LORE_PACK_YOG_SOTHOTH', 2, 'REAL_EFFECT',  12, 'LOC_OMEN_YOG_T2_SPHERES_NAME', 'LOC_OMEN_YOG_T2_SPHERES_DESC', 'ICON_NOTIFICATION_RESOURCE_DISCOVERED',       NULL, NULL, 'MADNESS_SURGE',   NULL, 8,  8,  'SUBTLE_FOG', 'Play_OldOnes_Planar_Gate', 0),
+
+ ('OMEN_YOG_T3_CHRONO_FOLD',    'LORE_PACK_YOG_SOTHOTH', 3, 'VISUAL_AUDIO', 16, 'LOC_OMEN_YOG_T3_FOLD_NAME',    'LOC_OMEN_YOG_T3_FOLD_DESC',    'ICON_NOTIFICATION_NATURAL_WONDER_DISCOVERED', NULL, NULL, 'MADNESS_SURGE',   NULL, 14, 14, 'ABYSSAL_PULSE','Play_OldOnes_Planar_Gate', 0),
+ ('OMEN_YOG_T3_SENTINEL_HILL',  'LORE_PACK_YOG_SOTHOTH', 3, 'REAL_EFFECT',  14, 'LOC_OMEN_YOG_T3_HILL_NAME',    'LOC_OMEN_YOG_T3_HILL_DESC',    'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'SCRIPT_QUAKE',    NULL, 1,  12, 'DEEP_FOG',   'Play_OldOnes_Omen_Tier3', 0),
+ ('OMEN_YOG_T3_GATE_FRACTURE',  'LORE_PACK_YOG_SOTHOTH', 3, 'REAL_EFFECT',  14, 'LOC_OMEN_YOG_T3_GATE_NAME',    'LOC_OMEN_YOG_T3_GATE_DESC',    'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'MADNESS_SURGE',   NULL, 13, 13, 'ABYSSAL_PULSE','Play_OldOnes_Planar_Gate', 0),
+ ('OMEN_YOG_T3_SOLAR_RIFT',     'LORE_PACK_YOG_SOTHOTH', 3, 'REAL_EFFECT',  12, 'LOC_OMEN_YOG_T3_SOLAR_NAME',   'LOC_OMEN_YOG_T3_SOLAR_DESC',   'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          'EXPANSION2', 'OMEN_YOG_T3_CHRONO_FOLD', 'GS_DISASTER', 'RANDOM_EVENT_SOLAR_FLARE', 1, 12, 'ABYSSAL_PULSE', 'Play_OldOnes_Omen_Tier3', 0),
+
+ ('OMEN_YOG_T4_ALL_IN_ONE',     'LORE_PACK_YOG_SOTHOTH', 4, 'REAL_EFFECT',  16, 'LOC_OMEN_YOG_T4_ALLONE_NAME',  'LOC_OMEN_YOG_T4_ALLONE_DESC',  'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'MADNESS_SURGE',   NULL, 18, 18, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Planar_Gate', 0),
+ ('OMEN_YOG_T4_THIRTEEN_MOONS', 'LORE_PACK_YOG_SOTHOTH', 4, 'VISUAL_AUDIO', 15, 'LOC_OMEN_YOG_T4_MOONS_NAME',   'LOC_OMEN_YOG_T4_MOONS_DESC',   'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'MADNESS_SURGE',   NULL, 16, 16, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Omen_Tier4', 0),
+ ('OMEN_YOG_T4_UNSEEN_STEPS',   'LORE_PACK_YOG_SOTHOTH', 4, 'REAL_EFFECT',  14, 'LOC_OMEN_YOG_T4_STEPS_NAME',   'LOC_OMEN_YOG_T4_STEPS_DESC',   'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'SCRIPT_QUAKE',    NULL, 2,  14, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Omen_Tier4', 0),
+ ('OMEN_YOG_T4_FINALE',         'LORE_PACK_YOG_SOTHOTH', 4, 'VISUAL_AUDIO', 100,'LOC_OMEN_YOG_T4_FINALE_NAME',  'LOC_OMEN_YOG_T4_FINALE_DESC',  'ICON_NOTIFICATION_CITY_UNDER_SIEGE',          NULL, NULL, 'MADNESS_SURGE',   NULL, 22, 22, 'CRIMSON_VIGNETTE', 'Play_OldOnes_Awakening_Horn', 1);

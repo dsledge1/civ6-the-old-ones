@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 MOD = os.path.join(REPO, "prototype", "OldOnes")
 REPORT = os.path.join(REPO, "docs", "BALANCE_SIM_REPORT.md")
-TELEMETRY = os.path.join(REPO, "docs", "telemetry_v05.json")
+TELEMETRY = os.path.join(REPO, "docs", "telemetry_v06.json")
 
 SPEEDS = [("Standard", 100), ("Online", 50)]
 PLAYER_COUNTS = [3, 6, 8]
@@ -15,7 +15,7 @@ STRATEGIES = ["CABAL", "RITUAL", "CONQUEST", "SUNKEN_AGE", "DREAMING", "AI_BOSS"
 def load_packs():
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row
-    for rel in ("Data/OldOnes_LorePackSchema.sql", "Data/LorePack_Cthulhu.sql", "Data/LorePack_Nyarlathotep.sql", "Data/LorePack_Hastur.sql", "Data/OldOnes_Crises.sql"):
+    for rel in ("Data/OldOnes_LorePackSchema.sql", "Data/LorePack_Cthulhu.sql", "Data/LorePack_Nyarlathotep.sql", "Data/LorePack_Hastur.sql", "Data/LorePack_YogSothoth.sql", "Data/OldOnes_Crises.sql", "Data/OldOnes_Governors.sql", "Data/OldOnes_Arcana.sql", "Data/OldOnes_SecretCultist.sql", "Data/OldOnes_Endgame.sql"):
         db.executescript(open(os.path.join(MOD, rel), encoding="utf-8").read())
     packs = {}
     for r in db.execute("SELECT * FROM OldOnes_LorePacks ORDER BY LorePackType"):
@@ -49,6 +49,7 @@ def simulate_one(pack, speed_pct, total_majors, strategy, rng, record_replay=Fal
     site_cap = max(3, other_majors)
     exp_mult = pack["ExposureMultiplierPct"]
     contagion = pack.get("MadnessContagionPerTurn", 0) or 0
+    planar_bonus = pack.get("PlanarGateBonus", 0) or 0
     preps = pack["_preps"]
     rift_cost = preps["OPEN_RIFT"]["Cost"]
     dream_amt = preps["DREAM_WEAVE"]["Amount"]
@@ -80,7 +81,8 @@ def simulate_one(pack, speed_pct, total_majors, strategy, rng, record_replay=Fal
             if turn % whisper_cadence == 0: whispers += pack["WhispersPerStep"]
             eff_strat = strategy
             if strategy == "AI_BOSS":
-                if pack["AIBossStyle"] == "THEATRICAL": eff_strat = "DREAMING" if exposure < 55 else "CABAL"
+                if pack["AIBossStyle"] == "PLANAR": eff_strat = "SUNKEN_AGE" if rifts < 2 else "RITUAL"
+                elif pack["AIBossStyle"] == "THEATRICAL": eff_strat = "DREAMING" if exposure < 55 else "CABAL"
                 elif pack["AIBossStyle"] == "MANIPULATOR": eff_strat = "CABAL" if exposure < 45 else "DREAMING"
                 else: eff_strat = "SUNKEN_AGE" if rifts < pack["SunkenMinRifts"] else "RITUAL"
             rk_lvl, rk_name, sway_b, mad_b, exp_x = cultist_rank(cultist_xp)
@@ -166,7 +168,9 @@ def simulate_one(pack, speed_pct, total_majors, strategy, rng, record_replay=Fal
             for c in range(len(madness[i])):
                 madness_sum += madness[i][c]
                 if madness[i][c] >= pack["DreamingCityThreshold"]: dreaming_cities += 1
-        if rifts > 0: co2 += rifts * pack["SunkenRiftCO2PerTurn"]
+        if rifts > 0:
+            co2 += rifts * pack["SunkenRiftCO2PerTurn"]
+            if planar_bonus > 0 and rifts >= 2: dread += max(1, int((rifts - 1) * planar_bonus / 5))
         flood_pct = min(100, int(100 * co2 / max(1, sunken_target_co2)))
         if rifts > 0 and flood_pct >= 20:
             if rng.random() < (exposure / 12.0 + flood_pct / 20.0) / 100.0: rifts -= 1; exposure = add_exposure(exposure, 8, exp_mult); rifts_sealed += 1
@@ -202,11 +206,16 @@ def simulate_one(pack, speed_pct, total_majors, strategy, rng, record_replay=Fal
                 ti = rng.randrange(other_majors); tc = rng.randrange(len(madness[ti])); madness[ti][tc] = min(100.0, madness[ti][tc] + 3 * tier)
                 if tier >= 2: co2 += 4 * tier
         else: tier = 4
+        inf_c = sum(1 for row in influence for lvl in row if lvl > 0)
+        eg_st = 0 if not awakened else min(4, 1 + (turn - awaken_turn) // 12)
+        cw_n = 0 if not awakened else max(1, min(4, rifts + 1))
+        sc_susp = min(100, int(exposure * 0.9 + (turn // 18) * 6))
+        sc_unm = (sc_susp >= 68)
         if record_replay and (turn == 1 or turn % 4 == 0 or turn == awaken_turn):
-            frames.append({"turn": turn, "dread": dread, "whispers": whispers, "sway": round(avg_sway, 1), "madness": round(avg_mad, 1), "flood": flood_pct, "exposure": exposure, "omenTier": tier, "cultRank": prev_rank, "awakened": awakened})
+            frames.append({"turn": turn, "dread": dread, "whispers": whispers, "sway": round(avg_sway, 1), "madness": round(avg_mad, 1), "flood": flood_pct, "exposure": exposure, "omenTier": tier, "cultRank": prev_rank, "awakened": awakened, "rifts": rifts, "sites": sites, "infCities": inf_c, "dreamCities": dreaming_cities, "totalCities": total_cities, "endgameStage": eg_st, "corruptWonders": cw_n, "scSuspicion": sc_susp, "scUnmasked": sc_unm})
         def finish(wp):
             if record_replay:
-                frames.append({"turn": turn, "dread": dread, "whispers": whispers, "sway": round(avg_sway, 1), "madness": round(avg_mad, 1), "flood": flood_pct, "exposure": exposure, "omenTier": tier, "cultRank": prev_rank, "awakened": awakened})
+                frames.append({"turn": turn, "dread": dread, "whispers": whispers, "sway": round(avg_sway, 1), "madness": round(avg_mad, 1), "flood": flood_pct, "exposure": exposure, "omenTier": tier, "cultRank": prev_rank, "awakened": awakened, "rifts": rifts, "sites": sites, "infCities": inf_c, "dreamCities": dreaming_cities, "totalCities": total_cities, "endgameStage": eg_st, "corruptWonders": cw_n, "scSuspicion": sc_susp, "scUnmasked": sc_unm})
                 events.append({"turn": turn, "kind": "VICTORY", "title": f"Victory: {wp}", "detail": f"Achieved on Turn {turn}"})
             return (wp, turn, tier_turns, interruptions + purges + rifts_sealed, frames, events)
         if not awakened:
@@ -242,8 +251,8 @@ def pctile(vals, p):
 
 def main():
     packs = load_packs(); rng = random.Random(20261225); runs_per = 200; total_games = 0; summary_rows = []
-    md = ["# The Old Ones v0.5 - 3-Lore-Pack & AI Boss Balance Simulation Report", "", "Offline Monte Carlo simulator hydrated directly from SQLite (all 3 Lore Packs, Crises, Cultist Ranks, Yellow Sign Contagion).", ""]
-    for lp_key in ("LORE_PACK_CTHULHU", "LORE_PACK_NYARLATHOTEP", "LORE_PACK_HASTUR"):
+    md = ["# The Old Ones v0.6 - 4-Lore-Pack & AI Boss Balance Simulation Report", "", "Offline Monte Carlo simulator hydrated directly from SQLite (all 3 Lore Packs, Crises, Cultist Ranks, Yellow Sign Contagion).", ""]
+    for lp_key in ("LORE_PACK_CTHULHU", "LORE_PACK_NYARLATHOTEP", "LORE_PACK_HASTUR", "LORE_PACK_YOG_SOTHOTH"):
         pack = packs[lp_key]
         md.append(f"## {lp_key} (AI Boss: {pack['AIBossStyle']}, Exposure: {pack['ExposureMultiplierPct']}%, Contagion: +{pack.get('MadnessContagionPerTurn',0)}/t)")
         md.append(""); md.append("| Speed | Players | Strategy | Win% | Primary% | Median Turn | P10-P90 | Avg Disruptions |"); md.append("|---|---:|---|---:|---:|---:|---|---:|")
@@ -261,13 +270,13 @@ def main():
                     md.append(f"| {sp_name} | {pc}p | {strat} | {win_pct:.1f}% | {prim_pct:.1f}% | T{med} | T{p10}-T{p90} | {avg_d:.1f} |")
                     summary_rows.append({"pack": lp_key, "speed": sp_name, "players": pc, "strategy": strat, "winPct": win_pct, "primaryPct": prim_pct, "medianTurn": med, "p10": p10, "p90": p90, "avgDisruptions": avg_d})
         md.append("")
-    md.insert(3, f"**Total simulated games:** {total_games:,} ({runs_per} runs x 3 Lore Packs x 2 speeds x 3 player counts x 6 strategies).")
+    md.insert(3, f"**Total simulated games:** {total_games:,} ({runs_per} runs x 4 Lore Packs x 2 speeds x 3 player counts x 6 strategies).")
     open(REPORT, "w", encoding="utf-8").write("\n".join(md) + "\n")
     replays = []
-    for lp_key, label, strat, rseed in (("LORE_PACK_CTHULHU", "Cthulhu - The Sunken Age", "SUNKEN_AGE", 101), ("LORE_PACK_NYARLATHOTEP", "Nyarlathotep - Shadow Cabal", "CABAL", 202), ("LORE_PACK_HASTUR", "Hastur - The Play in Two Acts", "DREAMING", 303)):
+    for lp_key, label, strat, rseed in (("LORE_PACK_CTHULHU", "Cthulhu - The Sunken Age", "SUNKEN_AGE", 101), ("LORE_PACK_NYARLATHOTEP", "Nyarlathotep - Shadow Cabal", "CABAL", 202), ("LORE_PACK_HASTUR", "Hastur - The Play in Two Acts", "DREAMING", 303), ("LORE_PACK_YOG_SOTHOTH", "Yog-Sothoth - Planar Gateways", "RITUAL", 404)):
         w, t, _, d, frames, events = simulate_one(packs[lp_key], 100, 6, strat, random.Random(rseed), True)
         replays.append({"pack": lp_key, "label": label, "strategy": strat, "winnerPath": w, "winTurn": t, "disruptions": d, "frames": frames, "events": events})
-    open(TELEMETRY, "w", encoding="utf-8").write(json.dumps({"version": "v0.5", "totalGames": total_games, "runsPerConfig": runs_per, "summary": summary_rows, "replays": replays}, indent=2))
+    open(TELEMETRY, "w", encoding="utf-8").write(json.dumps({"version": "v0.6", "totalGames": total_games, "runsPerConfig": runs_per, "summary": summary_rows, "replays": replays}, indent=2))
     print(f"Sim complete: {total_games:,} games -> {REPORT} & {TELEMETRY}")
     for rp in replays: print(f"  Replay {rp['pack']}: winner={rp['winnerPath']} at T{rp['winTurn']} ({len(rp['frames'])} frames, {len(rp['events'])} events)")
 
