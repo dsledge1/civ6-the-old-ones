@@ -1189,46 +1189,66 @@ local function OnEnthrallMortal(playerID, params)
         return false
     end
 
+    -- P2-1: Require an explicitly selected/passed Deep One or Cultist (no silent cross-map fallback)
+    local reqUnitID = params and tonumber(params.UnitID) or nil
     local px = params and tonumber(params.X) or nil
     local py = params and tonumber(params.Y) or nil
     local actorPlot = nil
-    if px ~= nil and py ~= nil and px >= 0 and py >= 0 then
-        local pl = Map.GetPlot(px, py)
-        if pl ~= nil then
-            for _, u in pPlayer:GetUnits():Members() do
-                local ur = GameInfo.Units[u:GetType()]
-                if ur ~= nil and (ur.UnitType == "UNIT_OLDONES_DEEP_ONE" or ur.UnitType == "UNIT_OLDONES_CULTIST") and u:GetX() == px and u:GetY() == py then
-                    actorPlot = pl
+    if (reqUnitID ~= nil and reqUnitID >= 0) or (px ~= nil and py ~= nil and px >= 0 and py >= 0) then
+        for _, u in pPlayer:GetUnits():Members() do
+            local ur = GameInfo.Units[u:GetType()]
+            if ur ~= nil and (ur.UnitType == "UNIT_OLDONES_DEEP_ONE" or ur.UnitType == "UNIT_OLDONES_CULTIST") then
+                local idMatch = (reqUnitID ~= nil and reqUnitID >= 0 and u.GetID ~= nil and u:GetID() == reqUnitID)
+                local xyMatch = (reqUnitID == nil or reqUnitID < 0) and (px ~= nil and py ~= nil and u:GetX() == px and u:GetY() == py)
+                if idMatch or xyMatch then
+                    actorPlot = Map.GetPlot(u:GetX(), u:GetY())
                     break
                 end
             end
         end
     end
+    if actorPlot == nil then
+        SetActionFeedback(false, "Select a Deep One or Cultist within 2 tiles of a rival mortal land unit.")
+        return false
+    end
 
-    local function FindBestTargetFrom(aPlot)
-        local bestU, bestOwner, bestPrio, bestDist, bestUID = nil, nil, 99, 99, 999999999
-        local awakened = IsAwakened()
-        for i = 0, MAX_PLAYER_SLOTS - 1 do
-            local pOther = Players[i]
-            local isBarb = (pOther ~= nil and pOther.IsBarbarian ~= nil and pOther:IsBarbarian()) or (i == 63)
-            if i ~= g_OldOnesID and not isBarb and pOther ~= nil and pOther:IsAlive() and pOther:IsMajor() then
-                for _, u in pOther:GetUnits():Members() do
-                    local alive = true
-                    if u.IsDead ~= nil then
-                        local okD, dead = pcall(function() return u:IsDead() end)
-                        if okD and dead then alive = false end
-                    end
-                    if alive then
-                        local ux, uy = u:GetX(), u:GetY()
-                        local dist = Map.GetPlotDistance(aPlot:GetX(), aPlot:GetY(), ux, uy)
-                        if dist <= 2 then
+    local ooTeam = pPlayer:GetTeam()
+    local vis = nil
+    pcall(function() if PlayersVisibility ~= nil then vis = PlayersVisibility[g_OldOnesID] end end)
+
+    local bestU, bestOwner, bestPrio, bestDist, bestUID = nil, nil, 99, 99, 999999999
+    local awakened = IsAwakened()
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local pOther = Players[i]
+        local isBarb = (pOther ~= nil and pOther.IsBarbarian ~= nil and pOther:IsBarbarian()) or (i == 63)
+        -- P3-2: Exclude Old Ones' own team as well as Old Ones player
+        if i ~= g_OldOnesID and not isBarb and pOther ~= nil and pOther:IsAlive() and pOther:IsMajor() and pOther:GetTeam() ~= ooTeam then
+            for _, u in pOther:GetUnits():Members() do
+                local alive = true
+                if u.IsDead ~= nil then
+                    local okD, dead = pcall(function() return u:IsDead() end)
+                    if okD and dead then alive = false end
+                end
+                if alive then
+                    local ux, uy = u:GetX(), u:GetY()
+                    local dist = Map.GetPlotDistance(actorPlot:GetX(), actorPlot:GetY(), ux, uy)
+                    if dist <= 2 then
+                        -- P2-3: Respect fog of war when PlayersVisibility is available
+                        local canSee = true
+                        if vis ~= nil and vis.IsVisible ~= nil then
+                            local okV, vRes = pcall(function() return vis:IsVisible(ux, uy) end)
+                            if okV and not vRes then canSee = false end
+                        end
+                        if canSee then
                             local uPlot = Map.GetPlot(ux, uy)
                             local isWater = (uPlot ~= nil and uPlot.IsWater ~= nil and uPlot:IsWater()) and true or false
                             local isCity = (uPlot ~= nil and uPlot.IsCity ~= nil and uPlot:IsCity()) and true or false
                             if not isWater and not isCity then
                                 local uRow = GameInfo.Units[u:GetType()]
                                 local uType = uRow and tostring(uRow.UnitType or "") or ""
-                                local forbidden = IsGreatPersonRow(uRow) or (not awakened and uType == "UNIT_SETTLER")
+                                -- P3-1: Exclude aircraft and naval domains
+                                local badDomain = uRow ~= nil and (uRow.Domain == "DOMAIN_AIR" or uRow.Domain == "DOMAIN_SEA")
+                                local forbidden = badDomain or IsGreatPersonRow(uRow) or (not awakened and uType == "UNIT_SETTLER")
                                 if not forbidden then
                                     local prio = EnthrallPriority(uRow)
                                     local uid = (u.GetID ~= nil and u:GetID()) or 0
@@ -1245,42 +1265,49 @@ local function OnEnthrallMortal(playerID, params)
                 end
             end
         end
-        return bestU, bestOwner
     end
 
-    local targetU, targetOwner = nil, nil
-    if actorPlot ~= nil then
-        targetU, targetOwner = FindBestTargetFrom(actorPlot)
-    else
-        for _, u in pPlayer:GetUnits():Members() do
-            local ur = GameInfo.Units[u:GetType()]
-            if ur ~= nil and (ur.UnitType == "UNIT_OLDONES_DEEP_ONE" or ur.UnitType == "UNIT_OLDONES_CULTIST") then
-                local pl = Map.GetPlot(u:GetX(), u:GetY())
-                if pl ~= nil then
-                    local tu, to = FindBestTargetFrom(pl)
-                    if tu ~= nil then actorPlot, targetU, targetOwner = pl, tu, to; break end
-                end
-            end
-        end
-    end
-
-    if targetU == nil or actorPlot == nil then
-        SetActionFeedback(false, "Select a Deep One or Cultist within 2 tiles of a rival mortal land unit (no Great People; no Settlers pre-Awakening).")
+    if bestU == nil then
+        SetActionFeedback(false, "No visible rival mortal land unit within 2 tiles of selected unit (no Great People; no Settlers pre-Awakening).")
         return false
     end
 
-    local tx, ty = targetU:GetX(), targetU:GetY()
-    local okKill = pcall(function() UnitManager.Kill(targetU, false) end)
-    if not okKill then
-        SetActionFeedback(false, "Failed to enthrall target unit.")
-        return false
-    end
-
+    -- P1-1: Spawn the Cultist Thrall FIRST and confirm non-nil BEFORE killing the rival unit or charging Whispers!
+    local tx, ty = bestU:GetX(), bestU:GetY()
+    local thrall = nil
     local okSp, uSp = pcall(function()
         return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, "UNIT_OLDONES_CULTIST", actorPlot:GetX(), actorPlot:GetY())
     end)
-    if not (okSp and uSp ~= nil) then
-        SpawnUnit(g_OldOnesID, "UNIT_OLDONES_CULTIST", actorPlot:GetX(), actorPlot:GetY())
+    if okSp and uSp ~= nil then
+        thrall = uSp
+    else
+        thrall = SpawnUnit(g_OldOnesID, "UNIT_OLDONES_CULTIST", actorPlot:GetX(), actorPlot:GetY())
+    end
+    if thrall == nil then
+        SetActionFeedback(false, "No valid tile to place the Enthralled Cultist (0 Whispers spent).")
+        return false
+    end
+
+    -- Kill the rival target and confirm it was actually removed; roll back Thrall if Kill failed/no-oped
+    local countBefore = Players[bestOwner]:GetUnits():GetCount()
+    local okKill = pcall(function() UnitManager.Kill(bestU, false) end)
+    local targetRemoved = okKill
+    if targetRemoved then
+        if bestU.IsDead ~= nil then
+            local okD, isD = pcall(function() return bestU:IsDead() end)
+            if okD and not isD then targetRemoved = false end
+        end
+        if targetRemoved and Players[bestOwner]:GetUnits():GetCount() >= countBefore then
+            -- Double-check if the exact unit object is still in the rival's unit list
+            for _, remU in Players[bestOwner]:GetUnits():Members() do
+                if remU == bestU then targetRemoved = false; break end
+            end
+        end
+    end
+    if not targetRemoved then
+        pcall(function() UnitManager.Kill(thrall, false) end)
+        SetActionFeedback(false, "Failed to enthrall target unit (0 Whispers spent).")
+        return false
     end
 
     pPlayer:SetProperty(P_WHISPERS, pts - cost)
@@ -1290,10 +1317,10 @@ local function OnEnthrallMortal(playerID, params)
     AddExposure(15, "Enthrall Mortal")
     PublishNetworkSummary()
 
-    local civLabel = "Rival " .. tostring(targetOwner)
+    local civLabel = "Rival " .. tostring(bestOwner)
     pcall(function()
-        if PlayerConfigurations ~= nil and PlayerConfigurations[targetOwner] ~= nil then
-            local cn = PlayerConfigurations[targetOwner]:GetCivilizationTypeName()
+        if PlayerConfigurations ~= nil and PlayerConfigurations[bestOwner] ~= nil then
+            local cn = PlayerConfigurations[bestOwner]:GetCivilizationTypeName()
             if cn ~= nil and cn ~= "" then
                 civLabel = tostring(cn):gsub("CIVILIZATION_", ""):gsub("_", " ")
             end
@@ -1414,15 +1441,25 @@ local function FireArcaneCounterRitual(turn, triggerDesc)
         if pCasts >= 3 and not IsBanished() then
             Game.SetProperty("OO_BANISHED", 1)
             Game.SetProperty("OO_ELDER_SIGN_BANISHED", 1)
-            local bestTeam, bestScore = nil, -1
+            local ooTeam = Players[g_OldOnesID] and Players[g_OldOnesID]:GetTeam() or -1
+            -- Aggregate post-Awakening Coalition contributions by defender team (excluding Old Ones' own team)
+            local teamScores, teamOrder = {}, {}
             for i = 0, MAX_PLAYER_SLOTS - 1 do
                 local pd = Players[i]
-                if i ~= g_OldOnesID and pd ~= nil and pd:IsAlive() and pd:IsMajor() then
-                    local sc = GNum("OO_COALITION_CONTRIB_" .. tostring(i))
-                    if sc > bestScore then
-                        bestScore = sc
-                        bestTeam = pd:GetTeam()
+                if i ~= g_OldOnesID and pd ~= nil and pd:IsAlive() and pd:IsMajor() and pd:GetTeam() ~= ooTeam then
+                    local tm = pd:GetTeam()
+                    if teamScores[tm] == nil then
+                        teamScores[tm] = 0
+                        table.insert(teamOrder, tm)
                     end
+                    teamScores[tm] = teamScores[tm] + GNum("OO_POST_AWAKEN_CONTRIB_" .. tostring(i))
+                end
+            end
+            local bestTeam, bestScore = nil, -1
+            for _, tm in ipairs(teamOrder) do
+                if teamScores[tm] > bestScore then
+                    bestScore = teamScores[tm]
+                    bestTeam = tm
                 end
             end
             AppendRecapEvent(turn, "BANISHMENT", "ELDER SIGN BANISHMENT: The Arcane Coalition sealed the Sleeper beneath the abyss!")
@@ -1450,6 +1487,10 @@ local function AddCoalitionResolve(amount, reason, actorID)
     if actorID ~= nil and delta > 0 then
         local cKey = "OO_COALITION_CONTRIB_" .. tostring(actorID)
         Game.SetProperty(cKey, GNum(cKey) + delta)
+        if IsAwakened() then
+            local pKey = "OO_POST_AWAKEN_CONTRIB_" .. tostring(actorID)
+            Game.SetProperty(pKey, GNum(pKey) + delta)
+        end
     end
     if res >= 100 then
         local _, summary = FireArcaneCounterRitual(turn, reason)
@@ -1992,7 +2033,6 @@ local function CompleteAwakenSteps(pPlayer)
         Game.SetProperty("OO_AWAKEN_STEP_DISASTER", 1)
     end
     if GNum("OO_CATASTROPHE_DONE") == 0 then
-        Game.SetProperty("OO_CATASTROPHE_DONE", 1)
         local sites = WaveSites()
         local siteCount = math.min(4, #sites)
         local shockSites = {}
@@ -2022,7 +2062,7 @@ local function CompleteAwakenSteps(pPlayer)
                                         if u.GetDamage ~= nil and u.SetDamage ~= nil then
                                             u:SetDamage(math.min(cap, curDmg + 15))
                                             hits = hits + 1
-                                        elseif u.ChangeDamage ~= nil then
+                                        elseif u.GetDamage ~= nil and u.ChangeDamage ~= nil then
                                             local delta = math.max(0, math.min(15, cap - curDmg))
                                             if delta > 0 then u:ChangeDamage(delta); hits = hits + 1 end
                                         end
@@ -2036,6 +2076,7 @@ local function CompleteAwakenSteps(pPlayer)
             end
         end
         Game.SetProperty("OO_CATASTROPHE_HITS", hits)
+        Game.SetProperty("OO_CATASTROPHE_DONE", 1)
         local nX = GNum("OO_RLYEH_X")
         local nY = GNum("OO_RLYEH_Y")
         if #shockSites > 0 and nX == 0 and nY == 0 then
@@ -2246,8 +2287,14 @@ local function RetryPendingWin()
     local team = Game.GetProperty("OO_WIN_PENDING_TEAM")
     local teamID = type(team) == "number" and team or nil
     if pathName == "ELDER_SIGN" then
+        if GNum("OO_ELDER_SIGN_BANISHED") ~= 1 or not IsBanished() then
+            Game.SetProperty("OO_WIN_PENDING", "")
+            Log("WIN pending [ELDER_SIGN] cleared: no longer eligible.")
+            return
+        end
+        local ooTeam = Players[g_OldOnesID] and Players[g_OldOnesID]:GetTeam() or -1
         local teamAlive = false
-        if teamID ~= nil then
+        if teamID ~= nil and teamID ~= ooTeam then
             for i = 0, MAX_PLAYER_SLOTS - 1 do
                 local pd = Players[i]
                 if i ~= g_OldOnesID and pd ~= nil and pd:IsAlive() and pd:IsMajor() and pd:GetTeam() == teamID then
@@ -2255,10 +2302,28 @@ local function RetryPendingWin()
                 end
             end
         end
-        if GNum("OO_ELDER_SIGN_BANISHED") ~= 1 or not IsBanished() or not teamAlive then
-            Game.SetProperty("OO_WIN_PENDING", "")
-            Log("WIN pending [ELDER_SIGN] cleared: no longer eligible.")
-            return
+        if not teamAlive then
+            -- Re-pick highest post-Awakening contributing living defender team
+            local teamScores, teamOrder = {}, {}
+            for i = 0, MAX_PLAYER_SLOTS - 1 do
+                local pd = Players[i]
+                if i ~= g_OldOnesID and pd ~= nil and pd:IsAlive() and pd:IsMajor() and pd:GetTeam() ~= ooTeam then
+                    local tm = pd:GetTeam()
+                    if teamScores[tm] == nil then teamScores[tm] = 0; table.insert(teamOrder, tm) end
+                    teamScores[tm] = teamScores[tm] + GNum("OO_POST_AWAKEN_CONTRIB_" .. tostring(i))
+                end
+            end
+            local bestTeam, bestScore = nil, -1
+            for _, tm in ipairs(teamOrder) do
+                if teamScores[tm] > bestScore then bestScore = teamScores[tm]; bestTeam = tm end
+            end
+            if bestTeam == nil then
+                Game.SetProperty("OO_WIN_PENDING", "")
+                Log("WIN pending [ELDER_SIGN] cleared: no living defender team remains.")
+                return
+            end
+            teamID = bestTeam
+            Game.SetProperty("OO_WIN_PENDING_TEAM", teamID)
         end
     elseif pathName == "VICTORY_CONQUEST" or pathName == "VICTORY_CULTURE" then
         if teamID == nil or not TeamSatisfiesR12(pathName, teamID) then
@@ -2774,6 +2839,8 @@ end
 -- ---------- event wiring ----------
 local function OnGameTurnStarted(turn)
     if g_OldOnesID < 0 then return end
+    -- P1-2: Retry pending wins (including Elder Sign Banishment) BEFORE banished early return!
+    RetryPendingWin()
     if CheckBossBanished() then return end
     EnsureLair()
     AuditAlive()

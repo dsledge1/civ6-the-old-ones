@@ -2067,6 +2067,90 @@ do
     AssertEq(Game.GetProperty("OO_WINNER_PATH"), "ELDER_SIGN", "v0.9.0: Winner path recorded as ELDER_SIGN")
 end
 
+
+-- =====================================================================================
+-- SUITE 27: v0.9.1 Red Team v0.9.0 Fixes (P1-1, P1-2, P2-1, P2-2, P2-3, P3-1)
+-- =====================================================================================
+do
+    TLog("--- SUITE 27: v0.9.1 Red Team v0.9.0 Fixes ---")
+
+    -- P1-1: Spawn failure leaves rival unit alive, spends 0 Whispers, sets failure feedback
+    local env1 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local function addRow(uType, fields)
+        local idx = 110
+        while GameInfo.Units[idx] ~= nil do idx = idx + 1 end
+        local row = { Index = idx, UnitType = uType }
+        for k, v in pairs(fields or {}) do row[k] = v end
+        GameInfo.Units[idx] = row; GameInfo.Units[uType] = row
+    end
+    addRow("UNIT_SCOUT", { Combat = 10, PromotionClass = "PROMOTION_CLASS_RECON", Domain = "DOMAIN_LAND" })
+    addRow("UNIT_JET_FIGHTER", { Combat = 100, Domain = "DOMAIN_AIR" })
+    Players[0]:SetProperty("OO_WHISPERS", 10)
+    local actor = UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 5, 3)
+    local scout = UnitManager.InitUnit(1, "UNIT_SCOUT", 6, 3)
+    local origInit, origAdj = UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex
+    UnitManager.InitUnit = function() return nil end
+    UnitManager.InitUnitValidAdjacentHex = function() return nil end
+    env1.fire("OldOnes_EnthrallMortal", 0, { UnitID = actor:GetID(), X = 5, Y = 3 })
+    UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex = origInit, origAdj
+    AssertEq(Players[1]:GetUnits():GetCount(), 1, "P1-1: Rival unit stays alive when Thrall spawn fails")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 10, "P1-1: 0 Whispers spent when Thrall spawn fails")
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT") or 0, 0, "P1-1: OO_ENTHRALL_COUNT stays 0 on spawn failure")
+    AssertEq(Game.GetProperty("OO_LAST_ACTION_OK"), 0, "P1-1: Action feedback reports failure (0)")
+
+    -- P2-1: No selected unit (UnitID=-1, X=-1, Y=-1) is rejected instead of acting across the map
+    env1.fire("OldOnes_EnthrallMortal", 0, { UnitID = -1, X = -1, Y = -1 })
+    AssertEq(Players[1]:GetUnits():GetCount(), 1, "P2-1: Missing selection does NOT enthrall via fallback actor")
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT") or 0, 0, "P2-1: Missing selection leaves OO_ENTHRALL_COUNT at 0")
+
+    -- P2-3: Rival unit in fog of war is ignored by Enthrall Mortal
+    local prevVis = _G.PlayersVisibility
+    _G.PlayersVisibility = { [0] = { IsVisible = function(_, x, y) return false end } }
+    env1.fire("OldOnes_EnthrallMortal", 0, { UnitID = actor:GetID(), X = 5, Y = 3 })
+    AssertEq(Players[1]:GetUnits():GetCount(), 1, "P2-3: Rival unit hidden in fog of war cannot be enthralled")
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT") or 0, 0, "P2-3: Fog-of-war rejection leaves count 0")
+    _G.PlayersVisibility = prevVis
+
+    -- P3-1: Aircraft (DOMAIN_AIR) cannot be enthralled
+    UnitManager.Kill(scout, false)
+    UnitManager.InitUnit(1, "UNIT_JET_FIGHTER", 6, 3)
+    env1.fire("OldOnes_EnthrallMortal", 0, { UnitID = actor:GetID(), X = 5, Y = 3 })
+    AssertEq(Players[1]:GetUnits():GetCount(), 1, "P3-1: DOMAIN_AIR aircraft cannot be enthralled")
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT") or 0, 0, "P3-1: Aircraft rejection leaves count 0")
+
+    -- P1-2 & P2-2: Elder Sign delayed confirmation retried when banished + post-Awakening contrib only
+    local env2 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_EXPOSURE", 60)
+    env2.setTurn(50)
+    -- Player 3 contributes 300 BEFORE Awakening -> must NOT beat post-Awakening contributors!
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Pre-Awaken P3 #1", 3)
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Pre-Awaken P3 #2", 3)
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Pre-Awaken P3 #3", 3)
+
+    env2.setTurn(200)
+    OldOnes_Gameplay.DoAwaken("P1-2/P2-2 test")
+    -- Refuse SetWinningTeam on Turn 200, then accept on Turn 201!
+    local acceptWin, winTeamSet = false, -1
+    Game.SetWinningTeam = function(tm) if not acceptWin then return false end; winTeamSet = tm; return true end
+    Game.GetWinningTeam = function() return winTeamSet end
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Post-Awaken P1", 1)
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Post-Awaken P2 #1", 2)
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "Post-Awaken P2 #2", 2)
+    AssertEq(Game.GetProperty("OO_BANISHED"), 1, "P1-2: Cthulhu banished on 3rd post-Awakening Counter-Ritual")
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "P1-2: Unconfirmed Elder Sign stays pending on Turn 200")
+    AssertEq(Game.GetProperty("OO_WIN_PENDING"), "ELDER_SIGN", "P1-2: OO_WIN_PENDING holds ELDER_SIGN")
+    acceptWin = true
+    env2.stepTurn(201)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED"), 1, "P1-2: RetryPendingWin runs BEFORE banished early-return and confirms victory on Turn 201")
+    AssertEq(Game.GetProperty("OO_WINNER_TEAM"), 2, "P2-2: Post-Awakening top contributor Team 2 wins (not pre-Awakening P3)")
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "ELDER_SIGN", "P1-2: Confirmed winner path is ELDER_SIGN")
+end
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
 -- =====================================================================================

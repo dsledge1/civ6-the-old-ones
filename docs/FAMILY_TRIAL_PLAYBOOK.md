@@ -1,18 +1,18 @@
-# The Old Ones (v0.9.0) — 1-Page Family Multiplayer Playbook
+# The Old Ones (v0.9.1) — 1-Page Family Multiplayer Playbook
 
 A quick, table-ready guide for a **3-4 player Steam multiplayer** session where **1 human plays Cthulhu** and the rest of the family plays normal civilizations trying to uncover and stop the Awakening.
 
 ---
 
 ## 1. Recommended Lobby Setup
-- **Mod:** The Old Ones (`v0.9.0`) enabled on every player's PC (verify `v0.9.0` in Additional Content).
+- **Mod:** The Old Ones (`v0.9.1`) enabled on every player's PC (verify `v0.9.1` in Additional Content).
 - **Ruleset:** Gathering Storm (Standard or Online speed).
 - **Game Setup Preset:**
   - **Old Ones Mode:** Enabled
   - **Family Crisis Mode (`OLDONES_FAMILY_CRISIS`):** **ON** *(guarantees a dramatic Awakening + 18-turn Standard / 10-turn Online post-Awakening response window so no one gets blind-sided by an early stealth win)*.
   - **Awaken Turn:** `200` on Standard speed (`100` on Online speed).
   - **Map:** Continents & Islands or Archipelago (plenty of ocean and coastal cities for Deep Ones, Rifts, and R'lyeh).
-- **Player Slots:** Slot 1 picks **Cthulhu (The Old Ones)**; family members pick any vanilla civs.
+- **Player Slots & Teams:** Slot 1 picks **Cthulhu (The Old Ones)** on **Team 1**; for a true shared cooperative win, put all family defenders together on **Team 2** (in a Free-For-All lobby, Civ VI's engine can only crown one team, so Elder Sign Banishment awards victory to the top post-Awakening Coalition contributor's team).
 
 ---
 
@@ -43,4 +43,4 @@ A quick, table-ready guide for a **3-4 player Steam multiplayer** session where 
   - Each Counter-Ritual strips **-15 Dread**, delays Cthulhu's active victory hold/ritual by **+3 turns**, and strikes active Spawn/Star Spawn (`-25 HP`, 1 HP floor).
 - **Two Ways to Win Together:**
   1. **Capture or raze R'lyeh** after Awakening to banish Cthulhu.
-  2. **Elder Sign Banishment:** Unleash **3 Arcane Counter-Rituals after Awakening** (tracked live in `[Chronicle]` as `Elder Sign Banishment: X/3`) to seal Cthulhu beneath the abyss and claim cooperative victory!
+  2. **Elder Sign Banishment:** Unleash **3 Arcane Counter-Rituals after Awakening** (tracked live in `[Chronicle]` as `Elder Sign Banishment: X/3`) to seal Cthulhu beneath the abyss! When defenders share a Team, every family member wins together; in FFA lobbies, victory goes to the top post-Awakening Coalition contributor's team.

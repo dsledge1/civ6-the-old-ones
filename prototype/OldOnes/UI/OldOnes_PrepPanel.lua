@@ -184,10 +184,13 @@ end
 
 local function OnEnthrallMortalClicked()
     local u = UI.GetHeadSelectedUnit and UI.GetHeadSelectedUnit() or nil
-    local x, y = -1, -1
-    if u ~= nil then x, y = u:GetX(), u:GetY() end
+    local uid, x, y = -1, -1, -1
+    if u ~= nil then
+        uid = (u.GetID ~= nil and u:GetID()) or -1
+        x, y = u:GetX(), u:GetY()
+    end
     PlaySoundSafe("Play_OldOnes_Action_Infiltrate")
-    SendScriptOp("OldOnes_EnthrallMortal", { { k = "X", v = x }, { k = "Y", v = y } })
+    SendScriptOp("OldOnes_EnthrallMortal", { { k = "UnitID", v = uid }, { k = "X", v = x }, { k = "Y", v = y } })
 end
 
 local function OnChannelCounterRitualClicked()

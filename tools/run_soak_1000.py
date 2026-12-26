@@ -200,7 +200,7 @@ for (let i = 0; i < count; i++) {
     familyCrisis: cohortIdx === 2 ? 0 : 1,
     oldOnesHuman: cohortIdx !== 1,
   };
-  const endTurn = opts.awakenTurn + 28;
+  const endTurn = cohortIdx === 0 ? (opts.awakenTurn + 44) : (opts.awakenTurn + 28);
   const checkPair = (id % 5 === 0);
   try {
     resetVM(VMA, opts);
@@ -227,16 +227,18 @@ for (let i = 0; i < count; i++) {
         if (t >= opts.awakenTurn && (t % 4) === 0) {
           const op = '__ENV.fire("OldOnes_ChannelCounterRitual", 1, {}); return ""';
           evalLua(VMA, op); if (checkPair) evalLua(VMB, op);
-          if (cohortIdx === 0 && (t % 8) === 0) {
+          if (cohortIdx === 0) {
             const op2 = '__ENV.fire("OldOnes_ChannelCounterRitual", 2, {}); return ""';
-            evalLua(VMA, op2); if (checkPair) evalLua(VMB, op2);
+            const op3 = '__ENV.fire("OldOnes_ChannelCounterRitual", 3, {}); return ""';
+            evalLua(VMA, op2); evalLua(VMA, op3);
+            if (checkPair) { evalLua(VMB, op2); evalLua(VMB, op3); }
           }
         }
       }
       if (opts.familyCrisis === 1) {
         const rw = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_RESPONSE_WINDOW_LEFT") or 0)'));
         const wp = evalLua(VMA, 'return tostring(Game.GetProperty("OO_WINNER_PATH") or "")');
-        if (rw > 0 && wp !== '' && wp !== 'CONQUEST') stats.responseWindowViolations++;
+        if (rw > 0 && wp !== '' && wp !== 'CONQUEST' && wp !== 'ELDER_SIGN') stats.responseWindowViolations++;
       }
       if (checkPair && (t === opts.awakenTurn || t === endTurn)) {
         if (evalLua(VMA, 'return __ENV.hash()') !== evalLua(VMB, 'return __ENV.hash()')) stats.desyncs++;
@@ -253,7 +255,7 @@ for (let i = 0; i < count; i++) {
     stats.totalPaidPreps += Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_PAID_PREPS") or 0)'));
     stats.totalEnthralls += Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_ENTHRALL_COUNT") or 0)'));
     if (Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_CATASTROPHE_DONE") or 0)')) === 1) stats.catastropheFired++;
-    if (Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_ELDER_SIGN_BANISHED") or 0)')) === 1) stats.elderSignBanishments++;
+    if (wp === 'ELDER_SIGN') stats.elderSignBanishments++;
     stats.dreadSum += Number(evalLua(VMA, 'return tostring(Players[0]:GetProperty("OO_DREAD") or 0)'));
     stats.exposureSum += Number(evalLua(VMA, 'return tostring(Players[0]:GetProperty("OO_EXPOSURE") or 0)'));
     stats.campaigns++;
@@ -308,7 +310,7 @@ def main():
 
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
         md = [
-            "# The Old Ones v0.9.0 — 1,000-Game Balance & Desync Soak Report",
+            "# The Old Ones v0.9.1 — 1,000-Game Balance & Desync Soak Report",
             "",
             f"- **Total campaigns simulated:** {agg['campaigns']} (real Lua scripts via Fengari, {elapsed:.1f}s)",
             f"- **Paired 2-VM lockstep MP desync checks:** {agg['pairedChecked']} campaigns -> **{agg['desyncs']} desyncs**",
