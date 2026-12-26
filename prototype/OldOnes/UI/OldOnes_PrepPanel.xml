@@ -80,6 +80,7 @@
           <GridButton ID="InvestigateButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_INVESTIGATE_BUTTON"/>
           <GridButton ID="SanityPurgeButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SANITY_PURGE_BUTTON"/>
           <GridButton ID="SealRiftButton"    Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SEAL_RIFT_BUTTON"/>
+          <GridButton ID="CleanseWonderButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="Cleanse Corrupted Wonder" Hidden="1"/>
           <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
         </Stack>
 

@@ -395,7 +395,8 @@ local function BuildMockEnv(opts)
     local TerrainBuilderMock = {
         SetTerrainType = function(plot, tIdx)
             plot._terrain = tIdx
-            plot._water = false
+            local ocean, coast = gi.Terrains["TERRAIN_OCEAN"].Index, gi.Terrains["TERRAIN_COAST"].Index
+            plot._water = (tIdx == ocean or tIdx == coast)
         end,
     }
 
@@ -1224,6 +1225,159 @@ do
     OldOnes_Gameplay.DoAwaken("bool test")
     env7.stepTurn(201)
     AssertEq(Game.GetProperty("OO_COALITION_ACTIVE") or 0, 0, "OLDONES_ENDGAME_COLLAPSE=false cleanly disables Endgame Collapse")
+end
+
+
+-- =====================================================================================
+-- TEST 21: Astra follow-up review of v0.7.1 (terrain-safe founding, confirmed war/waves/wins,
+-- Family Crisis response window, defender controls, R12 guards)
+-- =====================================================================================
+TLog("[Suite 21] Astra v0.7.1 Follow-up (Founding Terrain, Confirmed Progress, Response Window, Defender UI)")
+local function WaterCount()
+    local n = 0
+    for i = 0, Map.GetPlotCount() - 1 do if Map.GetPlotByIndex(i):IsWater() then n = n + 1 end end
+    return n
+end
+do
+    -- 21a. Failed founding leaves every plot unchanged and publishes no reveal state
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local before = WaterCount()
+    local origGetCities = Players[0].GetCities
+    Players[0].GetCities = function(self)
+        local c = origGetCities(self)
+        c.Create = function() error("injected city create failure") end
+        return c
+    end
+    OldOnes_Gameplay.DoAwaken("injected failure")
+    AssertEq(WaterCount(), before, "Failed R'lyeh founding leaves every water tile unchanged")
+    AssertEq(Game.GetProperty("OO_AWAKENED") or 0, 0, "Failed founding does not publish awakened")
+    AssertEq(Game.GetProperty("OO_AWAKEN_BANNER_TURN") or 0, 0, "Failed founding does not publish the Awakening banner")
+    AssertEq(Players[0]:GetProperty("OO_CABAL_FORFEIT") or 0, 0, "Failed founding does not forfeit Cabal")
+    Players[0].GetCities = origGetCities
+    env.stepTurn(2)
+    -- still failing? no, restored. stepTurn at turn 2 < 200 so no awaken. Retry directly:
+    OldOnes_Gameplay.DoAwaken("retry")
+    AssertEq(Game.GetProperty("OO_AWAKENED"), 1, "Retry after failure awakens")
+    Assert(Players[0]:GetCities():GetCount() >= 1, "R'lyeh exists after retry")
+
+    -- 21b. Origin rejected -> nearest eligible fallback, rejected plots unchanged
+    local envb = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local waterB = WaterCount()
+    local og = Players[0].GetCities
+    Players[0].GetCities = function(self)
+        local c = og(self)
+        local realCreate = c.Create
+        c.Create = function(_, cx, cy) if cx == 3 and cy == 5 then return nil end return realCreate(_, cx, cy) end
+        return c
+    end
+    OldOnes_Gameplay.DoAwaken("origin rejected")
+    Players[0].GetCities = og
+    AssertEq(Game.GetProperty("OO_AWAKENED"), 1, "Fallback founding succeeds when origin is rejected")
+    local rx, ry = Game.GetProperty("OO_RLYEH_X"), Game.GetProperty("OO_RLYEH_Y")
+    Assert(not (rx == 3 and ry == 5), "Rejected origin is not recorded as R'lyeh")
+    Assert(Map.GetPlotDistance(3, 5, rx, ry) <= 6, "Fallback is near the origin")
+    Assert(not Map.GetPlot(rx, ry):IsWater(), "Fallback is on already-legal land (no speculative conversion)")
+    AssertEq(WaterCount(), waterB, "Fallback founding converts no water tiles")
+    Assert(Map.GetPlot(3, 5):IsWater(), "Rejected origin plot stays water")
+
+    -- 21c. Failed war declaration is not recorded; retried until confirmed
+    local envc = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local origDiplo = Players[0].GetDiplomacy
+    local failWar = true
+    Players[0].GetDiplomacy = function(self)
+        local d = origDiplo(self)
+        local realDeclare = d.DeclareWarOn
+        d.DeclareWarOn = function(dd, o) if failWar and o == 2 then error("injected war failure") end return realDeclare(dd, o) end
+        d.IsAtWarWith = function(_, o) return self._wars[o] == true end
+        return d
+    end
+    OldOnes_Gameplay.DoAwaken("war test")
+    AssertEq(Game.GetProperty("OO_AWAKENED"), 1, "Awakening succeeds in war test")
+    AssertEq(Game.GetProperty("OO_AWAKEN_STEP_WAR") or 0, 0, "Failed war declaration does NOT set OO_AWAKEN_STEP_WAR")
+    AssertEq(Players[0]._wars[2] == true, false, "Rival 2 remains at peace after failed declaration")
+    failWar = false
+    envc.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_AWAKEN_STEP_WAR"), 1, "War step completes once every declaration is confirmed")
+    AssertEq(Players[0]._wars[2] == true, true, "Rival 2 is at war after retry")
+    Players[0].GetDiplomacy = origDiplo
+
+    -- 21d. Wave with zero successful spawns is not marked complete; retried later
+    local envd = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local rInit, rAdj = UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex
+    UnitManager.InitUnit = function() return nil end
+    UnitManager.InitUnitValidAdjacentHex = function() return nil end
+    OldOnes_Gameplay.DoAwaken("wave fail")
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE") or 0, 0, "Wave 1 with zero successful spawns is NOT marked complete")
+    UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex = rInit, rAdj
+    envd.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_AWAKEN_WAVE_DONE"), 1, "Wave 1 completes after spawn retry succeeds")
+    local ooUnits = 0
+    for _ in Players[0]:GetUnits():Members() do ooUnits = ooUnits + 1 end
+    Assert(ooUnits > 0, "Retried wave delivered units")
+
+    -- 21e. Failed / missing SetWinningTeam does not record the win; retry records it once
+    local function SetupR12()
+        local e = BuildMockEnv({ numOtherMajors = 3, quietLogs = true })
+        e.cfg.OLDONES_R12_MITIGATION = 1
+        local p1 = Players[1]
+        table.insert(p1._cities, { GetID = function() return 20 end, GetX = function() return 6 end, GetY = function() return 4 end,
+            IsOriginalCapital = function() return true end, GetOriginalOwner = function() return 2 end })
+        table.insert(p1._cities, { GetID = function() return 21 end, GetX = function() return 6 end, GetY = function() return 6 end,
+            IsOriginalCapital = function() return true end, GetOriginalOwner = function() return 3 end })
+        return e
+    end
+    local enve = SetupR12()
+    local realWin = Game.SetWinningTeam
+    Game.SetWinningTeam = function() error("one-turn SetWinningTeam exception") end
+    enve.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "Failed SetWinningTeam does NOT set OO_WIN_RECORDED")
+    Game.SetWinningTeam = nil
+    enve.stepTurn(3)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "Missing SetWinningTeam does NOT set OO_WIN_RECORDED")
+    local winCalls = 0
+    Game.SetWinningTeam = function(team, v) winCalls = winCalls + 1 end
+    enve.stepTurn(4)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED"), 1, "Pending victory is recorded once SetWinningTeam succeeds")
+    AssertEq(winCalls, 1, "Victory request retried exactly once successfully")
+
+    -- 21f. R12: disabled victory types and single-rival culture comparison never record
+    local envf = BuildMockEnv({ numOtherMajors = 3, quietLogs = true })
+    envf.cfg.OLDONES_R12_MITIGATION = 1
+    Players[3]._alive = false
+    Players[2]._alive = false
+    Players[1]:GetCulture()._setTourists(50, 10)
+    Game.IsVictoryEnabled = function() return false end
+    envf.stepTurn(2)
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "R12 does not record Culture when victories are disabled / no opposing team")
+    Game.IsVictoryEnabled = nil
+
+    -- 21g. Family Crisis response window: holds/channel reset on emergence; no non-Conquest win during window
+    local envg = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_PAID_PREPS", 5)
+    Players[0]:SetProperty("OO_DREAM_HOLD", 20)
+    Players[0]:SetProperty("OO_SUNKEN_HOLD", 9)
+    Players[0]:SetProperty("OO_CABAL_HOLD", 7)
+    Players[0]:SetProperty("OO_CHANNEL_START", 150)
+    for i = 1, 4 do Game.SetProperty("OO_MAD_" .. i .. "_1", 100); Game.SetProperty("OO_MAD_" .. i .. "_2", 100) end
+    envg.setTurn(200)
+    OldOnes_Gameplay.DoAwaken("window test")
+    AssertEq(Game.GetProperty("OO_AWAKENED_TURN"), 200, "OO_AWAKENED_TURN recorded on successful Awakening")
+    AssertEq(Players[0]:GetProperty("OO_DREAM_HOLD") or 0, 0, "Dreaming hold reset on emergence")
+    AssertEq(Players[0]:GetProperty("OO_SUNKEN_HOLD") or 0, 0, "Sunken hold reset on emergence")
+    AssertEq(Players[0]:GetProperty("OO_CABAL_HOLD") or 0, 0, "Cabal hold reset on emergence")
+    AssertEq(Players[0]:GetProperty("OO_CHANNEL_START") or 0, 0, "Ritual channel reset on emergence")
+    for turn = 201, 217 do
+        for i = 1, 4 do Game.SetProperty("OO_MAD_" .. i .. "_1", 100); Game.SetProperty("OO_MAD_" .. i .. "_2", 100) end
+        envg.stepTurn(turn)
+    end
+    AssertEq(Game.GetProperty("OO_WIN_RECORDED") or 0, 0, "No non-Conquest victory during the 18-turn response window (through T217)")
+    AssertEq(Game.GetProperty("OO_RESPONSE_WINDOW_LEFT"), 1, "Response window shows 1 turn remaining at T217")
+    for turn = 218, 232 do
+        for i = 1, 4 do Game.SetProperty("OO_MAD_" .. i .. "_1", 100); Game.SetProperty("OO_MAD_" .. i .. "_2", 100) end
+        envg.stepTurn(turn)
+    end
+    AssertEq(Game.GetProperty("OO_RESPONSE_WINDOW_LEFT"), 0, "Response window expired")
+    AssertEq(Game.GetProperty("OO_WINNER_PATH"), "DREAMING", "Non-Conquest victory allowed after the response window expires")
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))

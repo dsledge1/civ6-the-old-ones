@@ -142,11 +142,52 @@ local function OnSanityPurgeClicked()
     SendScriptOp("OldOnes_SanityPurge", { { k = "X", v = city:GetX() }, { k = "Y", v = city:GetY() } })
 end
 
+local function ParseRiftCoords()
+    local out = {}
+    local s = tostring(Game.GetProperty("OO_RIFT_COORDS") or "")
+    for xs, ys in string.gmatch(s, "%((%-?%d+),(%-?%d+)%)") do
+        table.insert(out, { x = tonumber(xs), y = tonumber(ys) })
+    end
+    return out
+end
+
+-- Seal targets the selected tile if it is a rift; otherwise the nearest published rift within
+-- 2 tiles of the selected unit/city (gameplay still enforces the distance check).
 local function OnSealRiftClicked()
     local x, y = SelectedPlotCoords()
     if x < 0 or y < 0 then return end
+    local rifts = ParseRiftCoords()
+    local tx, ty = x, y
+    local onRift = false
+    for _, r in ipairs(rifts) do if r.x == x and r.y == y then onRift = true; break end end
+    if not onRift then
+        local best, bestD = nil, 3
+        for _, r in ipairs(rifts) do
+            local d = Map.GetPlotDistance(x, y, r.x, r.y)
+            if d < bestD then best, bestD = r, d end
+        end
+        if best ~= nil then tx, ty = best.x, best.y end
+    end
     PlaySoundSafe("Play_OldOnes_Action_Rift")
-    SendScriptOp("OldOnes_SealRift", { { k = "X", v = x }, { k = "Y", v = y } })
+    SendScriptOp("OldOnes_SealRift", { { k = "X", v = tx }, { k = "Y", v = ty } })
+end
+
+local function OnCleanseWonderClicked()
+    SendScriptOp("OldOnes_CleanseWonder", nil)
+end
+
+local function ResponseWindowText()
+    local left = tonumber(Game.GetProperty("OO_RESPONSE_WINDOW_LEFT") or 0) or 0
+    if left <= 0 then return "" end
+    return "Crisis Response Window: " .. tostring(left) .. " turns remaining"
+end
+
+local function LocalDefenderMsg()
+    local id = LocalID()
+    local msg = tostring(Game.GetProperty("OO_DEFENDER_MSG_" .. tostring(id)) or "")
+    local t = tonumber(Game.GetProperty("OO_DEFENDER_MSG_TURN_" .. tostring(id)) or -99) or -99
+    if msg == "" or (Game.GetCurrentGameTurn() - t) > 2 then return "" end
+    return msg
 end
 
 local function OnCrisisChoice(choice)
@@ -253,6 +294,10 @@ local function Refresh()
     Controls.InvestigateButton:SetHide(not (showCounterplay and not awakened))
     Controls.SanityPurgeButton:SetHide(not showCounterplay)
     Controls.SealRiftButton:SetHide(not showCounterplay)
+    if Controls.CleanseWonderButton then
+        local cw = tonumber(Game.GetProperty("OO_CORRUPT_WONDERS") or 0) or 0
+        Controls.CleanseWonderButton:SetHide(not (showCounterplay and awakened and cw > 0))
+    end
     Controls.PingButton:SetHide(not DEBUG_PING_FOR_EVERYONE)
 
     -- Hide Old Ones identity from rival defenders until Awakening!
@@ -278,7 +323,11 @@ local function Refresh()
         if showCounterplay then
             local omenLvl = Game.GetProperty("OO_OMEN_LEVEL") or 0
             local rifts = Game.GetProperty("OO_NET_RIFT_COUNT") or 0
-            local defMsg = tostring(Game.GetProperty("OO_DEFENDER_MSG") or "")
+            local defMsg = LocalDefenderMsg()
+            if Controls.ActionFeedbackBox and Controls.ActionFeedbackLabel then
+                Controls.ActionFeedbackBox:SetHide(defMsg == "")
+                if defMsg ~= "" then Controls.ActionFeedbackLabel:SetText(defMsg) end
+            end
             if (Game.GetProperty("OO_BANISHED") or 0) == 1 then
                 Controls.Status:SetText("Crisis Ended: Old Ones Banished!")
                 Controls.WinStatus:SetText("The supernatural threat has been defeated.")
@@ -286,13 +335,16 @@ local function Refresh()
                 local rx, ry = Game.GetProperty("OO_RLYEH_X") or 0, Game.GetProperty("OO_RLYEH_Y") or 0
                 local rCoords = tostring(Game.GetProperty("OO_RIFT_COORDS") or "")
                 local ritPub = tostring(Game.GetProperty("OO_RITUAL_PUBLIC") or "")
+                local rw = ResponseWindowText()
                 Controls.Status:SetText(tostring(Game.GetProperty("OO_CRISIS_STAGE_TEXT") or "AWAKENED"))
                 local intel = "R'lyeh (" .. rx .. "," .. ry .. ") | Rifts: " .. rifts .. (rCoords ~= "" and (" " .. rCoords) or "")
                 if ritPub ~= "" then intel = intel .. " | " .. ritPub end
-                Controls.WinStatus:SetText(defMsg ~= "" and defMsg or intel)
+                intel = intel .. " | Objective: interrupt rituals, seal rifts, purge cult cells, cleanse wonders."
+                if rw ~= "" then intel = rw .. " | " .. intel end
+                Controls.WinStatus:SetText(intel)
             else
                 Controls.Status:SetText("Omens: " .. omenLvl .. "% | Detected Rifts: " .. rifts)
-                Controls.WinStatus:SetText(defMsg ~= "" and defMsg or "Select your city (Investigate / Purge) or move near a Rift (Seal).")
+                Controls.WinStatus:SetText("Select your city (Investigate / Purge) or move near a Rift (Seal).")
             end
         else
             Controls.Status:SetText("")
@@ -380,7 +432,8 @@ local function Refresh()
         Controls.ReactionsText:SetText(reactLog ~= "" and reactLog or "The mortal world remains oblivious.")
     end
 
-    Controls.WinStatus:SetText("Holds: Cabal " .. hold .. " | Sunken " .. sunkenHold .. " | Dream " .. dreamHold)
+    local rwOO = ResponseWindowText()
+    Controls.WinStatus:SetText("Holds: Cabal " .. hold .. " | Sunken " .. sunkenHold .. " | Dream " .. dreamHold .. (rwOO ~= "" and (" | " .. rwOO) or ""))
 
     m_OptionIM:ResetInstances()
     if awakened then return end
@@ -412,6 +465,7 @@ local function Initialize()
     Controls.InvestigateButton:RegisterCallback(Mouse.eLClick, OnInvestigateClicked)
     Controls.SanityPurgeButton:RegisterCallback(Mouse.eLClick, OnSanityPurgeClicked)
     Controls.SealRiftButton:RegisterCallback(Mouse.eLClick, OnSealRiftClicked)
+    if Controls.CleanseWonderButton then Controls.CleanseWonderButton:RegisterCallback(Mouse.eLClick, OnCleanseWonderClicked) end
     Events.LoadGameViewStateDone.Add(Refresh)
     Events.LoadScreenClose.Add(Refresh)
     Events.LocalPlayerTurnBegin.Add(Refresh)

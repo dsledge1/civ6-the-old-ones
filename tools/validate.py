@@ -323,5 +323,5 @@ if __name__ == "__main__":
     check_dds_and_icons()
     check_wav()
     check_v062_live_fixes()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.7.1)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.7.2)")
     sys.exit(1 if failures else 0)

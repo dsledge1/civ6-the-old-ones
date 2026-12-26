@@ -74,6 +74,12 @@ def export_sql_data():
         "('UNIT_SETTLER',80,2,2,0,'DOMAIN_LAND','FORMATION_CLASS_CIVILIAN','LOC_UNIT_SETTLER_NAME'),"
         "('UNIT_WARRIOR',40,2,2,1,'DOMAIN_LAND','FORMATION_CLASS_LAND_COMBAT','LOC_UNIT_WARRIOR_NAME');"
     )
+    # Stock (base-game) victory rows exist in real Civ VI; stub them so R12 winner requests resolve.
+    db.executescript(
+        "INSERT OR IGNORE INTO Types (Type, Kind) VALUES ('VICTORY_CONQUEST','KIND_VICTORY'),('VICTORY_CULTURE','KIND_VICTORY');"
+        "INSERT OR IGNORE INTO Victories (VictoryType, Name, Blurb, RequirementSetId, EnabledByDefault) VALUES "
+        "('VICTORY_CONQUEST','LOC_VICTORY_CONQUEST_NAME','LOC_VICTORY_CONQUEST_NAME','',1),('VICTORY_CULTURE','LOC_VICTORY_CULTURE_NAME','LOC_VICTORY_CULTURE_NAME','',1);"
+    )
     for rel in GAMEPLAY_SQL:
         db.executescript(open(os.path.join(MOD, rel), encoding="utf-8").read())
     out = {}
