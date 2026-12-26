@@ -127,6 +127,8 @@
     <Replace Tag="LOC_OMEN_T1_COMPASS_SPIN_DESC" Language="en_US"><Text>Navigators report compass needles swinging steadily toward an empty patch of open ocean.</Text></Replace>
     <Replace Tag="LOC_OMEN_T1_WHALE_SONG_NAME" Language="en_US"><Text>Dirge Beneath the Hull</Text></Replace>
     <Replace Tag="LOC_OMEN_T1_WHALE_SONG_DESC" Language="en_US"><Text>Crews hear a slow, rhythmic thrumming through ship timbers—too deep to belong to any whale.</Text></Replace>
+    <Replace Tag="LOC_OMEN_T1_METEORITE_NAME" Language="en_US"><Text>Fallen Star-Stone</Text></Replace>
+    <Replace Tag="LOC_OMEN_T1_METEORITE_DESC" Language="en_US"><Text>A meteorite streaked across a cloudless sky and shattered in the wilds. Scouts who reached the crater found strange materials that we could not make any sense of.</Text></Replace>
 
     <Replace Tag="LOC_OMEN_T2_RIVER_BACK_NAME" Language="en_US"><Text>The River Runs Backwards</Text></Replace>
     <Replace Tag="LOC_OMEN_T2_RIVER_BACK_DESC" Language="en_US"><Text>Crowds gather in dread as a major river reverses its current for three hours under a cloudless sky.</Text></Replace>

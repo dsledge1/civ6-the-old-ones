@@ -395,14 +395,7 @@ local function StripPreAwakeningEnvoys(pPlayer)
             end)
         end
     end
-    -- 3. Best-effort Barbarian peace pre-Awakening (Civ VI C++ hardcodes Barbarian hostility in base DLL)
-    pcall(function()
-        local pBarb = Players[63]
-        if pBarb ~= nil and pBarb:GetDiplomacy() ~= nil then
-            local bd = pBarb:GetDiplomacy()
-            if bd.MakePeaceWith ~= nil then bd:MakePeaceWith(g_OldOnesID, true) end
-        end
-    end)
+    -- Note: NEVER call MakePeaceWith on Barbarians (Players[63]); doing so triggers a spurious "Barbarians negotiated Peace" popup.
 end
 
 local function RestoreHiddenPreAwakeningUnits(pPlayer)
@@ -426,14 +419,34 @@ local function IsAtWarSafe(pDiplo, i)
     return w and true or false
 end
 
--- Pre-Awakening the Old Ones must stay out of war. Any war (declared by either side) is ended.
+local function ClearPreAwakeningGrievancesSafe(pOO, pOther, otherID)
+    -- Vanilla Civ VI GS Gameplay Lua does not expose a Grievance-mutator on PlayerDiplomacy,
+    -- so we defensively invoke any extended/future API inside pcall without erroring.
+    pcall(function()
+        local od = pOther and pOther:GetDiplomacy() or nil
+        if od ~= nil and od.GetGrievancesAgainst ~= nil and od.ChangeGrievancesAgainst ~= nil then
+            local g = tonumber(od:GetGrievancesAgainst(g_OldOnesID) or 0) or 0
+            if g ~= 0 then od:ChangeGrievancesAgainst(g_OldOnesID, -g) end
+        end
+    end)
+    pcall(function()
+        local gd = Game.GetDiplomacy and Game.GetDiplomacy() or nil
+        if gd ~= nil and gd.GetGrievanceScore ~= nil and gd.ChangeGrievanceScore ~= nil then
+            local g = tonumber(gd:GetGrievanceScore(otherID, g_OldOnesID) or 0) or 0
+            if g ~= 0 then gd:ChangeGrievanceScore(otherID, g_OldOnesID, -g) end
+        end
+    end)
+end
+
+-- Pre-Awakening the Old Ones must stay out of war with major civs (never touch Barbarians or City-States).
 function EnforcePreAwakeningPeace(pPlayer)
     if IsAwakened() or pPlayer == nil then return end
     local okD, pDiplo = pcall(function() return pPlayer:GetDiplomacy() end)
     if not okD or pDiplo == nil then return end
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
-        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
+        local isBarb = (p ~= nil and p.IsBarbarian ~= nil and p:IsBarbarian()) or (i == 63)
+        if i ~= g_OldOnesID and not isBarb and p ~= nil and p:IsAlive() and p:IsMajor() then
             local atWar = IsAtWarSafe(pDiplo, i)
             if atWar == true then
                 pcall(function() pDiplo:MakePeaceWith(i, true) end)
@@ -441,7 +454,8 @@ function EnforcePreAwakeningPeace(pPlayer)
                     local od = p:GetDiplomacy()
                     if od ~= nil and od.MakePeaceWith ~= nil then od:MakePeaceWith(g_OldOnesID, true) end
                 end)
-                Log("PRE-AWAKENING PEACE: ended war with player " .. tostring(i))
+                ClearPreAwakeningGrievancesSafe(pPlayer, p, i)
+                Log("PRE-AWAKENING PEACE: ended war with major player " .. tostring(i))
             end
         end
     end
@@ -449,9 +463,13 @@ end
 
 local function OnDiplomacyDeclareWarPreAwakening(player1ID, player2ID)
     if g_OldOnesID < 0 or IsAwakened() then return end
-    if player1ID == g_OldOnesID or player2ID == g_OldOnesID then
-        EnforcePreAwakeningPeace(Players[g_OldOnesID])
-    end
+    local otherID = nil
+    if player1ID == g_OldOnesID then otherID = player2ID
+    elseif player2ID == g_OldOnesID then otherID = player1ID end
+    if otherID == nil or otherID == 63 then return end
+    local pOther = Players[otherID]
+    if pOther == nil or not pOther:IsMajor() or (pOther.IsBarbarian ~= nil and pOther:IsBarbarian()) then return end
+    EnforcePreAwakeningPeace(Players[g_OldOnesID])
 end
 
 -- ---------- scouting (Network & Sway hides unscouted rivals pre-Awakening) ----------
@@ -768,7 +786,7 @@ end
 local function AddClimatePressure(amount, why)
     local cur = GNum(P_SUNKEN_CO2) + amount
     Game.SetProperty(P_SUNKEN_CO2, cur)
-    -- TO VERIFY: GameClimate.AddCO2 API in Gathering Storm.
+    -- Note: Vanilla Civ VI GS GameClimate Lua API is read-only; OO_FLOOD_PCT drives Sunken Age progress while GameClimate.AddCO2 stays guarded.
     if GameClimate ~= nil and GameClimate.AddCO2 ~= nil then
         pcall(function() GameClimate.AddCO2(amount) end)
     end
@@ -928,6 +946,20 @@ local function SafeCityName(city)
     return (ok and n and n ~= "") and n or "City"
 end
 
+local function NotifyOldOnes(playerID, title, summary, plotX, plotY)
+    Game.SetProperty("OO_LAST_NOTIF_TITLE", tostring(title or ""))
+    Game.SetProperty("OO_LAST_NOTIF_BODY", tostring(summary or ""))
+    if NotificationManager == nil or NotificationManager.SendNotification == nil then return end
+    pcall(function()
+        local nType = (NotificationTypes ~= nil and (NotificationTypes.USER_DEFINED_1 or NotificationTypes.DEFAULT)) or 0
+        if plotX ~= nil and plotY ~= nil then
+            NotificationManager.SendNotification(playerID, nType, title, summary, plotX, plotY)
+        else
+            NotificationManager.SendNotification(playerID, nType, title, summary)
+        end
+    end)
+end
+
 local function ApplyPrep(playerID, optionType, x, y)
     if playerID ~= g_OldOnesID then return false end
     if IsAwakened() then SetActionFeedback(false, "Already Awakened — preparation phase ended."); return false end
@@ -1045,6 +1077,29 @@ local function ApplyPrep(playerID, optionType, x, y)
         pPlayer:SetProperty(usesKey, uses + 1)
         Game.SetProperty("OO_PAID_PREPS", GNum("OO_PAID_PREPS") + 1)
         PublishNetworkSummary()
+        local nTitle = "The Old Ones"
+        local nX, nY = nil, nil
+        if plot ~= nil then nX, nY = plot:GetX(), plot:GetY() end
+        if row.Kind == "MARK_SITE" then
+            nTitle = "Emergence Site Prepared"
+        elseif row.Kind == "OPEN_RIFT" then
+            nTitle = "Abyssal Rift Opened"
+        elseif row.Kind == "DREAM_WEAVE" then
+            nTitle = "Dream Woven"
+        elseif row.Kind == "INFILTRATE" then
+            nTitle = "City Infiltrated"
+        elseif row.Kind == "LEADER_DREAM" then
+            nTitle = "Leader Whispered"
+        elseif row.Kind == "DREAD" then
+            nTitle = "Dreams Sent"
+            local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
+            if lair ~= nil then nX, nY = lair:GetX(), lair:GetY() end
+        elseif row.Kind == "SPAWN_UNIT" then
+            nTitle = "Servant Summoned"
+            local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
+            if lair ~= nil then nX, nY = lair:GetX(), lair:GetY() end
+        end
+        NotifyOldOnes(playerID, nTitle, feedback, nX, nY)
     end
     SetActionFeedback(applied, feedback)
     return applied

@@ -85,7 +85,7 @@ end
 
 function M.CheckAndTriggerCrises(ctx)
     local active = Game.GetProperty(P_ACTIVE_CRISIS)
-    if type(active) == "string" and active ~= "" then
+    if type(active) == "string" and active ~= "" and active ~= "0" and active ~= "NONE" then
         return active
     end
     local list = CollectSortedCrises()

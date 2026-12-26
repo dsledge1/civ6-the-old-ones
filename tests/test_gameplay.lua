@@ -1616,6 +1616,150 @@ do
     _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events = prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv
 end
 
+
+-- =====================================================================================
+-- SUITE 24: v0.8.1 Live Playtest Polish (CRISIS: 0, Barbarian Peace, Side Notifs, Map Pins, Meteorite Omen)
+-- =====================================================================================
+do
+    TLog("--- SUITE 24: v0.8.1 Live Playtest Polish ---")
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+
+    -- 24a. Barbarians (Players[63]) must NEVER have MakePeaceWith called
+    local barbPeaceCalled = false
+    Players[63] = {
+        IsAlive = function() return true end,
+        IsMajor = function() return false end,
+        IsBarbarian = function() return true end,
+        GetDiplomacy = function()
+            return {
+                IsAtWarWith = function() return true end,
+                MakePeaceWith = function() barbPeaceCalled = true end,
+            }
+        end,
+    }
+    env.stepTurn(1)
+    env.stepTurn(2)
+    AssertEq(barbPeaceCalled, false, "v0.8.1: Barbarians (Players[63]) never receive MakePeaceWith pre-Awakening")
+
+    -- 24b. Side notifications fire with plot (x,y) on Mark Site, Open Rift, Dream Weave, Infiltrate
+    local sentNotifs = {}
+    local prevNM, prevNT = _G.NotificationManager, _G.NotificationTypes
+    _G.NotificationTypes = { USER_DEFINED_1 = 901, DEFAULT = 0 }
+    _G.NotificationManager = {
+        SendNotification = function(pid, nType, title, body, x, y)
+            table.insert(sentNotifs, { pid = pid, nType = nType, title = title, body = body, x = x, y = y })
+        end,
+    }
+    Players[0]:SetProperty("OO_WHISPERS", 30)
+    -- Place a Deep One on water (3,3) for Mark Site + Open Rift
+    UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 3, 3)
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_MARK_SITE", X = 3, Y = 3 })
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_ABYSSAL_RIFT", X = 3, Y = 3 })
+    -- Place a Cultist adjacent to Rival 1's first city for Infiltrate + Dream Weave
+    local r1City = Players[1]._cities[1]
+    local cx, cy = r1City:GetX() - 1, r1City:GetY()
+    UnitManager.InitUnit(0, "UNIT_OLDONES_CULTIST", cx, cy)
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_INFILTRATE", X = cx, Y = cy })
+    env.fire("OldOnes_DoPrep", 0, { OptionType = "PREP_CTHULHU_DREAM_WEAVE", X = cx, Y = cy })
+    AssertEq(#sentNotifs, 4, "v0.8.1: All 4 prep actions sent side notifications")
+    Assert(sentNotifs[1].title == "Emergence Site Prepared" and sentNotifs[1].x == 3 and sentNotifs[1].y == 3, "v0.8.1: Mark Site notif includes title + coords (3,3)")
+    Assert(sentNotifs[2].title == "Abyssal Rift Opened" and sentNotifs[2].x == 3 and sentNotifs[2].y == 3, "v0.8.1: Open Rift notif includes title + coords (3,3)")
+    Assert(sentNotifs[3].title == "City Infiltrated" and sentNotifs[3].x == cx and sentNotifs[3].y == cy, "v0.8.1: Infiltrate notif includes title + coords")
+    Assert(sentNotifs[4].title == "Dream Woven" and sentNotifs[4].x == cx and sentNotifs[4].y == cy, "v0.8.1: Dream Weave notif includes title + coords")
+    _G.NotificationManager, _G.NotificationTypes = prevNM, prevNT
+
+    -- 24c. Early Meteorite Omen exists in GameInfo.OldOnes_Omens
+    local meteorOmen = GameInfo.OldOnes_Omens["OMEN_CTHULHU_T1_METEORITE"]
+    Assert(meteorOmen ~= nil and meteorOmen.Tier == 1 and meteorOmen.Description == "LOC_OMEN_T1_METEORITE_DESC",
+        "v0.8.1: OMEN_CTHULHU_T1_METEORITE loaded in Tier 1 Cthulhu omens")
+
+    -- 24d. UI: CRISIS: 0 hidden, no double "CRISIS: Crisis:", and private Map Pins synced for Sites & Rifts
+    local prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv, prevNet, prevCT =
+        _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events, _G.Network, _G.ChatTargetTypes
+    local function mkC()
+        local c = { hidden = false, text = "", cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(s) self.text = s end
+        function c:SetToolTipString(_) end
+        function c:SetDisabled(_) end
+        function c:SetTexture(_) end
+        function c:SetColor(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local function mkE() local fs = {}; return { Add = function(f) table.insert(fs, f) end, Fire = function(...) for _, f in ipairs(fs) do f(...) end end } end
+    _G.Events = { LoadGameViewStateDone = mkE(), LoadScreenClose = mkE(), LocalPlayerTurnBegin = mkE(), PlayerOperationComplete = mkE(), GameCoreEventPublishComplete = mkE(), DiplomacyStatement = mkE() }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC() } end } end }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+    _G.ChatTargetTypes = { CHATTARGET_PLAYER = 2 }
+    local broadcasts = 0
+    _G.Network = { BroadcastPlayerInfo = function() broadcasts = broadcasts + 1 end }
+    local pinsByKey, deletedPins, nextPinId = {}, {}, 1
+    PlayerConfigurations[0].GetMapPin = function(_, x, y)
+        local k = x .. "," .. y
+        if not pinsByKey[k] then
+            local pid = nextPinId; nextPinId = nextPinId + 1
+            pinsByKey[k] = { _id = pid, x = x, y = y, name = "", icon = "", vis = 0,
+                GetID = function(s) return s._id end, SetName = function(s, v) s.name = v end,
+                SetIconName = function(s, v) s.icon = v end, SetVisibility = function(s, v) s.vis = v end }
+        end
+        return pinsByKey[k]
+    end
+    PlayerConfigurations[0].DeleteMapPin = function(_, pid) table.insert(deletedPins, pid) end
+    _G.UI = { PlaySound = function() end, GetHeadSelectedUnit = function() return nil end, GetHeadSelectedCity = function() return nil end, RequestPlayerOperation = function() end }
+    _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+    _G.Controls = {
+        Root = mkC(), OldOnesToggleBtn = mkC(), OmenBanner = mkC(), OmenDismissBtn = mkC(),
+        OmenVignette = mkC(), AwakeningBannerArt = mkC(), OmenBannerTitle = mkC(), OmenBannerBody = mkC(),
+        OptionStack = mkC(), MeterBox = mkC(), NetworkFrame = mkC(),
+        InvestigateButton = mkC(), SanityPurgeButton = mkC(), SealRiftButton = mkC(), PingButton = mkC(),
+        CleanseWonderButton = mkC(), ChannelCounterRitualButton = mkC(),
+        LeaderPortrait = mkC(), PackBadge = mkC(), Status = mkC(), WinStatus = mkC(),
+        DreadMeterLabel = mkC(), ExposureMeterLabel = mkC(), OmenPreviewLabel = mkC(),
+        DreadMeterBar = mkC(), ExposureMeterBar = mkC(), OmenMeterBar = mkC(),
+        NetworkLine1 = mkC(), NetworkLine2 = mkC(), ArcanaGovLine = mkC(),
+        TabRow = mkC(), TabActionsBtn = mkC(), TabNetworkBtn = mkC(), TabChronicleBtn = mkC(),
+        ActionsTab = mkC(), NetworkTab = mkC(), ChronicleTab = mkC(),
+        VictoryRaceText = mkC(), CoalitionText = mkC(), RecapText = mkC(),
+        ActionFeedbackBox = mkC(), ActionFeedbackLabel = mkC(), CrisisBannerLine = mkC(),
+        SwayListText = mkC(), ReactionsText = mkC(),
+        CrisisActiveBox = mkC(), CrisisActiveTitle = mkC(), CrisisSuppressBtn = mkC(), CrisisEscalateBtn = mkC(),
+    }
+    Game.GetLocalPlayer = function() return 0 end
+    _G.Locale = { Lookup = function(s) if s == "LOC_CRISIS_INNSMOUTH_NAME" then return "Crisis: The Innsmouth Investigation" end; return tostring(s or "") end }
+
+    -- Clear active crisis to numeric 0 (reproducing live Civ VI bug!)
+    Game.SetProperty("OO_ACTIVE_CRISIS", 0)
+    local ch, err = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(ch ~= nil, "v0.8.1 PrepPanel loads cleanly: " .. tostring(err))
+    ch()
+    AssertEq(Controls.CrisisActiveBox.hidden, true, "v0.8.1: OO_ACTIVE_CRISIS = 0 hides CrisisActiveBox (no stuck CRISIS: 0)")
+    Assert(pinsByKey["3,3"] ~= nil and pinsByKey["3,3"].name == "Abyssal Rift" and pinsByKey["3,3"].vis == 2,
+        "v0.8.1: Private Map Pin created for Abyssal Rift at (3,3) with CHATTARGET_PLAYER")
+    AssertEq(broadcasts, 1, "v0.8.1: Network.BroadcastPlayerInfo called once on pin creation")
+
+    -- Trigger Refresh with active crisis whose localized name already starts with "Crisis:"
+    Game.SetProperty("OO_ACTIVE_CRISIS", "CRISIS_INNSMOUTH_INQUIRY")
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(Controls.CrisisActiveBox.hidden, false, "v0.8.1: Active crisis shows CrisisActiveBox")
+    AssertEq(Controls.CrisisActiveTitle.text, "Crisis: The Innsmouth Investigation",
+        "v0.8.1: No double 'CRISIS: Crisis:' prefix")
+    AssertEq(broadcasts, 1, "v0.8.1: Deduplicated Map Pins do not re-broadcast on unchanged Refresh")
+
+    -- Clear sites & rifts -> pin deleted
+    Game.SetProperty("OO_SITES", "")
+    Game.SetProperty("OO_RIFTS", "")
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(#deletedPins, 1, "v0.8.1: Removing site/rift deletes its Map Pin")
+
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events, _G.Network, _G.ChatTargetTypes =
+        prevC, prevU, prevX, prevPO, prevI, prevIM, prevM, prevEv, prevNet, prevCT
+end
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
 -- =====================================================================================

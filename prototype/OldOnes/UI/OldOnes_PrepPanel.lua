@@ -201,11 +201,87 @@ local function LocalDefenderMsg()
     return msg
 end
 
+local function IsValidActiveCrisis(v)
+    if v == nil then return false end
+    local s = tostring(v)
+    return s ~= "" and s ~= "0" and s ~= "NONE" and s ~= "nil"
+end
+
+local m_SyncedMapPins = {} -- key "x,y" -> { kind = "SITE"|"RIFT", pinID = id }
+
+local function SplitCSVInts(str)
+    local out = {}
+    if type(str) ~= "string" or str == "" then return out end
+    for token in str:gmatch("[^;,]+") do
+        local n = tonumber(token)
+        if n ~= nil then table.insert(out, n) end
+    end
+    return out
+end
+
+local function SyncSiteAndRiftMapPins(localPlayer)
+    if PlayerConfigurations == nil or Map == nil or Map.GetPlotByIndex == nil then return end
+    local pPlayerCfg = PlayerConfigurations[localPlayer]
+    if pPlayerCfg == nil or pPlayerCfg.GetMapPin == nil then return end
+
+    local desired = {} -- key "x,y" -> { x=x, y=y, kind="SITE"|"RIFT", name=..., icon=... }
+    local sites = SplitCSVInts(tostring(Game.GetProperty("OO_SITES") or ""))
+    for i = 1, #sites do
+        local pl = Map.GetPlotByIndex(sites[i])
+        if pl ~= nil then
+            local x, y = pl:GetX(), pl:GetY()
+            desired[x .. "," .. y] = { x = x, y = y, kind = "SITE", name = "Emergence Site", icon = "ICON_MAP_PIN_STRENGTH" }
+        end
+    end
+    local rifts = SplitCSVInts(tostring(Game.GetProperty("OO_RIFTS") or ""))
+    for i = 1, #rifts do
+        local pl = Map.GetPlotByIndex(rifts[i])
+        if pl ~= nil then
+            local x, y = pl:GetX(), pl:GetY()
+            desired[x .. "," .. y] = { x = x, y = y, kind = "RIFT", name = "Abyssal Rift", icon = "ICON_MAP_PIN_WARNING" }
+        end
+    end
+
+    local changed = false
+    -- Remove pins for sealed rifts or cleared sites
+    for k, prev in pairs(m_SyncedMapPins) do
+        if desired[k] == nil then
+            if prev.pinID ~= nil and pPlayerCfg.DeleteMapPin ~= nil then
+                pcall(function() pPlayerCfg:DeleteMapPin(prev.pinID) end)
+                changed = true
+            end
+            m_SyncedMapPins[k] = nil
+        end
+    end
+    -- Create or update pins for active sites and rifts
+    for k, info in pairs(desired) do
+        local prev = m_SyncedMapPins[k]
+        if prev == nil or prev.kind ~= info.kind then
+            pcall(function()
+                local pPin = pPlayerCfg:GetMapPin(info.x, info.y)
+                if pPin ~= nil then
+                    if pPin.SetName ~= nil then pPin:SetName(info.name) end
+                    if pPin.SetIconName ~= nil then pPin:SetIconName(info.icon) end
+                    if pPin.SetVisibility ~= nil and ChatTargetTypes ~= nil and ChatTargetTypes.CHATTARGET_PLAYER ~= nil then
+                        pPin:SetVisibility(ChatTargetTypes.CHATTARGET_PLAYER)
+                    end
+                    local pid = (pPin.GetID ~= nil) and pPin:GetID() or nil
+                    m_SyncedMapPins[k] = { kind = info.kind, pinID = pid }
+                    changed = true
+                end
+            end)
+        end
+    end
+    if changed and Network ~= nil and Network.BroadcastPlayerInfo ~= nil then
+        pcall(function() Network.BroadcastPlayerInfo() end)
+    end
+end
+
 local function OnCrisisChoice(choice)
-    local activeCrisis = tostring(Game.GetProperty("OO_ACTIVE_CRISIS") or "")
-    if activeCrisis == "" then return end
+    local activeCrisis = Game.GetProperty("OO_ACTIVE_CRISIS")
+    if not IsValidActiveCrisis(activeCrisis) then return end
     SendScriptOp("OldOnes_ResolveCrisis", {
-        { k = "CrisisType", v = activeCrisis },
+        { k = "CrisisType", v = tostring(activeCrisis) },
         { k = "Choice", v = choice },
     })
 end
@@ -441,13 +517,18 @@ local function Refresh()
         end
     end
 
+    -- Sync private Map Pins for Emergence Sites & Abyssal Rifts
+    SyncSiteAndRiftMapPins(LocalID())
+
     -- Active Midgame Crisis Resolution Box (human Old Ones player)
-    local activeCrisis = tostring(Game.GetProperty("OO_ACTIVE_CRISIS") or "")
+    local rawCrisis = Game.GetProperty("OO_ACTIVE_CRISIS")
     if Controls.CrisisActiveBox and Controls.CrisisActiveTitle then
-        if activeCrisis ~= "" and not awakened then
+        if IsValidActiveCrisis(rawCrisis) and not awakened then
+            local activeCrisis = tostring(rawCrisis)
             local cRow = GameInfo.OldOnes_Crises and GameInfo.OldOnes_Crises[activeCrisis]
             local cName = (cRow and Locale.Lookup(cRow.Name)) or activeCrisis
-            Controls.CrisisActiveTitle:SetText("CRISIS: " .. cName)
+            local prefix = (cName:lower():sub(1, 7) == "crisis:") and "" or "CRISIS: "
+            Controls.CrisisActiveTitle:SetText(prefix .. cName)
             Controls.CrisisActiveBox:SetHide(false)
         else
             Controls.CrisisActiveBox:SetHide(true)
