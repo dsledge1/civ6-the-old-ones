@@ -288,11 +288,30 @@ local function EnsureLair()
     SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", sx, sy)
     SpawnUnit(g_OldOnesID, "UNIT_OLDONES_CULTIST", sx, sy)
     Log("Starting Deep One & Cultist placed at", sx, sy)
+    -- Unlock Turn-1 Embarkation (Shipbuilding EmbarkAll) so Deep Ones & Cultists enter Coast & Ocean immediately.
+    pcall(function()
+        local techs = pPlayer:GetTechs()
+        if techs ~= nil and techs.SetTech ~= nil and GameInfo.Technologies ~= nil then
+            for _, tName in ipairs({"TECH_SAILING", "TECH_SHIPBUILDING"}) do
+                local tRow = GameInfo.Technologies[tName]
+                if tRow ~= nil then techs:SetTech(tRow.Index, true) end
+            end
+        end
+    end)
 end
 
 local function AuditAlive()
     local pPlayer = Players[g_OldOnesID]
     local hasLair = FindUnitOfType(pPlayer, g_Pack.LairUnitType) ~= nil
+    if (not hasLair) and (not IsAwakened()) and (Game.GetProperty("OO_LAIR_PLACED") or 0) == 1 then
+        local start = pPlayer:GetStartingPlot()
+        local plot = start ~= nil and FindLairPlot(start) or nil
+        if plot ~= nil then
+            SpawnUnit(g_OldOnesID, g_Pack.LairUnitType, plot:GetX(), plot:GetY())
+            hasLair = true
+            Log("Sunken R'lyeh re-manifested beneath the waves at", plot:GetX(), plot:GetY())
+        end
+    end
     Log("ALIVE CHECK alive=" .. tostring(pPlayer:IsAlive()) .. " cities=" .. pPlayer:GetCities():GetCount() .. " lair=" .. tostring(hasLair))
 end
 

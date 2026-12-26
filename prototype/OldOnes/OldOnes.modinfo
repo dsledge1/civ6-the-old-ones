@@ -59,6 +59,14 @@
       <File>Art/Icons/OldOnes_Units_50.dds</File>
       <File>Art/Icons/OldOnes_Units_64.dds</File>
       <File>Art/Icons/OldOnes_Units_80.dds</File>
+      <File>Art/Overlays/OldOnes_Loading_Cthulhu.dds</File>
+      <File>Art/Overlays/OldOnes_Loading_Nyarlathotep.dds</File>
+      <File>Art/Overlays/OldOnes_Loading_Hastur.dds</File>
+      <File>Art/Overlays/OldOnes_Loading_YogSothoth.dds</File>
+      <File>Art/Overlays/OldOnes_Fallback_Cthulhu.dds</File>
+      <File>Art/Overlays/OldOnes_Fallback_Nyarlathotep.dds</File>
+      <File>Art/Overlays/OldOnes_Fallback_Hastur.dds</File>
+      <File>Art/Overlays/OldOnes_Fallback_YogSothoth.dds</File>
     </ImportFiles>
     <UpdateDatabase id="OldOnes_Config">
       <File>Config/OldOnes_Config.sql</File>

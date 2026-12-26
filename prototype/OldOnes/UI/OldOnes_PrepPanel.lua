@@ -161,6 +161,7 @@ local function NextTierPreviewText(level)
 end
 
 local function Refresh()
+    if ContextPtr ~= nil then ContextPtr:SetHide(false) end
     RefreshOmenPresentation()
 
     local show = IsLocalOldOnes()
@@ -257,7 +258,12 @@ local function Initialize()
     Events.LocalPlayerTurnBegin.Add(Refresh)
     Events.PlayerOperationComplete.Add(Refresh)
     Events.GameCoreEventPublishComplete.Add(Refresh)
-    print("[OldOnes:UI] PrepPanel initialized")
+    if ContextPtr ~= nil then
+        local hud = ContextPtr:LookUpControl("/InGame/HUD")
+        if hud ~= nil then pcall(function() ContextPtr:ChangeParent(hud) end) end
+        ContextPtr:SetHide(false)
+    end
+    print("[OldOnes:UI] PrepPanel initialized (ContextPtr shown)")
     local ok, err = pcall(Refresh)
     if not ok then print("[OldOnes:UI] Initial Refresh error: " .. tostring(err)) end
 end
