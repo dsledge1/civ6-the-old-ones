@@ -2719,6 +2719,156 @@ do
         prev[1], prev[2], prev[3], prev[4], prev[5], prev[6], prev[7], prev[8]
 end
 
+
+-- SUITE 31: Wave 11 v0.12.0 (boss raid, prophecy accessibility, last directive, High Priest)
+-- =====================================================================================
+do
+    TLog("--- SUITE 31: Wave 11 v0.12.0 Boss Raid, Prophecy Access & Governor ---")
+
+    local envB = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0, 0, "Boss phase starts at 0 before Awakening")
+    AssertEq(OldOnes_Gameplay.W9.EnterBossPhase(1), false, "Phase I cannot start before Awakening")
+    OldOnes_Gameplay.DoAwaken("suite 31")
+    AssertEq(Game.GetProperty("OO_AWAKENED"), 1, "Suite 31 Awakening succeeds")
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0, 1, "Phase I begins on Awakening")
+    local recap1 = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
+    Assert(string.find(recap1, "Phase I: The Awakening", 1, true) ~= nil, "Phase I banner is written to the Chronicle")
+
+    local city = nil
+    for _, c in Players[1]:GetCities():Members() do if c:GetX() == 6 then city = c end end
+    Assert(city ~= nil, "Rival coastal city exists for Tidal Surge")
+    local madKey = "OO_MAD_1_" .. tostring(city:GetID())
+    local mad0 = tonumber(Game.GetProperty(madKey) or 0) or 0
+    local dread0 = Players[0]:GetProperty("OO_DREAD") or 0
+    Game.SetProperty("OO_POST_AWAKEN_CASTS", 1)
+    OldOnes_Gameplay.W9.TickBossPhases()
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0, 2, "Phase II begins on the first post-Awakening Counter-Ritual")
+    AssertEq(tonumber(Game.GetProperty(madKey) or 0) or 0, mad0 + 12, "Tidal Surge adds 12 Madness to a rival coastal city")
+    Assert((Players[0]:GetProperty("OO_DREAD") or 0) >= dread0 + 10, "Tidal Surge adds 10 Dread")
+    local mad1 = tonumber(Game.GetProperty(madKey) or 0) or 0
+    OldOnes_Gameplay.W9.TickBossPhases()
+    AssertEq(tonumber(Game.GetProperty(madKey) or 0) or 0, mad1, "Phase II does not fire twice on reload-style recheck")
+
+    local wh0 = Players[0]:GetProperty("OO_WHISPERS") or 0
+    local function countOO()
+        local n = 0
+        for _, u in Players[0]:GetUnits():Members() do n = n + 1 end
+        return n
+    end
+    local units0 = countOO()
+    Game.SetProperty("OO_POST_AWAKEN_CASTS", 2)
+    OldOnes_Gameplay.W9.TickBossPhases()
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0, 3, "Phase III begins on the second post-Awakening Counter-Ritual")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS") or 0, wh0 + 4, "Last-Stand Surge grants +4 Whispers")
+    Assert(countOO() >= units0 + 1, "Last-Stand Surge spawns an emergency unit near R'lyeh")
+    local recap3 = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
+    Assert(string.find(recap3, "ONE ELDER SIGN REMAINS!", 1, true) ~= nil, "Phase III Chronicle says ONE ELDER SIGN REMAINS!")
+    local wh1 = Players[0]:GetProperty("OO_WHISPERS") or 0
+    local units1 = countOO()
+    OldOnes_Gameplay.W9.TickBossPhases()
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS") or 0, wh1, "Phase III does not grant Whispers twice")
+    AssertEq(countOO(), units1, "Phase III does not spawn twice")
+
+    local hA = OldOnes_Gameplay.ComputeStateHash()
+    Game.SetProperty("OO_BOSS_PHASE", 2)
+    local hB = OldOnes_Gameplay.ComputeStateHash()
+    Assert(hA ~= hB, "State hash includes OO_BOSS_PHASE")
+    Game.SetProperty("OO_BOSS_PHASE", 3)
+
+    local envBan = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.DoAwaken("suite 31 ban")
+    Game.SetProperty("OO_BANISHED", 1)
+    Game.SetProperty("OO_POST_AWAKEN_CASTS", 2)
+    OldOnes_Gameplay.W9.TickBossPhases()
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0, 1, "Banishment stops later boss phases")
+
+    local envT = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.DoAwaken("suite 31 timer")
+    local aw = tonumber(Game.GetProperty("OO_AWAKEN_ACTUAL_TURN") or Game.GetProperty("OO_AWAKENED_TURN") or 0) or 0
+    Game.SetProperty("OO_POST_AWAKEN_CASTS", 0)
+    -- drive the clock forward without counter-rituals
+    local target = aw + 15
+    for t = Game.GetCurrentGameTurn() + 1, target do envT.stepTurn(t) end
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0, 2, "Phase II also begins 15 turns after Awakening")
+
+    -- Prophecy II with one boon after Awakening
+    local envP = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_ENTHRALL_COUNT", 1)
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Game.GetProperty("OO_PROPHECY_STAGE"), 1, "Prophecy I still completes after one Enthrall")
+    Game.SetProperty("OO_BOON_T2", "TIDAL_VEIL")
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(tonumber(Game.GetProperty("OO_PROPHECY_STAGE") or 0) or 0, 1, "Prophecy II waits while there is one boon and no rift, omen, or Awakening")
+    OldOnes_Gameplay.DoAwaken("suite 31 prophecy")
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Game.GetProperty("OO_PROPHECY_STAGE"), 2, "Prophecy II completes with one boon after Awakening")
+    Game.SetProperty("OO_MAD_1_1", 60)
+    Game.SetProperty("OO_MAD_1_2", 65)
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Game.GetProperty("OO_PROPHECY_STAGE"), 3, "Prophecy III can follow the accessible Stage 2")
+
+    -- High Priest
+    local envG = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Assert(GameInfo.OldOnes_Governors["GOVERNOR_OLDONES_HIGH_PRIEST"] ~= nil, "High Priest of R'lyeh governor is loaded")
+    Assert(GameInfo.OldOnes_GovernorPromotions["GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT"] ~= nil, "Sunken Vault promotion is loaded")
+    Players[0]:SetProperty("OO_DREAD", 500)
+    Players[0]:SetProperty("OO_WHISPERS", 0)
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT"), true, "Sunken Vault unlocks")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 2, "Sunken Vault grants +2 Whispers")
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT"), false, "Sunken Vault does not unlock twice")
+
+    -- Last directive UI
+    local envU = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local function mkC()
+        local c = { hidden = false, text = "", cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(s) self.text = s end
+        function c:SetToolTipString(_) end
+        function c:SetDisabled(_) end
+        function c:SetTexture(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local prev = { _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events }
+    local function mkE() local fs = {}; return { Add = function(f) table.insert(fs, f) end, Fire = function(...) for _, f in ipairs(fs) do f(...) end end } end
+    _G.Events = { LoadGameViewStateDone = mkE(), LoadScreenClose = mkE(), LocalPlayerTurnBegin = mkE(), PlayerOperationComplete = mkE(), GameCoreEventPublishComplete = mkE(), DiplomacyStatement = mkE() }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC() } end } end }
+    _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+    _G.UI = { PlaySound = function() end, GetHeadSelectedUnit = function() return nil end, GetHeadSelectedCity = function() return nil end, RequestPlayerOperation = function() end }
+    _G.Controls = {
+        Root = mkC(), OldOnesToggleBtn = mkC(), OmenBanner = mkC(), OmenDismissBtn = mkC(),
+        OmenVignette = mkC(), AwakeningBannerArt = mkC(), OmenBannerTitle = mkC(), OmenBannerBody = mkC(),
+        OptionStack = mkC(), MeterBox = mkC(), NetworkFrame = mkC(),
+        InvestigateButton = mkC(), SanityPurgeButton = mkC(), SealRiftButton = mkC(), PingButton = mkC(),
+        CleanseWonderButton = mkC(), ChannelCounterRitualButton = mkC(), EnthrallMortalButton = mkC(),
+        BoonBanner = mkC(), BoonTitle = mkC(), BoonAButton = mkC(), BoonBButton = mkC(),
+        DirectiveCurfewButton = mkC(), DirectiveLighthouseButton = mkC(), DirectiveWardButton = mkC(),
+        DirectiveStatusLabel = mkC(), ProphecyLabel = mkC(),
+        LeaderPortrait = mkC(), PackBadge = mkC(), Status = mkC(), WinStatus = mkC(),
+        DreadMeterBar = mkC(), DreadMeterLabel = mkC(), ExposureMeterBar = mkC(), ExposureMeterLabel = mkC(), OmenMeterBar = mkC(), OmenPreviewLabel = mkC(), TabRow = mkC(),
+        NetworkLine1 = mkC(), NetworkLine2 = mkC(), ArcanaGovLine = mkC(), SwayListText = mkC(), ReactionsText = mkC(),
+        CrisisActiveBox = mkC(), CrisisActiveTitle = mkC(), CrisisSuppressBtn = mkC(), CrisisEscalateBtn = mkC(),
+        TabActionsBtn = mkC(), TabNetworkBtn = mkC(), TabChronicleBtn = mkC(),
+        ActionsTab = mkC(), NetworkTab = mkC(), ChronicleTab = mkC(),
+        VictoryRaceText = mkC(), CoalitionText = mkC(), RecapText = mkC(),
+        ActionFeedbackBox = mkC(), ActionFeedbackLabel = mkC(), CrisisBannerLine = mkC(),
+    }
+    Game.GetLocalPlayer = function() return 1 end
+    Game.SetProperty("OO_DIRECTIVE_LAST", "ARCANE_LIGHTHOUSE")
+    Game.SetProperty("OO_BANISHED", 0)
+    local ch, err = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(ch ~= nil, "Suite 31 PrepPanel loads: " .. tostring(err))
+    ch()
+    Assert(string.find(tostring(Controls.DirectiveStatusLabel.text), "Last Directive: Arcane Lighthouse", 1, true) ~= nil, "OO_DIRECTIVE_LAST is shown as Last Directive: Arcane Lighthouse")
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events =
+        prev[1], prev[2], prev[3], prev[4], prev[5], prev[6], prev[7], prev[8]
+end
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
 -- =====================================================================================

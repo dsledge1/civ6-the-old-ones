@@ -181,7 +181,7 @@ def check_sql():
 
     gov_n = db.execute("SELECT COUNT(*) FROM OldOnes_Governors").fetchone()[0]
     govp_n = db.execute("SELECT COUNT(*) FROM OldOnes_GovernorPromotions").fetchone()[0]
-    (ok if gov_n == 3 and govp_n == 18 else bad)(f"Eldritch Governors: {gov_n} governors, {govp_n} promotions (expected 3/18)")
+    (ok if gov_n == 4 and govp_n == 24 else bad)(f"Eldritch Governors: {gov_n} governors, {govp_n} promotions (expected 4/24)")
     arc_n = db.execute("SELECT COUNT(*) FROM OldOnes_Arcana").fetchone()[0]
     (ok if arc_n == 12 else bad)(f"OldOnes_Arcana has {arc_n} doctrines (expected 12)")
     sc_n = db.execute("SELECT COUNT(*) FROM OldOnes_SecretCultistOps").fetchone()[0]
@@ -374,5 +374,5 @@ if __name__ == "__main__":
     check_wav()
     check_v062_live_fixes()
     check_zero_return_tonumber()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.11.1)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.12.0)")
     sys.exit(1 if failures else 0)

@@ -1,11 +1,11 @@
-# The Old Ones (v0.9.1) — 1-Page Family Multiplayer Playbook
+# The Old Ones (v0.12.0) — 1-Page Family Multiplayer Playbook
 
 A quick, table-ready guide for a **3-4 player Steam multiplayer** session where **1 human plays Cthulhu** and the rest of the family plays normal civilizations trying to uncover and stop the Awakening.
 
 ---
 
 ## 1. Recommended Lobby Setup
-- **Mod:** The Old Ones (`v0.9.1`) enabled on every player's PC (verify `v0.9.1` in Additional Content).
+- **Mod:** The Old Ones (`v0.12.0`) enabled on every player's PC (verify `v0.12.0` in Additional Content).
 - **Ruleset:** Gathering Storm (Standard or Online speed).
 - **Game Setup Preset:**
   - **Old Ones Mode:** Enabled
@@ -44,3 +44,38 @@ A quick, table-ready guide for a **3-4 player Steam multiplayer** session where 
 - **Two Ways to Win Together:**
   1. **Capture or raze R'lyeh** after Awakening to banish Cthulhu.
   2. **Elder Sign Banishment:** Unleash **3 Arcane Counter-Rituals after Awakening** (tracked live in `[Chronicle]` as `Elder Sign Banishment: X/3`) to seal Cthulhu beneath the abyss! When defenders share a Team, every family member wins together; in FFA lobbies, victory goes to the top post-Awakening Coalition contributor's team.
+
+
+---
+
+## 4. What is new for the family trial (v0.12.0)
+
+### Eldritch Boons
+Cthulhu is offered a choice of Eldritch Boons as omen progress rises. Each boon is a one-time preparation reward. Defenders do not pick boons.
+
+### Defender Investigation Dossier
+Investigations and related defender actions add coordinate-free clues to the Investigation Dossier in `[Chronicle]` (Seas, Coastline, or Interior). Use the dossier to talk through where the cult is stirring without revealing exact tiles.
+
+### Coalition Directives
+Defenders can spend shared Coalition Resolve on three team-wide directives: **Martial Curfew**, **Arcane Lighthouse**, and **Sacred Ward**. They share a cooldown, so the defenders should agree before spending. The panel shows **Last Directive:** followed by the most recent directive name.
+
+### Dark Prophecies
+Cthulhu follows a three-step quest: **First Blood of the Deep**, **When the Stars Align**, and **The Sunken Choir**. Stage 2 completes with at least one boon plus two rifts, Omen Tier III, or the Awakening, so a short family game can still reach Stage 3.
+
+### Deep One promotions
+Deep Ones use their own promotion class: **Abyssal Swimmer** (+2 Movement), **Silent Stalker** (+1 attack per turn), **Tidal Mend** (+5 heal per turn), **Dread Visage** (+4 Combat Strength), and **Herald of R'lyeh** (+2 Sight). The older Eldritch tree stays on the Dunwich Horror.
+
+### High Priest of R'lyeh
+Cthulhu can spend Dread on the **High Priest of the Deep**, High Priest of R'lyeh, in the custom Eldritch Governor list (not the vanilla governor screen):
+- **Keeper of the Sunken Vault:** +2 Whispers and +2 Dread
+- **Voice of the Dreaming:** +3 Whispers
+- **Abyssal Tithe:** +8 Dread
+- **Shroud of Innsmouth:** -4 Exposure
+- **Call of the Deep:** one Deep One at the sunken lair
+- **Herald of Awakening:** +4 Whispers and +6 Dread
+
+### 3-Phase post-Awakening raid boss
+After Awakening, `[Chronicle]` shows the raid-boss phase:
+1. **Phase I: The Awakening** begins when Cthulhu awakens.
+2. **Phase II: The Rising Tide** begins on the first post-Awakening Counter-Ritual, or 15 turns after Awakening. A Tidal Surge adds +12 Madness to rival coastal cities and +10 Dread.
+3. **Phase III: The Final Convergence** begins on the second post-Awakening Counter-Ritual. Cthulhu gains +4 Whispers and an emergency unit near R'lyeh, and the Chronicle says **ONE ELDER SIGN REMAINS!** The third post-Awakening Counter-Ritual is still the Elder Sign Banishment.

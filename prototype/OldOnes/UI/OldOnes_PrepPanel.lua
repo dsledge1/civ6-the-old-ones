@@ -510,6 +510,12 @@ local function Refresh()
         if light > 0 then table.insert(bits, "Arcane Lighthouse " .. tostring(light) .. "t") end
         if ward > 0 then table.insert(bits, "Sacred Ward " .. tostring(ward) .. "t") end
         local status = (#bits > 0) and ("Directives: " .. table.concat(bits, ", ")) or ""
+        local last = tostring(Game.GetProperty("OO_DIRECTIVE_LAST") or "")
+        local lastNames = { MARTIAL_CURFEW = "Martial Curfew", ARCANE_LIGHTHOUSE = "Arcane Lighthouse", SACRED_WARD = "Sacred Ward" }
+        if last ~= "" and last ~= "0" and lastNames[last] ~= nil then
+            local lastTxt = "Last Directive: " .. lastNames[last]
+            status = (status == "") and lastTxt or (status .. " | " .. lastTxt)
+        end
         Controls.DirectiveStatusLabel:SetText(status)
         Controls.DirectiveStatusLabel:SetHide(status == "" or banishedNow)
     end
@@ -640,7 +646,13 @@ local function Refresh()
             local b = tostring(Game.GetProperty("OO_BOON_T" .. tier) or "")
             if b ~= "" and b ~= "0" then table.insert(boons, boonNames[b] or b) end
         end
-        awards = "Family Trial Awards[NEWLINE]Paranoid Inquisitor: " .. who(bestInv) .. " (" .. bestInvN .. ")"
+        local bossPhase = tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0
+        local bossNames = { [1] = "Phase I: The Awakening", [2] = "Phase II: The Rising Tide", [3] = "Phase III: The Final Convergence" }
+        local bossLine = ""
+        if bossPhase >= 1 and bossNames[bossPhase] ~= nil then
+            bossLine = "Raid Boss " .. bossNames[bossPhase] .. "[NEWLINE]"
+        end
+        awards = bossLine .. "Family Trial Awards[NEWLINE]Paranoid Inquisitor: " .. who(bestInv) .. " (" .. bestInvN .. ")"
             .. "[NEWLINE]Seal-Bearer: " .. who(bestSeal) .. " (" .. bestSealN .. ")"
             .. "[NEWLINE]Voice of the Coalition: " .. who(bestVoice) .. " (" .. bestVoiceN .. ")"
             .. "[NEWLINE]Chosen Boons: " .. ((#boons > 0) and table.concat(boons, ", ") or "none yet")

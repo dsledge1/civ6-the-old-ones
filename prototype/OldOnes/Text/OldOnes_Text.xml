@@ -555,15 +555,30 @@
 
     <Replace Tag="LOC_PROMOTION_CLASS_DEEP_ONE_NAME" Language="en_US"><Text>Deep One</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_ABYSSAL_SWIMMER_NAME" Language="en_US"><Text>Abyssal Swimmer</Text></Replace>
-    <Replace Tag="LOC_PROMOTION_DEEP_ONE_ABYSSAL_SWIMMER_DESC" Language="en_US"><Text>+1 Movement.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_ABYSSAL_SWIMMER_DESC" Language="en_US"><Text>+2 Movement.</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_SILENT_STALKER_NAME" Language="en_US"><Text>Silent Stalker</Text></Replace>
-    <Replace Tag="LOC_PROMOTION_DEEP_ONE_SILENT_STALKER_DESC" Language="en_US"><Text>+5 Combat Strength.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_SILENT_STALKER_DESC" Language="en_US"><Text>+1 attack per turn.</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_TIDAL_MEND_NAME" Language="en_US"><Text>Tidal Mend</Text></Replace>
-    <Replace Tag="LOC_PROMOTION_DEEP_ONE_TIDAL_MEND_DESC" Language="en_US"><Text>+10 Heal per turn.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_TIDAL_MEND_DESC" Language="en_US"><Text>+5 Heal per turn.</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_DREAD_VISAGE_NAME" Language="en_US"><Text>Dread Visage</Text></Replace>
-    <Replace Tag="LOC_PROMOTION_DEEP_ONE_DREAD_VISAGE_DESC" Language="en_US"><Text>+7 Combat Strength.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_DREAD_VISAGE_DESC" Language="en_US"><Text>+4 Combat Strength.</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_HERALD_NAME" Language="en_US"><Text>Herald of R'lyeh</Text></Replace>
-    <Replace Tag="LOC_PROMOTION_DEEP_ONE_HERALD_DESC" Language="en_US"><Text>+1 Sight and +1 Movement.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_HERALD_DESC" Language="en_US"><Text>+2 Sight.</Text></Replace>
+    <Replace Tag="LOC_GOV_HIGH_PRIEST_NAME" Language="en_US"><Text>High Priest of the Deep</Text></Replace>
+    <Replace Tag="LOC_GOV_HIGH_PRIEST_TITLE" Language="en_US"><Text>High Priest of R'lyeh</Text></Replace>
+    <Replace Tag="LOC_GOV_HIGH_PRIEST_DESC" Language="en_US"><Text>The High Priest of the Deep, keeper of the sunken vault.</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_BASE_NAME" Language="en_US"><Text>Keeper of the Sunken Vault</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_BASE_DESC" Language="en_US"><Text>+2 Whispers and +2 Dread from the sunken vault.</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_1A_NAME" Language="en_US"><Text>Voice of the Dreaming</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_1A_DESC" Language="en_US"><Text>+3 Whispers carried by the dreaming voice.</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_1B_NAME" Language="en_US"><Text>Abyssal Tithe</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_1B_DESC" Language="en_US"><Text>+8 Dread gathered as an abyssal tithe.</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_2A_NAME" Language="en_US"><Text>Shroud of Innsmouth</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_2A_DESC" Language="en_US"><Text>-4 Exposure, shrouded like Innsmouth.</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_2B_NAME" Language="en_US"><Text>Call of the Deep</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_2B_DESC" Language="en_US"><Text>Calls one Deep One to the sunken lair.</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_3A_NAME" Language="en_US"><Text>Herald of Awakening</Text></Replace>
+    <Replace Tag="LOC_GOVP_PRIEST_3A_DESC" Language="en_US"><Text>+4 Whispers and +6 Dread as the herald announces the Awakening.</Text></Replace>
   </LocalizedText>
 
 </GameData>

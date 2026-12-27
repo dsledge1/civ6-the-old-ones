@@ -2145,6 +2145,7 @@ local function DoAwaken(reason)
     Game.SetProperty("OO_CRISIS_STAGE", 1)
     Game.SetProperty("OO_CRISIS_STAGE_TEXT", "Stage I: The Rising (0%)")
     AppendRecapEvent(turn, "AWAKEN", "R'lyeh rose at (" .. I(GNum("OO_RLYEH_X")) .. "," .. I(GNum("OO_RLYEH_Y")) .. ")! Stage I: The Rising.")
+    W9.EnterBossPhase(1)
     W9.DeliverBoonStarSpawn()
 end
 
@@ -2740,7 +2741,8 @@ local function UnlockGovPromo(promoType)
     Game.SetProperty("OO_GOV_COUNT", GNum("OO_GOV_COUNT") + 1)
     if row.EffectKind == "RIFT_CO2_BONUS" then Game.SetProperty("OO_BONUS_RIFT_CO2", GNum("OO_BONUS_RIFT_CO2") + (row.EffectValue or 0))
     elseif row.EffectKind == "EXTRA_WHISPER" then pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + (row.EffectValue or 1))
-    elseif row.EffectKind == "COLLAPSE_ACCEL" then Game.SetProperty("OO_COLLAPSE_ACCEL", GNum("OO_COLLAPSE_ACCEL") + (row.EffectValue or 0)) end
+    elseif row.EffectKind == "COLLAPSE_ACCEL" then Game.SetProperty("OO_COLLAPSE_ACCEL", GNum("OO_COLLAPSE_ACCEL") + (row.EffectValue or 0))
+    else W9.ApplyPriestEffect(row.EffectKind) end
     Log("Unlocked Eldritch Governor Promotion: " .. tostring(promoType))
     return true
 end
@@ -2877,6 +2879,8 @@ local function ComputeStateHash()
         "DWD=" .. I(GNum("OO_DIR_WARD_TURNS")),
         "DACT=" .. I(GNum("OO_DIRECTIVE_COUNT")),
         "PROP=" .. I(GNum("OO_PROPHECY_STAGE")),
+        "BOSS=" .. I(GNum("OO_BOSS_PHASE")),
+        "DLST=" .. tostring(Game.GetProperty("OO_DIRECTIVE_LAST") or ""),
         "ROPN=" .. I(GNum("OO_RIFTS_OPENED")),
     }, "|")
 end
@@ -3303,7 +3307,7 @@ function W9.CheckProphecies()
     end
     if stage == 1 then
         local omen = GNum("OO_OMEN_LEVEL")
-        if W9.CountBoons() >= 2 and (GNum("OO_RIFTS_OPENED") >= 2 or #SplitRifts() >= 2 or omen >= 50) then
+        if W9.CountBoons() >= 1 and (GNum("OO_RIFTS_OPENED") >= 2 or #SplitRifts() >= 2 or omen >= 50 or IsAwakened()) then
             W9.GrantProphecy(2)
             stage = 2
         end
@@ -3313,6 +3317,112 @@ function W9.CheckProphecies()
         if W9.CitiesWithMadness(60) >= 2 or awakenedSites then
             W9.GrantProphecy(3)
         end
+    end
+end
+
+
+-- Wave 11 (v0.12.0): 3-phase post-Awakening raid boss. Helpers stay on W9.
+function W9.NotifyAll(title, body)
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if p ~= nil and p:IsAlive() and p:IsMajor() then
+            NotifyOldOnes(i, title, body)
+        end
+    end
+end
+
+function W9.EnterBossPhase(phase)
+    if IsBanished() then return false end
+    local cur = GNum("OO_BOSS_PHASE")
+    if phase <= cur then return false end
+    if phase == 1 then
+        if not IsAwakened() then return false end
+        Game.SetProperty("OO_BOSS_PHASE", 1)
+        AppendRecapEvent(Game.GetCurrentGameTurn(), "BOSS", "Raid Boss Phase I: The Awakening.")
+        return true
+    end
+    if phase == 2 then
+        if cur < 1 or not IsAwakened() then return false end
+        Game.SetProperty("OO_BOSS_PHASE", 2)
+        for i = 0, MAX_PLAYER_SLOTS - 1 do
+            local p = Players[i]
+            if i ~= g_OldOnesID and p ~= nil and p:IsMajor() then
+                for _, city in p:GetCities():Members() do
+                    local plot = Map.GetPlot(city:GetX(), city:GetY())
+                    local coastal = false
+                    if plot ~= nil then
+                        pcall(function() coastal = plot.IsCoastalLand ~= nil and plot:IsCoastalLand() end)
+                    end
+                    if coastal then AddMadness(i, city:GetID(), 12, "Tidal Surge") end
+                end
+            end
+        end
+        AddDread(10, "Tidal Surge")
+        AppendRecapEvent(Game.GetCurrentGameTurn(), "BOSS", "Raid Boss Phase II: The Rising Tide. A Tidal Surge breaks over the coastal cities.")
+        W9.NotifyAll("The Rising Tide", "Tidal Surge: coastal cities reel as the deep rises.")
+        return true
+    end
+    if phase == 3 then
+        if cur < 2 or not IsAwakened() then return false end
+        Game.SetProperty("OO_BOSS_PHASE", 3)
+        local pOO = Players[g_OldOnesID]
+        if pOO ~= nil then pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 4) end
+        local rx, ry = GNum("OO_RLYEH_X"), GNum("OO_RLYEH_Y")
+        local plot = Map.GetPlot(rx, ry)
+        if plot ~= nil and GNum("OO_BOSS_LASTSTAND_SPAWNED") == 0 then
+            local made = nil
+            local ok, u = pcall(function()
+                return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, "UNIT_OLDONES_STAR_SPAWN", rx, ry)
+            end)
+            made = (ok and u ~= nil) and u or SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", rx, ry)
+            if made ~= nil then Game.SetProperty("OO_BOSS_LASTSTAND_SPAWNED", 1) end
+        end
+        AppendRecapEvent(Game.GetCurrentGameTurn(), "BOSS", "Raid Boss Phase III: The Final Convergence. ONE ELDER SIGN REMAINS!")
+        W9.NotifyAll("ONE ELDER SIGN REMAINS!", "The Final Convergence: Cthulhu makes a last stand.")
+        return true
+    end
+    return false
+end
+
+function W9.TickBossPhases()
+    if g_OldOnesID < 0 or IsBanished() or not IsAwakened() then return end
+    if GNum("OO_BOSS_PHASE") < 1 then W9.EnterBossPhase(1) end
+    local phase = GNum("OO_BOSS_PHASE")
+    local casts = GNum("OO_POST_AWAKEN_CASTS")
+    local awakenTurn = GNum(P_AWAKEN_TURN)
+    local turn = Game.GetCurrentGameTurn()
+    if phase == 1 and (casts >= 1 or (awakenTurn > 0 and turn >= awakenTurn + ScaleTurns(15))) then
+        W9.EnterBossPhase(2)
+        phase = GNum("OO_BOSS_PHASE")
+    end
+    if phase == 2 and casts >= 2 then
+        W9.EnterBossPhase(3)
+    end
+end
+
+
+-- Wave 11: High Priest of R'lyeh promotions. The custom governor tables are not
+-- vanilla city governors (the base schema has no Governors table, and the lair is a unit),
+-- so each promotion pays out through the Old Ones' own resources.
+function W9.ApplyPriestEffect(kind)
+    if g_OldOnesID < 0 then return end
+    local pPlayer = Players[g_OldOnesID]
+    if pPlayer == nil then return end
+    if kind == "SUNKEN_VAULT" then
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 2)
+        AddDread(2, "Keeper of the Sunken Vault")
+    elseif kind == "DREAM_VOICE" then
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 3)
+    elseif kind == "ABYSSAL_TITHE" then
+        AddDread(8, "Abyssal Tithe")
+    elseif kind == "INNSMOUTH_SHROUD" then
+        AddExposure(-4, "Shroud of Innsmouth")
+    elseif kind == "CALL_DEEP" then
+        local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
+        if lair ~= nil then SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", lair:GetX(), lair:GetY()) end
+    elseif kind == "HERALD_AWAKENING" then
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 4)
+        AddDread(6, "Herald of Awakening")
     end
 end
 
@@ -3330,6 +3440,7 @@ local function OnGameTurnStarted(turn)
     W9.TickBoons(turn)
     W9.TickDirectives()
     W9.CheckProphecies()
+    W9.TickBossPhases()
 
     if not IsAwakened() then
         AuditIsolation()

@@ -183,7 +183,7 @@ const VMA = initVM(), VMB = initVM();
 const PREPS = ['PREP_CTHULHU_DREAMS', 'PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DEEP_ONE', 'PREP_CTHULHU_MARK_SITE', 'PREP_CTHULHU_ABYSSAL_RIFT'];
 const stats = {
   campaigns: 0, pairedChecked: 0, desyncs: 0, crashes: 0, zeroActionWins: 0, responseWindowViolations: 0,
-  stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0, totalEnthralls: 0, catastropheFired: 0, elderSignBanishments: 0, boonPicks: 0, dossierClues: 0, boonGames: 0, dossierGames: 0, humanBoonPicks: 0, directiveActivations: 0, prophecyStageSum: 0, prophecyDone: 0,
+  stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0, totalEnthralls: 0, catastropheFired: 0, elderSignBanishments: 0, boonPicks: 0, dossierClues: 0, boonGames: 0, dossierGames: 0, humanBoonPicks: 0, directiveActivations: 0, prophecyStageSum: 0, prophecyDone: 0, bossPhase2: 0, bossPhase3: 0, cthulhuWins: 0,
   winsByPath: {}, cohorts: {}, dreadSum: 0, exposureSum: 0
 };
 
@@ -211,6 +211,7 @@ for (let i = 0; i < count; i++) {
     }
     let fz = opts.seed * 31 + 9;
     const fRand = (m) => { fz = (fz * 1664525 + 1013904223) >>> 0; return fz % m; };
+    const cthulhuProbe = (cohortIdx !== 3 && (id % 20) === 0);
     for (let t = 2; t <= endTurn; t++) {
       evalLua(VMA, '__ENV.step(' + t + '); return ""');
       if (checkPair) evalLua(VMB, '__ENV.step(' + t + '); return ""');
@@ -224,7 +225,7 @@ for (let i = 0; i < count; i++) {
           const eOp = '__ENV.fire("OldOnes_EnthrallMortal", 0, { X=5, Y=2 }); return ""';
           evalLua(VMA, eOp); if (checkPair) evalLua(VMB, eOp);
         }
-        if (t >= opts.awakenTurn && (t % 4) === 0) {
+        if (!cthulhuProbe && t >= opts.awakenTurn && (t % 4) === 0) {
           const op = '__ENV.fire("OldOnes_ChannelCounterRitual", 1, {}); return ""';
           evalLua(VMA, op); if (checkPair) evalLua(VMB, op);
           if (cohortIdx === 0) {
@@ -262,6 +263,16 @@ for (let i = 0; i < count; i++) {
         if (evalLua(VMA, 'return __ENV.hash()') !== evalLua(VMB, 'return __ENV.hash()')) stats.desyncs++;
       }
     }
+    if (cthulhuProbe) {
+      const push = 'Players[0]:SetProperty("OO_DREAD", 2200); Game.SetProperty("OO_MAD_1_1", 95); Game.SetProperty("OO_MAD_1_2", 95); Game.SetProperty("OO_MAD_2_1", 95); Game.SetProperty("OO_MAD_2_2", 95); Game.SetProperty("OO_MAD_3_1", 95); Game.SetProperty("OO_MAD_3_2", 95); return ""';
+      for (let t = endTurn + 1; t <= endTurn + 36; t++) {
+        evalLua(VMA, push);
+        evalLua(VMA, '__ENV.step(' + t + '); return ""');
+        if (checkPair) { evalLua(VMB, push); evalLua(VMB, '__ENV.step(' + t + '); return ""'); }
+        const done = evalLua(VMA, 'return tostring(Game.GetProperty("OO_WINNER_PATH") or "")');
+        if (done !== '') break;
+      }
+    }
     const wp = evalLua(VMA, 'return tostring(Game.GetProperty("OO_WINNER_PATH") or "")');
     if (wp !== '') {
       stats.winsByPath[wp] = (stats.winsByPath[wp] || 0) + 1;
@@ -285,6 +296,10 @@ for (let i = 0; i < count; i++) {
     const prop = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_PROPHECY_STAGE") or 0)'));
     stats.prophecyStageSum += prop;
     if (prop >= 3) stats.prophecyDone++;
+    const boss = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_BOSS_PHASE") or 0)'));
+    if (boss >= 2) stats.bossPhase2++;
+    if (boss >= 3) stats.bossPhase3++;
+    if (wp === 'RITUAL' || wp === 'CABAL' || wp === 'DREAMING' || wp === 'SUNKEN_AGE' || wp === 'CONQUEST') stats.cthulhuWins++;
     const clues = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_DOSSIER_COUNT") or 0)'));
     stats.dossierClues += clues;
     if (clues > 0) stats.dossierGames++;
@@ -337,6 +352,9 @@ def main():
             "humanBoonPicks": sum(r.get("humanBoonPicks", 0) for r in results),
             "directiveActivations": sum(r.get("directiveActivations", 0) for r in results),
             "prophecyDone": sum(r.get("prophecyDone", 0) for r in results),
+            "bossPhase2": sum(r.get("bossPhase2", 0) for r in results),
+            "bossPhase3": sum(r.get("bossPhase3", 0) for r in results),
+            "cthulhuWins": sum(r.get("cthulhuWins", 0) for r in results),
             "avgDread": round(sum(r["dreadSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "avgExposure": round(sum(r["exposureSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "winsByPath": {},
@@ -348,7 +366,7 @@ def main():
 
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
         md = [
-            "# The Old Ones v0.11.0 — 1,000-Game Balance & Desync Soak Report",
+            "# The Old Ones v0.12.0 — 1,000-Game Balance & Desync Soak Report",
             "",
             f"- **Total campaigns simulated:** {agg['campaigns']} (real Lua scripts via Fengari, {elapsed:.1f}s)",
             f"- **Paired 2-VM lockstep MP desync checks:** {agg['pairedChecked']} campaigns -> **{agg['desyncs']} desyncs**",
@@ -367,6 +385,9 @@ def main():
             f"- **Human Eldritch Boon picks (script op):** {agg['humanBoonPicks']}",
             f"- **Coalition Directive activations:** {agg['directiveActivations']}",
             f"- **Dark Prophecies completed (stage 3):** {agg['prophecyDone']}",
+            f"- **Raid Boss Phase II reached:** {agg['bossPhase2']}",
+            f"- **Raid Boss Phase III reached:** {agg['bossPhase3']}",
+            f"- **Cthulhu victories (Ritual/Cabal/Dreaming/Sunken Age/Conquest):** {agg['cthulhuWins']}",
             f"- **Mean final Dread / Exposure:** {agg['avgDread']} Dread / {agg['avgExposure']}% Exposure",
             "",
             "## Cohorts (250 campaigns each)",
@@ -391,6 +412,11 @@ def main():
             and agg["stage3Reached"] > 0
             and agg["totalWorldReactions"] > 0
             and agg["totalCoalitionCasts"] > 0
+            and agg["prophecyDone"] > 0
+            and agg["bossPhase2"] > 0
+            and agg["bossPhase3"] > 0
+            and agg["cthulhuWins"] > 0
+            and agg["elderSignBanishments"] > 0
         )
         print(
             f"SOAK 1000 RESULT: {'PASS' if ok else 'FAIL'} — {agg['campaigns']} campaigns ({agg['pairedChecked']} paired MP), "
