@@ -77,6 +77,15 @@
           <Label ID="WinStatus" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="288"/>
           <Stack ID="OptionStack" Anchor="C,T" StackGrowth="Bottom" Padding="2"/>
           <GridButton ID="EnthrallMortalButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_ENTHRALL_BUTTON" Hidden="1"/>
+          <Box ID="BoonBanner" Size="292,52" Color="28,22,46,235" Hidden="1">
+            <Stack Anchor="C,T" Offset="0,3" StackGrowth="Bottom" Padding="2">
+              <Label ID="BoonTitle" Anchor="C,T" String="LOC_OLDONES_BOON_TITLE" Style="FontNormal12" WrapWidth="280"/>
+              <Stack Anchor="C,T" StackGrowth="Right" Padding="6">
+                <GridButton ID="BoonAButton" Size="136,22" Style="ButtonControl" String=""/>
+                <GridButton ID="BoonBButton" Size="136,22" Style="ButtonControl" String=""/>
+              </Stack>
+            </Stack>
+          </Box>
 
           <!-- Human Counterplay Buttons (non-Old-Ones players) -->
           <GridButton ID="InvestigateButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_INVESTIGATE_BUTTON"/>

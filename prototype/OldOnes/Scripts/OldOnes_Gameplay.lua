@@ -50,6 +50,8 @@ local function Log(...)
     print("[OldOnes]", "T" .. I(Game.GetCurrentGameTurn()), ...)
 end
 
+local W9 = {} -- Wave 9 namespace (keeps Lua 5.1 top-level locals well under 200)
+
 -- Live Family-Trial Campaign Milestone Recap (ring buffer, last 14 entries, newest first)
 local function AppendRecapEvent(turn, tag, msg)
     local cur = (Game.GetProperty("OO_RECAP_COUNT") or 0) + 1
@@ -232,8 +234,16 @@ local function RemoveFromList(propKey, plotIndex)
     return removed
 end
 
-local function AddSite(plotIndex) return AddToListUnique(P_SITES, plotIndex) end
-local function AddRift(plotIndex) return AddToListUnique(P_RIFTS, plotIndex) end
+local function AddSite(plotIndex)
+    local ok = AddToListUnique(P_SITES, plotIndex)
+    if ok then W9.NoteClue("SITE", Map.GetPlotByIndex(plotIndex)) end
+    return ok
+end
+local function AddRift(plotIndex)
+    local ok = AddToListUnique(P_RIFTS, plotIndex)
+    if ok then W9.NoteClue("RIFT", Map.GetPlotByIndex(plotIndex)) end
+    return ok
+end
 
 local function FindUnitOfType(pPlayer, unitTypeName)
     local wanted = GameInfo.Units[unitTypeName]
@@ -828,6 +838,10 @@ local function TickSunkenAge()
         local perRift = g_Pack.SunkenRiftCO2PerTurn or 3
         local govArcRift = GNum("OO_BONUS_RIFT_CO2")
         AddClimatePressure(#rifts * (perRift + govArcRift), "abyssal rifts")
+        if W9.HasBoon("RIFT_RESONANCE") then
+            AddDread(3 * #rifts, "Rift Resonance boon")
+            AddClimatePressure(#rifts, "Rift Resonance flood surge")
+        end
         local gateBonus = g_Pack.PlanarGateBonus or 0
         if gateBonus > 0 and #rifts >= 2 then
             local gateDread = math.max(1, math.floor((#rifts - 1) * gateBonus / 5))
@@ -1288,22 +1302,12 @@ local function OnEnthrallMortal(playerID, params)
         return false
     end
 
-    -- Kill the rival target and confirm it was actually removed; roll back Thrall if Kill failed/no-oped
+    -- Kill the rival target and confirm removal by ANY signal (count drop, FindID/ID scan, IsDead, IsDelayedDeath).
+    -- Compare by GetID(), never by object identity (Civ VI may hand out distinct wrappers).
+    local targetID = (bestU.GetID ~= nil) and bestU:GetID() or nil
     local countBefore = Players[bestOwner]:GetUnits():GetCount()
-    local okKill = pcall(function() UnitManager.Kill(bestU, false) end)
-    local targetRemoved = okKill
-    if targetRemoved then
-        if bestU.IsDead ~= nil then
-            local okD, isD = pcall(function() return bestU:IsDead() end)
-            if okD and not isD then targetRemoved = false end
-        end
-        if targetRemoved and Players[bestOwner]:GetUnits():GetCount() >= countBefore then
-            -- Double-check if the exact unit object is still in the rival's unit list
-            for _, remU in Players[bestOwner]:GetUnits():Members() do
-                if remU == bestU then targetRemoved = false; break end
-            end
-        end
-    end
+    pcall(function() UnitManager.Kill(bestU, false) end)
+    local targetRemoved = W9.TargetRemoved(bestOwner, bestU, targetID, countBefore)
     if not targetRemoved then
         pcall(function() UnitManager.Kill(thrall, false) end)
         SetActionFeedback(false, "Failed to enthrall target unit (0 Whispers spent).")
@@ -1330,6 +1334,7 @@ local function OnEnthrallMortal(playerID, params)
     SetActionFeedback(true, fb)
     NotifyOldOnes(g_OldOnesID, "Mortal Enthralled", fb, tx, ty)
     AppendRecapEvent(Game.GetCurrentGameTurn(), "ENTHRALL", "Enthrallment: A " .. civLabel .. " patrol vanished into the mist—glassy-eyed zealots returned.")
+    W9.NoteClue("ENTHRALL", Map.GetPlot(tx, ty))
     return true
 end
 
@@ -1446,7 +1451,7 @@ local function FireArcaneCounterRitual(turn, triggerDesc)
             local teamScores, teamOrder = {}, {}
             for i = 0, MAX_PLAYER_SLOTS - 1 do
                 local pd = Players[i]
-                if i ~= g_OldOnesID and pd ~= nil and pd:IsAlive() and pd:IsMajor() and pd:GetTeam() ~= ooTeam then
+                if i ~= g_OldOnesID and pd ~= nil and pd:IsMajor() and pd:GetTeam() ~= ooTeam and W9.TeamHasLivingDefender(pd:GetTeam(), ooTeam) then
                     local tm = pd:GetTeam()
                     if teamScores[tm] == nil then
                         teamScores[tm] = 0
@@ -1528,6 +1533,7 @@ local function OnChannelCounterRitual(playerID, params)
         return
     end
     Game.SetProperty(cdKey, turn + ScaleTurns(4))
+    W9.BumpStat("CHANNEL", playerID)
     local fired = AddCoalitionResolve(25, "P" .. tostring(playerID) .. " Channel", playerID)
     if not fired then
         SetDefenderMsg(playerID, "Channeled Arcane Counter-Ritual (+25 Resolve -> " .. tostring(GNum("OO_COALITION_RESOLVE")) .. "/100).")
@@ -1560,6 +1566,7 @@ local function OnInvestigate(playerID, params)
             if lvl > 0 then
                 Game.SetProperty(InfluenceKey(playerID, city:GetID()), 0)
                 AddExposure(10, "investigation by " .. playerID)
+                W9.BumpStat("INV", playerID)
                 local fired, rDelta = AddCoalitionResolve(12, "Investigate", playerID)
                 PublishNetworkSummary()
                 if not fired then
@@ -1629,6 +1636,7 @@ local function OnSealRift(playerID, params)
             Game.SetProperty("OO_CORRUPT_WONDERS", 0)
         end
         AddExposure(12, "rift sealed by " .. playerID)
+        W9.BumpStat("SEAL", playerID)
         local fired, rDelta = AddCoalitionResolve(20, "Seal Rift", playerID)
         PublishNetworkSummary()
         if not fired then
@@ -2125,6 +2133,7 @@ local function DoAwaken(reason)
     Game.SetProperty("OO_CRISIS_STAGE", 1)
     Game.SetProperty("OO_CRISIS_STAGE_TEXT", "Stage I: The Rising (0%)")
     AppendRecapEvent(turn, "AWAKEN", "R'lyeh rose at (" .. I(GNum("OO_RLYEH_X")) .. "," .. I(GNum("OO_RLYEH_Y")) .. ")! Stage I: The Rising.")
+    W9.DeliverBoonStarSpawn()
 end
 
 local function TickAwakeningWaves(turn)
@@ -2136,6 +2145,7 @@ local function TickAwakeningWaves(turn)
     if GNum("OO_WAVE1_BONUS_DONE") == 0 and GNum("OO_WAVE1_BONUS_ENTITLED_SET") == 1 then
         DeliverWave1Bonus()
     end
+    W9.DeliverBoonStarSpawn()
     local waveDone = GNum(P_AWAKEN_WAVE)
     if waveDone >= (g_Pack.AwakenWaveCount or 3) then return end
     local awakenTurn = GNum(P_AWAKEN_TURN)
@@ -2307,7 +2317,7 @@ local function RetryPendingWin()
             local teamScores, teamOrder = {}, {}
             for i = 0, MAX_PLAYER_SLOTS - 1 do
                 local pd = Players[i]
-                if i ~= g_OldOnesID and pd ~= nil and pd:IsAlive() and pd:IsMajor() and pd:GetTeam() ~= ooTeam then
+                if i ~= g_OldOnesID and pd ~= nil and pd:IsMajor() and pd:GetTeam() ~= ooTeam and W9.TeamHasLivingDefender(pd:GetTeam(), ooTeam) then
                     local tm = pd:GetTeam()
                     if teamScores[tm] == nil then teamScores[tm] = 0; table.insert(teamOrder, tm) end
                     teamScores[tm] = teamScores[tm] + GNum("OO_POST_AWAKEN_CONTRIB_" .. tostring(i))
@@ -2776,6 +2786,7 @@ local function OnCleanseWonder(playerID)
     if OldOnes_Endgame == nil then return end
     local ok = OldOnes_Endgame.CleanseWonder(BuildEndgameContext(), playerID)
     if ok then
+        W9.BumpStat("CLEANSE", playerID)
         local fired, rDelta = AddCoalitionResolve(25, "Cleanse Wonder", playerID)
         if not fired then
             local rTxt = (rDelta > 0) and (" (+" .. tostring(rDelta) .. " Coalition Resolve)") or ""
@@ -2833,7 +2844,275 @@ local function ComputeStateHash()
         "PCAST=" .. I(GNum("OO_POST_AWAKEN_CASTS")),
         "ESB=" .. I(GNum("OO_ELDER_SIGN_BANISHED")),
         "WP=" .. tostring(Game.GetProperty(P_WINNER_PATH) or ""),
+        "WPN=" .. tostring(Game.GetProperty("OO_WIN_PENDING") or ""),
+        "WPT=" .. W9.PendingTeamHash(),
+        "PAC=" .. W9.ContribHash(),
+        "B2=" .. tostring(Game.GetProperty("OO_BOON_T2") or ""),
+        "B3=" .. tostring(Game.GetProperty("OO_BOON_T3") or ""),
+        "B4=" .. tostring(Game.GetProperty("OO_BOON_T4") or ""),
+        "BP=" .. I(GNum("OO_PENDING_BOON_TIER")),
+        "DOS=" .. tostring(Game.GetProperty("OO_DOSSIER_CLUES") or ""),
+        "STAT=" .. W9.StatHash(),
     }, "|")
+end
+
+
+-- =====================================================================================
+-- Wave 9 (v0.10.0): Red Team v0.9.1 follow-ups + Eldritch Boons + Defender Dossier + Awards
+-- All helpers live on the W9 namespace so Lua 5.1 top-level locals stay well under 200.
+-- =====================================================================================
+function W9.TargetRemoved(ownerID, unit, targetID, countBefore)
+    local pOwner = Players[ownerID]
+    if pOwner == nil then return false end
+    local units = pOwner:GetUnits()
+    if units:GetCount() < countBefore then return true end
+    if targetID ~= nil and units.FindID ~= nil then
+        local okF, found = pcall(function() return units:FindID(targetID) end)
+        if okF and found == nil then return true end
+    end
+    if unit ~= nil and unit.IsDead ~= nil then
+        local okD, dead = pcall(function() return unit:IsDead() end)
+        if okD and dead then return true end
+    end
+    if unit ~= nil and unit.IsDelayedDeath ~= nil then
+        local okD, delayed = pcall(function() return unit:IsDelayedDeath() end)
+        if okD and delayed then return true end
+    end
+    -- Still listed by ID and not dead/delayed-dead => not removed.
+    if targetID ~= nil then
+        local listed = false
+        for _, remU in units:Members() do
+            local rid = (remU.GetID ~= nil) and remU:GetID() or nil
+            if rid == targetID then listed = true; break end
+        end
+        if not listed then return true end
+    end
+    return false
+end
+
+function W9.TeamHasLivingDefender(teamID, ooTeam)
+    if teamID == nil or teamID == ooTeam then return false end
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local pd = Players[i]
+        if i ~= g_OldOnesID and pd ~= nil and pd:IsAlive() and pd:IsMajor() and pd:GetTeam() == teamID then
+            return true
+        end
+    end
+    return false
+end
+
+function W9.HasBoon(name)
+    for _, tier in ipairs({ 2, 3, 4 }) do
+        if tostring(Game.GetProperty("OO_BOON_T" .. tier) or "") == name then return true end
+    end
+    return false
+end
+
+W9.BOONS = {
+    [2] = { a = "TIDAL_VEIL", b = "ABYSSAL_HUNGER", aName = "Tidal Veil", bName = "Abyssal Hunger" },
+    [3] = { a = "SUNKEN_CHORUS", b = "RIFT_RESONANCE", aName = "Sunken Chorus", bName = "Rift Resonance" },
+    [4] = { a = "DREAD_SOVEREIGN", b = "MADDENING_FOG", aName = "Dread Sovereign", bName = "Maddening Fog" },
+}
+
+function W9.RefreshPendingBoon()
+    local level = GNum("OO_OMEN_LEVEL")
+    local unlocked = GNum("OO_BOON_UNLOCKED")
+    if level >= 75 then unlocked = math.max(unlocked, 4)
+    elseif level >= 50 then unlocked = math.max(unlocked, 3)
+    elseif level >= 25 then unlocked = math.max(unlocked, 2) end
+    Game.SetProperty("OO_BOON_UNLOCKED", unlocked)
+    local pending = 0
+    for _, tier in ipairs({ 2, 3, 4 }) do
+        local chosen = tostring(Game.GetProperty("OO_BOON_T" .. tier) or "")
+        if unlocked >= tier and (chosen == "" or chosen == "0") then
+            pending = tier
+            break
+        end
+    end
+    Game.SetProperty("OO_PENDING_BOON_TIER", pending)
+    return pending
+end
+
+function W9.CheckBoonUnlocks()
+    if g_OldOnesID < 0 or IsBanished() then return end
+    local pending = W9.RefreshPendingBoon()
+    local pOO = Players[g_OldOnesID]
+    if pending > 0 and pOO ~= nil and pOO.IsHuman ~= nil and not pOO:IsHuman() then
+        local opts = W9.BOONS[pending]
+        -- Deterministic AI pick: alternate by tier so both branches get exercised, no RNG.
+        local pick = ((pending % 2) == 0) and opts.a or opts.b
+        W9.OnChooseBoon(g_OldOnesID, { Tier = pending, Boon = pick })
+    end
+end
+
+function W9.OnChooseBoon(playerID, params)
+    if g_OldOnesID < 0 or playerID ~= g_OldOnesID or params == nil then return false end
+    local tier = tonumber(params.Tier)
+    local boon = tostring(params.Boon or "")
+    local pending = tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0) or 0
+    if tier == nil or tier < 2 or tier > 4 then return false end
+    local chosen = tostring(Game.GetProperty("OO_BOON_T" .. tier) or "")
+    if chosen ~= "" and chosen ~= "0" then
+        SetActionFeedback(false, "That Eldritch Boon tier is already chosen.")
+        return false
+    end
+    if pending ~= tier then
+        SetActionFeedback(false, "No Eldritch Boon is waiting for that tier.")
+        return false
+    end
+    local opts = W9.BOONS[tier]
+    if boon ~= opts.a and boon ~= opts.b then
+        SetActionFeedback(false, "Unknown Eldritch Boon.")
+        return false
+    end
+    Game.SetProperty("OO_BOON_T" .. tier, boon)
+    local label = (boon == opts.a) and opts.aName or opts.bName
+    AppendRecapEvent(Game.GetCurrentGameTurn(), "BOON", "Eldritch Boon chosen (Tier " .. tier .. "): " .. label .. ".")
+    SetActionFeedback(true, "Eldritch Boon: " .. label .. "!")
+    W9.RefreshPendingBoon()
+    W9.CheckBoonUnlocks()
+    return true
+end
+
+function W9.TickBoons(turn)
+    if g_OldOnesID < 0 or IsBanished() then return end
+    local pOO = Players[g_OldOnesID]
+    if pOO == nil then return end
+    if W9.HasBoon("TIDAL_VEIL") then
+        local ex = PNum(pOO, P_EXPOSURE)
+        if ex > 0 then pOO:SetProperty(P_EXPOSURE, math.max(0, ex - 2)) end
+    end
+    if W9.HasBoon("ABYSSAL_HUNGER") then AddDread(2, "Abyssal Hunger boon") end
+    if W9.HasBoon("SUNKEN_CHORUS") then
+        local n = ScaleTurns(10)
+        if n > 0 and (turn % n) == 0 then
+            pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 1)
+        end
+    end
+    W9.CheckExposureClues()
+end
+
+function W9.TickMadnessFog()
+    if not W9.HasBoon("MADDENING_FOG") or g_OldOnesID < 0 then return end
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
+            for _, city in p:GetCities():Members() do
+                if GetInfluence(i, city:GetID()) > 0 then
+                    AddMadness(i, city:GetID(), 3, "Maddening Fog boon")
+                end
+            end
+        end
+    end
+end
+
+function W9.DeliverBoonStarSpawn()
+    if not W9.HasBoon("DREAD_SOVEREIGN") or not IsAwakened() then return end
+    if GNum("OO_BOON_STAR_DONE") == 1 then return end
+    local sites = WaveSites()
+    local plot = (#sites > 0) and Map.GetPlotByIndex(sites[1]) or nil
+    if plot == nil then
+        local rx, ry = GNum("OO_RLYEH_X"), GNum("OO_RLYEH_Y")
+        plot = Map.GetPlot(rx, ry)
+    end
+    if plot == nil then return end
+    local made = nil
+    local ok, u = pcall(function()
+        return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, "UNIT_OLDONES_STAR_SPAWN", plot:GetX(), plot:GetY())
+    end)
+    made = (ok and u ~= nil) and u or SpawnUnit(g_OldOnesID, "UNIT_OLDONES_STAR_SPAWN", plot:GetX(), plot:GetY())
+    if made ~= nil then
+        Game.SetProperty("OO_BOON_STAR_DONE", 1)
+        AppendRecapEvent(Game.GetCurrentGameTurn(), "BOON", "Dread Sovereign: a bonus Star Spawn rises.")
+    end
+end
+
+function W9.RegionLabel(plot)
+    if plot == nil or Map.GetGridSize == nil then return "distant waters" end
+    local w, h = Map.GetGridSize()
+    local x, y = plot:GetX(), plot:GetY()
+    local ns = (y >= (h / 2)) and "N" or "S"
+    local ew = (x < (w / 2)) and "W" or "E"
+    local water = false
+    pcall(function() water = plot.IsWater ~= nil and plot:IsWater() end)
+    return ns .. ew .. (water and " Seas" or " Coastline")
+end
+
+function W9.NoteClue(kind, plot)
+    local region = W9.RegionLabel(plot)
+    local text
+    if kind == "SITE" then
+        text = "Compass needles spin toward the " .. region .. "."
+    elseif kind == "RIFT" then
+        text = "The tide runs backward along the " .. region .. "."
+    elseif kind == "ENTHRALL" then
+        text = "A patrol vanished near the " .. region .. "; glassy-eyed strangers returned."
+    else
+        text = "Strange dreams spread from the " .. region .. "."
+    end
+    W9.AppendClue(text)
+end
+
+function W9.AppendClue(text)
+    local prev = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
+    if prev == "0" then prev = "" end
+    local entry = "T" .. I(Game.GetCurrentGameTurn()) .. " " .. text
+    local nxt = (prev == "") and entry or (entry .. "[NEWLINE]" .. prev)
+    local lines = {}
+    for part in string.gmatch(nxt .. "[NEWLINE]", "(.-)%[NEWLINE%]") do
+        if part ~= "" and #lines < 8 then table.insert(lines, part) end
+    end
+    Game.SetProperty("OO_DOSSIER_CLUES", table.concat(lines, "[NEWLINE]"))
+    Game.SetProperty("OO_DOSSIER_COUNT", GNum("OO_DOSSIER_COUNT") + 1)
+end
+
+function W9.CheckExposureClues()
+    local pOO = Players[g_OldOnesID]
+    if pOO == nil then return end
+    local ex = PNum(pOO, P_EXPOSURE)
+    local marks = { 25, 50, 75 }
+    for _, m in ipairs(marks) do
+        local key = "OO_DOSSIER_EXP_" .. m
+        if ex >= m and GNum(key) == 0 then
+            Game.SetProperty(key, 1)
+            if m == 25 then
+                W9.AppendClue("Fishermen report lights moving beneath the " .. W9.RegionLabel(nil) .. ".")
+            elseif m == 50 then
+                W9.AppendClue("A dream-epidemic alert spreads through coastal towns.")
+            else
+                W9.AppendClue("Scholars whisper that the stars are nearly right.")
+            end
+        end
+    end
+end
+
+function W9.BumpStat(kind, pid)
+    if pid == nil then return end
+    local key = "OO_STAT_" .. kind .. "_" .. tostring(pid)
+    Game.SetProperty(key, GNum(key) + 1)
+end
+
+function W9.PendingTeamHash()
+    local v = Game.GetProperty("OO_WIN_PENDING_TEAM")
+    if v == nil then return "" end
+    if tonumber(v) ~= nil then return I(v) end
+    return tostring(v)
+end
+
+function W9.ContribHash()
+    local parts = {}
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        parts[#parts + 1] = tostring(GNum("OO_POST_AWAKEN_CONTRIB_" .. i))
+    end
+    return table.concat(parts, ",")
+end
+
+function W9.StatHash()
+    local parts = {}
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        parts[#parts + 1] = tostring(GNum("OO_STAT_INV_" .. i)) .. "/" .. tostring(GNum("OO_STAT_SEAL_" .. i)) .. "/" .. tostring(GNum("OO_STAT_CLEANSE_" .. i)) .. "/" .. tostring(GNum("OO_STAT_CHANNEL_" .. i))
+    end
+    return table.concat(parts, ",")
 end
 
 -- ---------- event wiring ----------
@@ -2847,6 +3126,7 @@ local function OnGameTurnStarted(turn)
     local pPlayer = Players[g_OldOnesID]
     local ex = PNum(pPlayer, P_EXPOSURE)
     if ex > 0 and (turn % 3) == 0 then pPlayer:SetProperty(P_EXPOSURE, ex - 1) end
+    W9.TickBoons(turn)
 
     if not IsAwakened() then
         AuditIsolation()
@@ -2873,6 +3153,7 @@ local function OnGameTurnStarted(turn)
         end
         TickHarvest()
         TickInfluenceAndMadness(turn)
+        W9.TickMadnessFog()
         TickSunkenAge()
         PublishNetworkSummary()
         if OldOnes_Crises ~= nil then
@@ -2882,6 +3163,7 @@ local function OnGameTurnStarted(turn)
             OldOnes_SecretCultist.TickSecretCultist(BuildEndgameContext(), turn)
         end
 
+        W9.CheckBoonUnlocks()
         if CfgNumber("OLDONES_OMENS_ENABLED", 1) ~= 0 and OldOnes_Omens ~= nil then
             local _, _, avgMadness = ComputeMadnessStats()
             OldOnes_Omens.TickOmens({
@@ -2903,6 +3185,7 @@ local function OnGameTurnStarted(turn)
                 addClimatePressure = AddClimatePressure,
             })
         end
+        W9.CheckBoonUnlocks()
 
         PublishNetworkSummary()
         TickWorldReactions(turn)
@@ -2916,6 +3199,7 @@ local function OnGameTurnStarted(turn)
 
         if turn >= GetAwakenTurn() then DoAwaken("scheduled turn " .. GetAwakenTurn()) end
     else
+        W9.CheckBoonUnlocks()
         TickAwakeningWaves(turn)
         TickAwakeningCrisis(turn)
         PublishResponseWindow()
@@ -2925,6 +3209,7 @@ local function OnGameTurnStarted(turn)
             OldOnes_Endgame.TickEndgame(BuildEndgameContext(), turn)
         end
         TickInfluenceAndMadness(turn)
+        W9.TickMadnessFog()
         TickSunkenAge()
         PublishNetworkSummary()
         CheckRitual()
@@ -2969,6 +3254,9 @@ local function Initialize()
     if GameEvents.OldOnes_EnthrallMortal ~= nil then
         GameEvents.OldOnes_EnthrallMortal.Add(OnEnthrallMortal)
     end
+    if GameEvents.OldOnes_ChooseBoon ~= nil then
+        GameEvents.OldOnes_ChooseBoon.Add(W9.OnChooseBoon)
+    end
     if Events ~= nil and Events.DiplomacyMeet ~= nil then Events.DiplomacyMeet.Add(OnDiplomacyMeetPreAwakening) end
     if Events ~= nil and Events.DiplomacyDeclareWar ~= nil then Events.DiplomacyDeclareWar.Add(OnDiplomacyDeclareWarPreAwakening) end
     if Events ~= nil and Events.UnitDamageChanged ~= nil then Events.UnitDamageChanged.Add(OnUnitDamagePreAwakening) end
@@ -2998,6 +3286,8 @@ OldOnes_Gameplay = {
     Win = Win,
     EmergeWave = EmergeWave,
     EnthrallMortal = OnEnthrallMortal,
+    ChooseBoon = function(playerID, params) return W9.OnChooseBoon(playerID, params) end,
+    W9 = W9,
 }
 
 Initialize()

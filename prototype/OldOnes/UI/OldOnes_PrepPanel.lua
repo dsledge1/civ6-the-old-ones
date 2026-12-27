@@ -182,15 +182,57 @@ local function OnCleanseWonderClicked()
     SendScriptOp("OldOnes_CleanseWonder", nil)
 end
 
+local function UnitTypeName(u)
+    if u == nil or u.GetType == nil or GameInfo == nil or GameInfo.Units == nil then return "" end
+    local row = GameInfo.Units[u:GetType()]
+    return (row ~= nil and tostring(row.UnitType or "")) or ""
+end
+
+local function IsEnthrallActor(u)
+    local t = UnitTypeName(u)
+    return t == "UNIT_OLDONES_DEEP_ONE" or t == "UNIT_OLDONES_CULTIST"
+end
+
 local function OnEnthrallMortalClicked()
     local u = UI.GetHeadSelectedUnit and UI.GetHeadSelectedUnit() or nil
     local uid, x, y = -1, -1, -1
     if u ~= nil then
         uid = (u.GetID ~= nil and u:GetID()) or -1
         x, y = u:GetX(), u:GetY()
+        -- N6: if the selected unit is stacked with an owned Deep One or Cultist, send that actor instead.
+        if not IsEnthrallActor(u) then
+            local me = LocalID()
+            local plot = Map.GetPlot(x, y)
+            local stacked = nil
+            if plot ~= nil and Units ~= nil and Units.GetUnitsInPlot ~= nil then
+                local okS, list = pcall(function() return Units.GetUnitsInPlot(plot) end)
+                if okS and list ~= nil then stacked = list end
+            end
+            if stacked ~= nil then
+                for _, su in ipairs(stacked) do
+                    if su ~= nil and su.GetOwner ~= nil and su:GetOwner() == me and IsEnthrallActor(su) then
+                        uid = (su.GetID ~= nil and su:GetID()) or uid
+                        break
+                    end
+                end
+            end
+        end
     end
     PlaySoundSafe("Play_OldOnes_Action_Infiltrate")
     SendScriptOp("OldOnes_EnthrallMortal", { { k = "UnitID", v = uid }, { k = "X", v = x }, { k = "Y", v = y } })
+end
+
+local function OnBoonClicked(which)
+    local tier = tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0) or 0
+    if tier < 2 or tier > 4 then return end
+    local picks = {
+        [2] = { "TIDAL_VEIL", "ABYSSAL_HUNGER" },
+        [3] = { "SUNKEN_CHORUS", "RIFT_RESONANCE" },
+        [4] = { "DREAD_SOVEREIGN", "MADDENING_FOG" },
+    }
+    local boon = picks[tier][which]
+    PlaySoundSafe("Play_OldOnes_Action_Ritual")
+    SendScriptOp("OldOnes_ChooseBoon", { { k = "Tier", v = tier }, { k = "Boon", v = boon } })
 end
 
 local function OnChannelCounterRitualClicked()
@@ -449,6 +491,21 @@ local function Refresh()
 
     Controls.OptionStack:SetHide(not show)
     if Controls.EnthrallMortalButton then Controls.EnthrallMortalButton:SetHide(not (show and (tonumber(Game.GetProperty("OO_BANISHED") or 0) or 0) == 0)) end
+    if Controls.BoonBanner then
+        local pendingBoon = tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0) or 0
+        local showBoon = show and pendingBoon >= 2 and pendingBoon <= 4 and (tonumber(Game.GetProperty("OO_BANISHED") or 0) or 0) == 0
+        Controls.BoonBanner:SetHide(not showBoon)
+        if showBoon then
+            local labels = {
+                [2] = { "Tidal Veil", "Abyssal Hunger", "Eldritch Boon — Omen Tier II" },
+                [3] = { "Sunken Chorus", "Rift Resonance", "Eldritch Boon — Omen Tier III" },
+                [4] = { "Dread Sovereign", "Maddening Fog", "Eldritch Boon — Omen Tier IV" },
+            }
+            if Controls.BoonTitle then Controls.BoonTitle:SetText(labels[pendingBoon][3]) end
+            if Controls.BoonAButton then Controls.BoonAButton:SetText(labels[pendingBoon][1]) end
+            if Controls.BoonBButton then Controls.BoonBButton:SetText(labels[pendingBoon][2]) end
+        end
+    end
     Controls.MeterBox:SetHide(not show)
     Controls.InvestigateButton:SetHide(not showCounterplay)
     Controls.SanityPurgeButton:SetHide(not showCounterplay)
@@ -511,7 +568,44 @@ local function Refresh()
     end
     if Controls.RecapText then
         local recap = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
-        Controls.RecapText:SetText(recap ~= "" and recap or "No major milestones recorded yet.")
+        local dossier = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
+        if dossier == "0" then dossier = "" end
+        local awards = ""
+        local bestInv, bestInvN, bestSeal, bestSealN, bestVoice, bestVoiceN = -1, 0, -1, 0, -1, 0
+        for i = 0, 63 do
+            local inv = tonumber(Game.GetProperty("OO_STAT_INV_" .. i) or 0) or 0
+            local seal = tonumber(Game.GetProperty("OO_STAT_SEAL_" .. i) or 0) or 0
+            local voice = (tonumber(Game.GetProperty("OO_STAT_CHANNEL_" .. i) or 0) or 0) + (tonumber(Game.GetProperty("OO_STAT_CLEANSE_" .. i) or 0) or 0)
+            if inv > bestInvN then bestInvN, bestInv = inv, i end
+            if seal > bestSealN then bestSealN, bestSeal = seal, i end
+            if voice > bestVoiceN then bestVoiceN, bestVoice = voice, i end
+        end
+        local function who(pid)
+            if pid < 0 then return "none yet" end
+            local name = "Player " .. tostring(pid)
+            pcall(function()
+                local cfg = PlayerConfigurations[pid]
+                if cfg ~= nil and cfg.GetPlayerName ~= nil then name = cfg:GetPlayerName() end
+            end)
+            return name
+        end
+        local boons = {}
+        for _, tier in ipairs({ 2, 3, 4 }) do
+            local b = tostring(Game.GetProperty("OO_BOON_T" .. tier) or "")
+            if b ~= "" and b ~= "0" then table.insert(boons, b) end
+        end
+        awards = "Family Trial Awards[NEWLINE]Paranoid Inquisitor: " .. who(bestInv) .. " (" .. bestInvN .. ")"
+            .. "[NEWLINE]Seal-Bearer: " .. who(bestSeal) .. " (" .. bestSealN .. ")"
+            .. "[NEWLINE]Voice of the Coalition: " .. who(bestVoice) .. " (" .. bestVoiceN .. ")"
+            .. "[NEWLINE]Chosen Boons: " .. ((#boons > 0) and table.concat(boons, ", ") or "none yet")
+        local dossierBlock = ""
+        if not show then
+            dossierBlock = "[NEWLINE][NEWLINE]Investigation Dossier[NEWLINE]" .. ((dossier ~= "") and dossier or "No clues yet.")
+        elseif dossier ~= "" then
+            dossierBlock = "[NEWLINE][NEWLINE]Investigation Dossier[NEWLINE]" .. dossier
+        end
+        local body = (recap ~= "" and recap or "No major milestones recorded yet.")
+        Controls.RecapText:SetText(body .. "[NEWLINE][NEWLINE]" .. awards .. dossierBlock)
     end
     Controls.PingButton:SetHide(not DEBUG_PING_FOR_EVERYONE)
 
@@ -649,7 +743,11 @@ local function Refresh()
     end
     if Controls.ReactionsText then
         local reactLog = tostring(Game.GetProperty("OO_WORLD_REACTIONS_LOG") or "")
-        Controls.ReactionsText:SetText(reactLog ~= "" and reactLog or "The mortal world remains oblivious.")
+        local dossier = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
+        if dossier == "0" then dossier = "" end
+        local base = reactLog ~= "" and reactLog or "The mortal world remains oblivious."
+        if dossier ~= "" then base = base .. "[NEWLINE][NEWLINE]Investigation Dossier[NEWLINE]" .. dossier end
+        Controls.ReactionsText:SetText(base)
     end
 
     local rwOO = ResponseWindowText()
@@ -689,6 +787,8 @@ local function Initialize()
     if Controls.CleanseWonderButton then Controls.CleanseWonderButton:RegisterCallback(Mouse.eLClick, OnCleanseWonderClicked) end
     if Controls.ChannelCounterRitualButton then Controls.ChannelCounterRitualButton:RegisterCallback(Mouse.eLClick, OnChannelCounterRitualClicked) end
     if Controls.EnthrallMortalButton then Controls.EnthrallMortalButton:RegisterCallback(Mouse.eLClick, OnEnthrallMortalClicked) end
+    if Controls.BoonAButton then Controls.BoonAButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(1) end) end
+    if Controls.BoonBButton then Controls.BoonBButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(2) end) end
     Events.LoadGameViewStateDone.Add(Refresh)
     Events.LoadScreenClose.Add(Refresh)
     Events.LocalPlayerTurnBegin.Add(Refresh)

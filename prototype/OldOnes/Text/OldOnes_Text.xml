@@ -548,5 +548,6 @@
     <Replace Tag="LOC_ABILITY_OLDONES_CULTIST_BORDERS_DESC" Language="en_US"><Text>Can enter foreign territory without Open Borders.</Text></Replace>
       <Replace Tag="LOC_OLDONES_CHANNEL_COALITION_BUTTON" Language="en_US"><Text>Channel Arcane Counter-Ritual (90g, +25 Resolve)</Text></Replace>
     <Replace Tag="LOC_OLDONES_ENTHRALL_BUTTON" Language="en_US"><Text>Enthrall Mortal (2 Whispers)</Text></Replace>
+    <Replace Tag="LOC_OLDONES_BOON_TITLE" Language="en_US"><Text>Eldritch Boon</Text></Replace>
   </LocalizedText>
 </GameData>

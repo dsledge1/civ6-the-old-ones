@@ -183,7 +183,7 @@ const VMA = initVM(), VMB = initVM();
 const PREPS = ['PREP_CTHULHU_DREAMS', 'PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DEEP_ONE', 'PREP_CTHULHU_MARK_SITE', 'PREP_CTHULHU_ABYSSAL_RIFT'];
 const stats = {
   campaigns: 0, pairedChecked: 0, desyncs: 0, crashes: 0, zeroActionWins: 0, responseWindowViolations: 0,
-  stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0, totalEnthralls: 0, catastropheFired: 0, elderSignBanishments: 0,
+  stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0, totalEnthralls: 0, catastropheFired: 0, elderSignBanishments: 0, boonPicks: 0, dossierClues: 0, boonGames: 0, dossierGames: 0,
   winsByPath: {}, cohorts: {}, dreadSum: 0, exposureSum: 0
 };
 
@@ -257,6 +257,16 @@ for (let i = 0; i < count; i++) {
     if (Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_CATASTROPHE_DONE") or 0)')) === 1) stats.catastropheFired++;
     if (wp === 'ELDER_SIGN') stats.elderSignBanishments++;
     stats.dreadSum += Number(evalLua(VMA, 'return tostring(Players[0]:GetProperty("OO_DREAD") or 0)'));
+    let boons = 0;
+    for (const tier of [2, 3, 4]) {
+      const b = evalLua(VMA, 'return tostring(Game.GetProperty("OO_BOON_T' + tier + '") or "")');
+      if (b !== '' && b !== '0') boons++;
+    }
+    stats.boonPicks += boons;
+    if (boons > 0) stats.boonGames++;
+    const clues = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_DOSSIER_COUNT") or 0)'));
+    stats.dossierClues += clues;
+    if (clues > 0) stats.dossierGames++;
     stats.exposureSum += Number(evalLua(VMA, 'return tostring(Players[0]:GetProperty("OO_EXPOSURE") or 0)'));
     stats.campaigns++;
   } catch (e) {
@@ -299,6 +309,10 @@ def main():
             "totalEnthralls": sum(r["totalEnthralls"] for r in results),
             "catastropheFired": sum(r["catastropheFired"] for r in results),
             "elderSignBanishments": sum(r["elderSignBanishments"] for r in results),
+            "boonPicks": sum(r.get("boonPicks", 0) for r in results),
+            "boonGames": sum(r.get("boonGames", 0) for r in results),
+            "dossierClues": sum(r.get("dossierClues", 0) for r in results),
+            "dossierGames": sum(r.get("dossierGames", 0) for r in results),
             "avgDread": round(sum(r["dreadSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "avgExposure": round(sum(r["exposureSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "winsByPath": {},
@@ -310,7 +324,7 @@ def main():
 
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
         md = [
-            "# The Old Ones v0.9.1 — 1,000-Game Balance & Desync Soak Report",
+            "# The Old Ones v0.10.0 — 1,000-Game Balance & Desync Soak Report",
             "",
             f"- **Total campaigns simulated:** {agg['campaigns']} (real Lua scripts via Fengari, {elapsed:.1f}s)",
             f"- **Paired 2-VM lockstep MP desync checks:** {agg['pairedChecked']} campaigns -> **{agg['desyncs']} desyncs**",
@@ -324,6 +338,8 @@ def main():
             f"- **Enthrall Mortal conversions:** {agg['totalEnthralls']}",
             f"- **Awakening Global Catastrophes fired:** {agg['catastropheFired']}/{agg['campaigns']}",
             f"- **Elder Sign Banishment victories:** {agg['elderSignBanishments']}",
+            f"- **Eldritch Boon picks:** {agg['boonPicks']} across {agg['boonGames']} campaigns",
+            f"- **Defender Dossier clues generated:** {agg['dossierClues']} across {agg['dossierGames']} campaigns",
             f"- **Mean final Dread / Exposure:** {agg['avgDread']} Dread / {agg['avgExposure']}% Exposure",
             "",
             "## Cohorts (250 campaigns each)",

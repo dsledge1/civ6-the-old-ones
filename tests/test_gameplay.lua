@@ -2151,6 +2151,275 @@ do
     AssertEq(Game.GetProperty("OO_WINNER_PATH"), "ELDER_SIGN", "P1-2: Confirmed winner path is ELDER_SIGN")
 end
 
+
+-- =====================================================================================
+-- SUITE 28: Wave 9 v0.10.0 (Red Team v0.9.1 N1/N3/N4/N6/P3-8, Eldritch Boons, Dossier, Awards)
+-- =====================================================================================
+do
+    TLog("--- SUITE 28: Wave 9 v0.10.0 Family Trial Spectacle ---")
+    local function addRow(uType, fields)
+        local idx = 110
+        while GameInfo.Units[idx] ~= nil do idx = idx + 1 end
+        local row = { Index = idx, UnitType = uType }
+        for k, v in pairs(fields or {}) do row[k] = v end
+        GameInfo.Units[idx] = row; GameInfo.Units[uType] = row
+    end
+
+    -- N1/N3: Kill removes the rival from the unit list, but IsDead() still returns false.
+    local envN = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    addRow("UNIT_SCOUT", { Combat = 10, PromotionClass = "PROMOTION_CLASS_RECON", Domain = "DOMAIN_LAND" })
+    Players[0]:SetProperty("OO_WHISPERS", 10)
+    local actor = UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 5, 3)
+    local scout = UnitManager.InitUnit(1, "UNIT_SCOUT", 6, 3)
+    scout.IsDead = function() return false end
+    local realKill = UnitManager.Kill
+    UnitManager.Kill = function(u, flag)
+        local owner = u._owner
+        realKill(u, flag)
+        -- Simulate delayed-death bookkeeping: unit leaves the list, wrapper still reports alive.
+        if owner == 1 then u.IsDead = function() return false end end
+    end
+    local cultBefore = 0
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_CULTIST" then cultBefore = cultBefore + 1 end
+    end
+    envN.fire("OldOnes_EnthrallMortal", 0, { UnitID = actor:GetID(), X = 5, Y = 3 })
+    UnitManager.Kill = realKill
+    local cultAfter = 0
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_CULTIST" then cultAfter = cultAfter + 1 end
+    end
+    AssertEq(Players[1]:GetUnits():GetCount(), 0, "N1: Rival scout is gone from the unit list")
+    AssertEq(cultAfter, cultBefore + 1, "N1: Thrall stays spawned when IsDead() is false but the unit left Members()")
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT"), 1, "N1: Enthrall counts as success")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 8, "N1: 2 Whispers spent on successful Enthrall")
+
+    -- N3: Kill is a no-op; target stays listed by ID even if Members returns a different wrapper.
+    local envNo = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    addRow("UNIT_SCOUT", { Combat = 10, PromotionClass = "PROMOTION_CLASS_RECON", Domain = "DOMAIN_LAND" })
+    Players[0]:SetProperty("OO_WHISPERS", 10)
+    local actor2 = UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 5, 3)
+    local scout2 = UnitManager.InitUnit(1, "UNIT_SCOUT", 6, 3)
+    scout2.IsDead = function() return false end
+    local savedKill = UnitManager.Kill
+    UnitManager.Kill = function(u, flag)
+        if u ~= nil and u._owner == 1 then return end
+        savedKill(u, flag)
+    end
+    local cult0 = 0
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_CULTIST" then cult0 = cult0 + 1 end
+    end
+    envNo.fire("OldOnes_EnthrallMortal", 0, { UnitID = actor2:GetID(), X = 5, Y = 3 })
+    UnitManager.Kill = savedKill
+    AssertEq(Players[1]:GetUnits():GetCount(), 1, "N3: No-op Kill leaves the rival listed")
+    local cult1 = 0
+    for _, u in Players[0]:GetUnits():Members() do
+        if GameInfo.Units[u:GetType()].UnitType == "UNIT_OLDONES_CULTIST" then cult1 = cult1 + 1 end
+    end
+    AssertEq(cult1, cult0, "N3: Thrall is rolled back when target is still listed by ID")
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT") or 0, 0, "N3: No-op Kill does not count as Enthrall")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 10, "N3: No Whispers spent when Kill no-ops")
+
+    -- Delayed death counts as removed even if the unit is still listed.
+    local envD = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    addRow("UNIT_SCOUT", { Combat = 10, PromotionClass = "PROMOTION_CLASS_RECON", Domain = "DOMAIN_LAND" })
+    Players[0]:SetProperty("OO_WHISPERS", 10)
+    local actor3 = UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 5, 3)
+    local scout3 = UnitManager.InitUnit(1, "UNIT_SCOUT", 6, 3)
+    scout3.IsDead = function() return false end
+    scout3.IsDelayedDeath = function() return true end
+    local savedKill2 = UnitManager.Kill
+    UnitManager.Kill = function() end
+    envD.fire("OldOnes_EnthrallMortal", 0, { UnitID = actor3:GetID(), X = 5, Y = 3 })
+    UnitManager.Kill = savedKill2
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT"), 1, "N1: IsDelayedDeath() counts as removal even if still listed")
+
+    -- N4: fallen teammate's post-Awakening contribution still counts if the team has a living defender.
+    local env4 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[1]._team = 1
+    Players[2]._team = 1
+    Players[3]._team = 3
+    env4.setTurn(200)
+    OldOnes_Gameplay.DoAwaken("N4 fallen teammate")
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "P1 post", 1)
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    OldOnes_Gameplay.AddCoalitionResolve(100, "P3 post 1", 3)
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    -- Third cast finishes Elder Sign. Give P1 the larger post-Awakening share, then kill P1.
+    Game.SetProperty("OO_POST_AWAKEN_CONTRIB_1", 300)
+    Game.SetProperty("OO_POST_AWAKEN_CONTRIB_3", 150)
+    Players[1]._alive = false
+    OldOnes_Gameplay.AddCoalitionResolve(100, "P3 post 2", 3)
+    AssertEq(Game.GetProperty("OO_BANISHED"), 1, "N4: Elder Sign banishes Cthulhu")
+    AssertEq(Game.GetProperty("OO_WINNER_TEAM"), 1, "N4: Fallen teammate P1's points still count for surviving team 1")
+
+    -- P3-8: state hash changes when pending win / post-Awakening contribution / boon / dossier change.
+    local envH = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local h0 = OldOnes_Gameplay.ComputeStateHash()
+    Game.SetProperty("OO_WIN_PENDING", "ELDER_SIGN")
+    local h1 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h0 ~= h1, "P3-8: ComputeStateHash includes OO_WIN_PENDING")
+    Game.SetProperty("OO_WIN_PENDING_TEAM", 2)
+    local h2 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h1 ~= h2, "P3-8: ComputeStateHash includes OO_WIN_PENDING_TEAM")
+    Game.SetProperty("OO_POST_AWAKEN_CONTRIB_1", 40)
+    local h3 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h2 ~= h3, "P3-8: ComputeStateHash includes OO_POST_AWAKEN_CONTRIB_*")
+    Game.SetProperty("OO_BOON_T2", "TIDAL_VEIL")
+    local h4 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h3 ~= h4, "P3-8: ComputeStateHash includes OO_BOON_T2")
+    Game.SetProperty("OO_DOSSIER_CLUES", "T1 Compass needles spin toward the NW Seas.")
+    local h5 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h4 ~= h5, "P3-8: ComputeStateHash includes OO_DOSSIER_CLUES")
+
+    -- Boons: tier unlock, persistence, duplicate rejection, passives, AI pick.
+    local envB = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_OMEN_LEVEL", 25)
+    envB.stepTurn(2)
+    AssertEq(tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0), 2, "Boon: Omen Tier II unlocks pending tier 2")
+    AssertEq(OldOnes_Gameplay.ChooseBoon(0, { Tier = 3, Boon = "SUNKEN_CHORUS" }), false, "Boon: cannot pick a tier that is not pending")
+    AssertEq(OldOnes_Gameplay.ChooseBoon(0, { Tier = 2, Boon = "TIDAL_VEIL" }), true, "Boon: Tier II Tidal Veil accepted")
+    AssertEq(Game.GetProperty("OO_BOON_T2"), "TIDAL_VEIL", "Boon: OO_BOON_T2 persists TIDAL_VEIL")
+    AssertEq(tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0), 0, "Boon: pending clears after the only unlocked tier is chosen")
+    AssertEq(OldOnes_Gameplay.ChooseBoon(0, { Tier = 2, Boon = "ABYSSAL_HUNGER" }), false, "Boon: duplicate pick of a chosen tier is rejected")
+    AssertEq(Game.GetProperty("OO_BOON_T2"), "TIDAL_VEIL", "Boon: duplicate pick does not overwrite the choice")
+
+    Players[0]:SetProperty("OO_EXPOSURE", 20)
+    envB.stepTurn(4)
+    AssertEq(Players[0]:GetProperty("OO_EXPOSURE"), 18, "Boon: Tidal Veil decays Exposure by an extra 2 on a non-decay turn")
+
+    Game.SetProperty("OO_OMEN_LEVEL", 50)
+    envB.stepTurn(5)
+    AssertEq(tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0), 3, "Boon: Omen Tier III unlocks pending tier 3")
+    AssertEq(OldOnes_Gameplay.ChooseBoon(0, { Tier = 3, Boon = "SUNKEN_CHORUS" }), true, "Boon: Tier III Sunken Chorus accepted")
+    local wBefore = Players[0]:GetProperty("OO_WHISPERS") or 0
+    envB.stepTurn(10)
+    local wAfter = Players[0]:GetProperty("OO_WHISPERS") or 0
+    Assert(wAfter >= wBefore + 1, "Boon: Sunken Chorus grants a bonus Whisper on turn 10")
+
+    Game.SetProperty("OO_OMEN_LEVEL", 75)
+    envB.stepTurn(11)
+    AssertEq(tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0), 4, "Boon: Omen Tier IV unlocks pending tier 4")
+    AssertEq(OldOnes_Gameplay.ChooseBoon(0, { Tier = 4, Boon = "MADDENING_FOG" }), true, "Boon: Tier IV Maddening Fog accepted")
+    Game.SetProperty("OO_INF_1_1", 1)
+    Game.SetProperty("OO_MAD_1_1", 0)
+    envB.stepTurn(12)
+    Assert((tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0) >= 3, "Boon: Maddening Fog adds at least +3 Madness in an infiltrated city")
+
+    local envAI = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true, ooIsHuman = false })
+    Game.SetProperty("OO_OMEN_LEVEL", 80)
+    envAI.stepTurn(3)
+    AssertEq(Game.GetProperty("OO_BOON_T2"), "TIDAL_VEIL", "Boon: AI Boss auto-picks Tier II deterministically")
+    AssertEq(Game.GetProperty("OO_BOON_T3"), "RIFT_RESONANCE", "Boon: AI Boss auto-picks Tier III deterministically")
+    AssertEq(Game.GetProperty("OO_BOON_T4"), "DREAD_SOVEREIGN", "Boon: AI Boss auto-picks Tier IV deterministically")
+    AssertEq(tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0), 0, "Boon: AI Boss clears pending after auto-picks")
+
+    -- Dossier clues: generated, no raw hex coordinates.
+    local envC = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local sitePlot = Map.GetPlot(2, 9)
+    OldOnes_Gameplay.W9.NoteClue("SITE", sitePlot)
+    OldOnes_Gameplay.W9.NoteClue("RIFT", Map.GetPlot(10, 1))
+    Players[0]:SetProperty("OO_EXPOSURE", 50)
+    OldOnes_Gameplay.W9.CheckExposureClues()
+    local clues = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
+    Assert(clues ~= "" and clues ~= "0", "Dossier: clues are persisted in OO_DOSSIER_CLUES")
+    Assert(string.find(clues, "NW", 1, true) ~= nil or string.find(clues, "SE", 1, true) ~= nil or string.find(clues, "Seas", 1, true) ~= nil or string.find(clues, "Coastline", 1, true) ~= nil or string.find(clues, "dream", 1, true) ~= nil, "Dossier: clues use compass/region language")
+    Assert(string.find(clues, "(2,9)", 1, true) == nil and string.find(clues, "(10,1)", 1, true) == nil, "Dossier: clues do not leak exact hex coordinates")
+    Assert(string.find(clues, "2,9", 1, true) == nil, "Dossier: raw site coordinates are absent")
+
+    -- Awards tallies
+    local envA = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.W9.BumpStat("INV", 1)
+    OldOnes_Gameplay.W9.BumpStat("INV", 1)
+    OldOnes_Gameplay.W9.BumpStat("SEAL", 2)
+    OldOnes_Gameplay.W9.BumpStat("CHANNEL", 3)
+    OldOnes_Gameplay.W9.BumpStat("CLEANSE", 3)
+    AssertEq(Game.GetProperty("OO_STAT_INV_1"), 2, "Awards: investigation tally for player 1")
+    AssertEq(Game.GetProperty("OO_STAT_SEAL_2"), 1, "Awards: seal tally for player 2")
+    AssertEq(Game.GetProperty("OO_STAT_CHANNEL_3"), 1, "Awards: channel tally for player 3")
+    AssertEq(Game.GetProperty("OO_STAT_CLEANSE_3"), 1, "Awards: cleanse tally for player 3")
+
+    -- N6 + boon banner UI
+    local envU = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    addRow("UNIT_SCOUT", { Combat = 10, PromotionClass = "PROMOTION_CLASS_RECON", Domain = "DOMAIN_LAND" })
+    local warrior = UnitManager.InitUnit(0, "UNIT_SCOUT", 4, 4)
+    local cult = UnitManager.InitUnit(0, "UNIT_OLDONES_CULTIST", 4, 4)
+    local sent = nil
+    local function mkC()
+        local c = { hidden = false, text = "", cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(s) self.text = s end
+        function c:SetToolTipString(_) end
+        function c:SetDisabled(_) end
+        function c:SetTexture(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local prev = { _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events }
+    local function mkE() local fs = {}; return { Add = function(f) table.insert(fs, f) end, Fire = function(...) for _, f in ipairs(fs) do f(...) end end } end
+    _G.Events = { LoadGameViewStateDone = mkE(), LoadScreenClose = mkE(), LocalPlayerTurnBegin = mkE(), PlayerOperationComplete = mkE(), GameCoreEventPublishComplete = mkE(), DiplomacyStatement = mkE() }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC() } end } end }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+    _G.UI = {
+        PlaySound = function() end,
+        GetHeadSelectedUnit = function() return warrior end,
+        GetHeadSelectedCity = function() return nil end,
+        RequestPlayerOperation = function(_, _, params) sent = params end,
+    }
+    _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+    _G.Controls = {
+        Root = mkC(), OldOnesToggleBtn = mkC(), OmenBanner = mkC(), OmenDismissBtn = mkC(),
+        OmenVignette = mkC(), AwakeningBannerArt = mkC(), OmenBannerTitle = mkC(), OmenBannerBody = mkC(),
+        OptionStack = mkC(), MeterBox = mkC(), NetworkFrame = mkC(),
+        InvestigateButton = mkC(), SanityPurgeButton = mkC(), SealRiftButton = mkC(), PingButton = mkC(),
+        CleanseWonderButton = mkC(), ChannelCounterRitualButton = mkC(), EnthrallMortalButton = mkC(),
+        BoonBanner = mkC(), BoonTitle = mkC(), BoonAButton = mkC(), BoonBButton = mkC(),
+        LeaderPortrait = mkC(), PackBadge = mkC(), Status = mkC(), WinStatus = mkC(),
+        DreadMeterBar = mkC(), DreadMeterLabel = mkC(), ExposureMeterBar = mkC(), ExposureMeterLabel = mkC(), OmenMeterBar = mkC(), OmenPreviewLabel = mkC(), TabRow = mkC(),
+        NetworkLine1 = mkC(), NetworkLine2 = mkC(), ArcanaGovLine = mkC(), SwayListText = mkC(), ReactionsText = mkC(),
+        CrisisActiveBox = mkC(), CrisisActiveTitle = mkC(), CrisisSuppressBtn = mkC(), CrisisEscalateBtn = mkC(),
+        TabActionsBtn = mkC(), TabNetworkBtn = mkC(), TabChronicleBtn = mkC(),
+        ActionsTab = mkC(), NetworkTab = mkC(), ChronicleTab = mkC(),
+        VictoryRaceText = mkC(), CoalitionText = mkC(), RecapText = mkC(),
+        ActionFeedbackBox = mkC(), ActionFeedbackLabel = mkC(), CrisisBannerLine = mkC(),
+    }
+    Game.GetLocalPlayer = function() return 0 end
+    local ch, err = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(ch ~= nil, "Suite 28 PrepPanel loads: " .. tostring(err))
+    ch()
+    Assert(Controls.EnthrallMortalButton.cb ~= nil, "N6: Enthrall button callback registered")
+    Controls.EnthrallMortalButton.cb()
+    Assert(sent ~= nil and sent.OnStart == "OldOnes_EnthrallMortal", "N6: Enthrall click sends OldOnes_EnthrallMortal")
+    AssertEq(sent.UnitID, cult:GetID(), "N6: stacked owned Cultist is sent instead of the selected non-actor")
+
+    Game.SetProperty("OO_PENDING_BOON_TIER", 0)
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(Controls.BoonBanner.hidden, true, "Boon UI: banner hidden when OO_PENDING_BOON_TIER == 0")
+    Game.SetProperty("OO_PENDING_BOON_TIER", 2)
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(Controls.BoonBanner.hidden, false, "Boon UI: banner shown for pending Tier II")
+    sent = nil
+    Controls.BoonAButton.cb()
+    Assert(sent ~= nil and sent.OnStart == "OldOnes_ChooseBoon" and sent.Boon == "TIDAL_VEIL" and sent.Tier == 2, "Boon UI: first button sends Tidal Veil via SendScriptOp")
+
+    Game.SetProperty("OO_STAT_INV_1", 4)
+    Game.SetProperty("OO_DOSSIER_CLUES", "T3 Compass needles spin toward the NW Seas.")
+    Game.SetProperty("OO_BOON_T2", "TIDAL_VEIL")
+    Events.LocalPlayerTurnBegin.Fire()
+    Assert(string.find(Controls.RecapText.text, "Family Trial Awards", 1, true) ~= nil, "Awards: Chronicle shows Family Trial Awards")
+    Assert(string.find(Controls.RecapText.text, "Paranoid Inquisitor", 1, true) ~= nil, "Awards: Chronicle names Paranoid Inquisitor")
+    Assert(string.find(Controls.ReactionsText.text, "Investigation Dossier", 1, true) ~= nil, "Dossier: Network tab shows Investigation Dossier")
+
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events =
+        prev[1], prev[2], prev[3], prev[4], prev[5], prev[6], prev[7], prev[8]
+end
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
 -- =====================================================================================
