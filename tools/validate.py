@@ -382,5 +382,5 @@ if __name__ == "__main__":
     check_wav()
     check_v062_live_fixes()
     check_zero_return_tonumber()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.13.1)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.14.0)")
     sys.exit(1 if failures else 0)

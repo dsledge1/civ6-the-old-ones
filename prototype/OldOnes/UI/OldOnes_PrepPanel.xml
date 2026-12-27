@@ -112,6 +112,12 @@
               </Stack>
             </Stack>
           </Box>
+          <Label ID="AstralLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
+          <GridButton ID="ConjunctionAccelButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_CONJ_ACCEL" Hidden="1"/>
+          <GridButton ID="ConjunctionVeilButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_CONJ_VEIL" Hidden="1"/>
+          <Label ID="ExpeditionStatusLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
+          <GridButton ID="ExpeditionChartButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_EXP_CHART" Hidden="1"/>
+          <GridButton ID="ExpeditionDisruptButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_EXP_DISRUPT" Hidden="1"/>
           <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
         </Stack>
 

@@ -583,6 +583,11 @@
     <Replace Tag="LOC_OLDONES_SANITY_CRISIS" Language="en_US"><Text>City Sanity Crisis</Text></Replace>
     <Replace Tag="LOC_OLDONES_SANITY_QUARANTINE" Language="en_US"><Text>Quarantine &amp; Burn Tomes</Text></Replace>
     <Replace Tag="LOC_OLDONES_SANITY_STUDY" Language="en_US"><Text>Study the Visions</Text></Replace>
+    <Replace Tag="LOC_OLDONES_CONJ_ACCEL" Language="en_US"><Text>Accelerate the Awakening</Text></Replace>
+    <Replace Tag="LOC_OLDONES_CONJ_VEIL" Language="en_US"><Text>Deepen the Veil</Text></Replace>
+    <Replace Tag="LOC_OLDONES_EXP_CHART" Language="en_US"><Text>Chart the Abyssal Trench</Text></Replace>
+    <Replace Tag="LOC_OLDONES_EXP_DISRUPT" Language="en_US"><Text>Disrupt the Ley-Lines</Text></Replace>
+    <Replace Tag="LOC_OLDONES_ASTRAL_LABEL" Language="en_US"><Text>Sunken Star-Chart</Text></Replace>
   </LocalizedText>
 
 </GameData>

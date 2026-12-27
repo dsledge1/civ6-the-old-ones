@@ -134,7 +134,7 @@ const LUA_HARNESS = [
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OldOnes_StudyTome=MakeEvent(), OldOnes_ResolveCityEvent=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OldOnes_StudyTome=MakeEvent(), OldOnes_ResolveCityEvent=MakeEvent(), OldOnes_TriggerConjunction=MakeEvent(), OldOnes_LaunchExpedition=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -264,14 +264,32 @@ for (let i = 0; i < count; i++) {
       }
       if (cohortIdx !== 3) {
         for (const pid of [1, 2, 3]) {
-          const pending = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '") or 0)'));
-          if (pending !== 0) {
+          const pendingRaw = String(evalLua(VMA, 'local v = Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '"); if v == nil then return "nil" end; return tostring(v)'));
+          const pending = (pendingRaw === 'nil' || pendingRaw === '') ? -1 : Number(pendingRaw);
+          if (pending >= 0) {
             const choice = (t % 2 === 0) ? 'STUDY' : 'QUARANTINE';
-            const sOp = '__ENV.fire("OldOnes_ResolveCityEvent", ' + pid + ', { Choice="' + choice + '" }); return ""';
+            const sOp = '__ENV.fire("OldOnes_ResolveCityEvent", ' + pid + ', { Choice="' + choice + '", CityID=' + pending + ' }); return ""';
             evalLua(VMA, sOp); if (checkPair) evalLua(VMB, sOp);
-            const afterS = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '") or 0)'));
-            if (afterS === 0) stats.sanityResolves = (stats.sanityResolves || 0) + 1;
+            const afterRaw = String(evalLua(VMA, 'local v = Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '"); if v == nil then return "nil" end; return tostring(v)'));
+            const afterS = (afterRaw === 'nil' || afterRaw === '') ? -1 : Number(afterRaw);
+            if (afterS === -1) stats.sanityResolves = (stats.sanityResolves || 0) + 1;
           }
+        }
+      }
+      if (cohortIdx !== 3) {
+        const beforeC = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_CONJ_LAST_CYCLE") or 0)'));
+        const cChoice = (t % 2 === 0) ? 2 : 1;
+        const cOp = '__ENV.fire("OldOnes_TriggerConjunction", 0, { Choice=' + cChoice + ' }); return ""';
+        evalLua(VMA, cOp); if (checkPair) evalLua(VMB, cOp);
+        const afterC = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_CONJ_LAST_CYCLE") or 0)'));
+        if (afterC > beforeC) stats.conjunctions = (stats.conjunctions || 0) + 1;
+        for (const pid of [1, 2, 3]) {
+          const beforeE = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_EXP_TOTAL") or 0)'));
+          const eChoice = (t % 3 === 0) ? 2 : 1;
+          const eOp = '__ENV.fire("OldOnes_LaunchExpedition", ' + pid + ', { Choice=' + eChoice + ' }); return ""';
+          evalLua(VMA, eOp); if (checkPair) evalLua(VMB, eOp);
+          const afterE = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_EXP_TOTAL") or 0)'));
+          if (afterE > beforeE) stats.expeditions = (stats.expeditions || 0) + (afterE - beforeE);
         }
       }
       if (cohortIdx !== 3 && (t % 6) === 0) {
@@ -379,6 +397,8 @@ def main():
             "priestUnlocks": sum(r.get("priestUnlocks", 0) for r in results),
             "tomeStudies": sum(r.get("tomeStudies", 0) for r in results),
             "sanityResolves": sum(r.get("sanityResolves", 0) for r in results),
+            "conjunctions": sum(r.get("conjunctions", 0) for r in results),
+            "expeditions": sum(r.get("expeditions", 0) for r in results),
             "avgDread": round(sum(r["dreadSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "avgExposure": round(sum(r["exposureSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "winsByPath": {},
@@ -390,7 +410,7 @@ def main():
 
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
         md = [
-            "# The Old Ones v0.13.1 — 1,000-Game organic Balance & Desync Soak Report",
+            "# The Old Ones v0.14.0 — 1,000-Game organic Balance & Desync Soak Report",
             "",
             f"- **Total campaigns simulated:** {agg['campaigns']} (real Lua scripts via Fengari, {elapsed:.1f}s)",
             f"- **Paired 2-VM lockstep MP desync checks:** {agg['pairedChecked']} campaigns -> **{agg['desyncs']} desyncs**",
@@ -416,7 +436,7 @@ def main():
             f"- **Cthulhu victories (Ritual/Cabal/Dreaming/Sunken Age/Conquest):** {agg['cthulhuWins']}",
             f"- **High Priest promotions unlocked via script op:** {agg.get('priestUnlocks', 0)}",
             f"- **Forbidden Tomes studied via script op:** {agg.get('tomeStudies', 0)}",
-            f"- **City Sanity Crises resolved via script op:** {agg.get('sanityResolves', 0)}",
+            f"- **City Sanity Crises resolved via script op:** {agg.get('sanityResolves', 0)}\n- **Great Conjunction actions:** {agg.get('conjunctions', 0)}\n- **Abyssal Expeditions launched:** {agg.get('expeditions', 0)}",
             f"- **Mean final Dread / Exposure:** {agg['avgDread']} Dread / {agg['avgExposure']}% Exposure",
             "",
             "## Cohorts (250 campaigns each)",

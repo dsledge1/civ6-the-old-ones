@@ -603,8 +603,99 @@ local function Refresh()
         local localID = Game.GetLocalPlayer()
         local rawPending = Game.GetProperty("OO_SANITY_CRISIS_CITY_" .. tostring(localID))
         local pending = tonumber(rawPending)
-        local showCrisis = (not show) and pending ~= nil and pending >= 0 and not banishedNow
+        local ooID = FindOldOnesID()
+        local mate = false
+        if ooID ~= nil and ooID >= 0 and localID ~= nil and localID >= 0 and Players[ooID] ~= nil and Players[localID] ~= nil then
+            local okT, same = pcall(function() return Players[localID]:GetTeam() == Players[ooID]:GetTeam() end)
+            mate = okT and same
+        end
+        local showCrisis = (not show) and (not mate) and pending ~= nil and pending >= 0 and not banishedNow
         Controls.SanityCrisisBox:SetHide(not showCrisis)
+    end
+
+    if Controls.AstralLabel or Controls.ConjunctionAccelButton then
+        local turn = Game.GetCurrentGameTurn()
+        local period = 12
+        local speedPct = 100
+        if GameInfo ~= nil and GameInfo.GameSpeeds ~= nil and GameConfiguration ~= nil and GameConfiguration.GetGameSpeedType ~= nil then
+            local row = GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()]
+            if row ~= nil and row.CostMultiplier ~= nil then speedPct = row.CostMultiplier end
+        end
+        period = math.max(4, math.floor(12 * speedPct / 100 + 0.5))
+        local idx = math.floor((math.max(1, turn) - 1) / period) % 6 + 1
+        local cycle = math.floor((math.max(1, turn) - 1) / (period * 6)) + 1
+        local left = period - ((math.max(1, turn) - 1) % period)
+        local names = { "The Drowned Crown", "The Hollow Eye", "The Sunken Maw", "The Shattered Lantern", "The Pale Eclipse", "The Great Conjunction" }
+        local effects = {
+            "+25% Whisper generation",
+            "+25% Madness from Weave the Dream and Forbidden Tomes",
+            "-20% Whisper cost on Emergence Sites, Abyssal Rifts, and the Summoning Ritual",
+            "Defenders: +50% Coalition Resolve from Sanity Crises and Expeditions, -25% Expedition Gold",
+            "+1 Dread per turn",
+            "The Stars Are Right",
+        }
+        local omen = tonumber(Game.GetProperty("OO_OMEN_MAX_TIER") or 0) or 0
+        if omen < 1 then omen = 1 end
+        local visible = show or omen >= 1
+        if Controls.AstralLabel then
+            Controls.AstralLabel:SetHide(not visible or banishedNow)
+            if visible then
+                Controls.AstralLabel:SetText(names[idx] .. " — " .. effects[idx] .. " (" .. tostring(left) .. " turns)")
+            end
+        end
+        local used = tonumber(Game.GetProperty("OO_CONJ_LAST_CYCLE") or 0) or 0
+        local canConj = show and idx == 6 and used ~= cycle and not banishedNow
+        if Controls.ConjunctionAccelButton then
+            Controls.ConjunctionAccelButton:SetHide(not (canConj and not awakened))
+        end
+        if Controls.ConjunctionVeilButton then
+            Controls.ConjunctionVeilButton:SetHide(not canConj)
+        end
+    end
+    if Controls.ExpeditionChartButton or Controls.ExpeditionStatusLabel then
+        local localID = Game.GetLocalPlayer()
+        local ooID = FindOldOnesID()
+        local mate = false
+        if ooID ~= nil and ooID >= 0 and localID ~= nil and Players[ooID] ~= nil and Players[localID] ~= nil then
+            local okT, same = pcall(function() return Players[localID]:GetTeam() == Players[ooID]:GetTeam() end)
+            mate = okT and same
+        end
+        local omen = tonumber(Game.GetProperty("OO_OMEN_MAX_TIER") or 0) or 0
+        if omen < 1 then omen = 1 end
+        local clues = tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0
+        local eligible = (not show) and (not mate) and (omen >= 2 or clues >= 2) and not banishedNow
+        local turn = Game.GetCurrentGameTurn()
+        local cd = tonumber(Game.GetProperty("OO_EXP_CD_" .. tostring(localID)) or 0) or 0
+        local cooling = turn < cd
+        local period = 12
+        if GameInfo ~= nil and GameInfo.GameSpeeds ~= nil and GameConfiguration ~= nil and GameConfiguration.GetGameSpeedType ~= nil then
+            local row = GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()]
+            if row ~= nil and row.CostMultiplier ~= nil then period = math.max(4, math.floor(12 * row.CostMultiplier / 100 + 0.5)) end
+        end
+        local idx = math.floor((math.max(1, turn) - 1) / period) % 6 + 1
+        local lantern = idx == 4
+        local chartCost = lantern and 112 or 150
+        local disruptCost = lantern and 150 or 200
+        if Controls.ExpeditionStatusLabel then
+            Controls.ExpeditionStatusLabel:SetHide(not eligible)
+            if eligible then
+                local msg = "Abyssal Expeditions"
+                if cooling then msg = msg .. ": cooldown " .. tostring(cd - turn) .. " turns" end
+                if lantern then msg = msg .. " (Shattered Lantern discount)" end
+                Controls.ExpeditionStatusLabel:SetText(msg)
+            end
+        end
+        if Controls.ExpeditionChartButton then
+            Controls.ExpeditionChartButton:SetHide(not eligible)
+            Controls.ExpeditionChartButton:SetText("Chart the Abyssal Trench (" .. tostring(chartCost) .. " Gold)")
+            if Controls.ExpeditionChartButton.SetDisabled ~= nil then Controls.ExpeditionChartButton:SetDisabled(cooling) end
+        end
+        local disruptOk = eligible and (omen >= 3 or awakened)
+        if Controls.ExpeditionDisruptButton then
+            Controls.ExpeditionDisruptButton:SetHide(not disruptOk)
+            Controls.ExpeditionDisruptButton:SetText("Disrupt the Ley-Lines (" .. tostring(disruptCost) .. " Gold)")
+            if Controls.ExpeditionDisruptButton.SetDisabled ~= nil then Controls.ExpeditionDisruptButton:SetDisabled(cooling) end
+        end
     end
     if Controls.ProphecyLabel then
         local stage = tonumber(Game.GetProperty("OO_PROPHECY_STAGE") or 0) or 0
@@ -626,7 +717,20 @@ local function Refresh()
                 [4] = { "Dread Sovereign", "Maddening Fog", "Eldritch Boon — Omen Tier IV" },
             }
             if Controls.BoonTitle then Controls.BoonTitle:SetText(labels[pendingBoon][3]) end
-            if Controls.BoonAButton then Controls.BoonAButton:SetText(labels[pendingBoon][1]) end
+        
+    if Controls.ConjunctionAccelButton then Controls.ConjunctionAccelButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_TriggerConjunction", { { k = "Choice", v = 1 } })
+    end) end
+    if Controls.ConjunctionVeilButton then Controls.ConjunctionVeilButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_TriggerConjunction", { { k = "Choice", v = 2 } })
+    end) end
+    if Controls.ExpeditionChartButton then Controls.ExpeditionChartButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_LaunchExpedition", { { k = "Choice", v = 1 } })
+    end) end
+    if Controls.ExpeditionDisruptButton then Controls.ExpeditionDisruptButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_LaunchExpedition", { { k = "Choice", v = 2 } })
+    end) end
+    if Controls.BoonAButton then Controls.BoonAButton:SetText(labels[pendingBoon][1]) end
             if Controls.BoonBButton then Controls.BoonBButton:SetText(labels[pendingBoon][2]) end
         end
     end
@@ -950,10 +1054,14 @@ local function Initialize()
         SendScriptOp("OldOnes_StudyTome", { { k = "Stage", v = nextStage } })
     end) end
     if Controls.SanityQuarantineButton then Controls.SanityQuarantineButton:RegisterCallback(Mouse.eLClick, function()
-        SendScriptOp("OldOnes_ResolveCityEvent", { { k = "Choice", v = "QUARANTINE" } })
+        local rawCid = Game.GetProperty("OO_SANITY_CRISIS_CITY_" .. tostring(Game.GetLocalPlayer()))
+        local cid = (rawCid ~= nil) and tonumber(rawCid) or -1
+        SendScriptOp("OldOnes_ResolveCityEvent", { { k = "Choice", v = "QUARANTINE" }, { k = "CityID", v = cid } })
     end) end
     if Controls.SanityStudyButton then Controls.SanityStudyButton:RegisterCallback(Mouse.eLClick, function()
-        SendScriptOp("OldOnes_ResolveCityEvent", { { k = "Choice", v = "STUDY" } })
+        local rawCid = Game.GetProperty("OO_SANITY_CRISIS_CITY_" .. tostring(Game.GetLocalPlayer()))
+        local cid = (rawCid ~= nil) and tonumber(rawCid) or -1
+        SendScriptOp("OldOnes_ResolveCityEvent", { { k = "Choice", v = "STUDY" }, { k = "CityID", v = cid } })
     end) end
     if Controls.BoonAButton then Controls.BoonAButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(1) end) end
     if Controls.BoonBButton then Controls.BoonBButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(2) end) end

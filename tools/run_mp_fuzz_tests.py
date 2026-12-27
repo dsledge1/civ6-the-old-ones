@@ -102,8 +102,8 @@ const HARNESS_LUA = [
 '  end',
 '  local PlayersMock, PlayerConfigsMock = {}, {}',
 '  local function MakePlayer(id, isHuman, civType, leaderType)',
-'    local props, units, cities, met, wars = {}, {}, {}, {}, {}',
-'    local p = { _id=id, _human=isHuman, _props=props, _units=units, _cities=cities,',
+'    local props, units, cities, met, wars = {}, {}, {}, {}, {}\n    local gold = 2000',
+'    local p = { _id=id, _gold=gold, _human=isHuman, _props=props, _units=units, _cities=cities,',
 '      IsAlive=function() return true end, IsMajor=function() return true end, IsHuman=function(s) return s._human end, GetTeam=function(s) return s._id end, GetStartingPlot=function() return plots[2 * W + 2] end,',
 '      GetProperty=function(s, k) local v = s._props[k]; if v == nil then return end; return v end, SetProperty=function(s, k, v) s._props[k] = v end,',
 '      GetUnits=function(s) return { Members=function() return ipairs(s._units) end, GetCount=function() return #s._units end } end,',
@@ -112,7 +112,8 @@ const HARNESS_LUA = [
 '      GetDiplomacy=function() return { HasMet=function(_, o) return met[o] == true end, SetHasMet=function(_, o) met[o] = true end,',
 '        IsAtWarWith=function(_, o) return wars[o] == true end, DeclareWarOn=function(_, o) wars[o] = true end, NeverMakePeaceWith=function() end } end,',
 '      _wars=wars,',
-'      GetCulture=function() return { GetTouristsTo=function() return 0 end, GetStaycationers=function() return 100 end } end }',
+'      GetTreasury=function(s) return { GetGoldBalance=function() return s._gold end, ChangeGoldBalance=function(_, d) s._gold = s._gold + d end } end,',
+      'GetCulture=function() return { GetTouristsTo=function() return 0 end, GetStaycationers=function() return 100 end } end }',
 '    PlayersMock[id] = p',
 '    PlayerConfigsMock[id] = { GetCivilizationTypeName=function() return civType end, GetLeaderTypeName=function() return leaderType end }',
 '    return p',
@@ -131,7 +132,7 @@ const HARNESS_LUA = [
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OldOnes_StudyTome=MakeEvent(), OldOnes_ResolveCityEvent=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OldOnes_StudyTome=MakeEvent(), OldOnes_ResolveCityEvent=MakeEvent(), OldOnes_TriggerConjunction=MakeEvent(), OldOnes_LaunchExpedition=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -145,15 +146,15 @@ const HARNESS_LUA = [
 '  include = nil; OldOnes_Omens = nil; OldOnes_AIBoss = nil; OldOnes_Crises = nil; OldOnes_SecretCultist = nil; OldOnes_Endgame = nil; OldOnes_Gameplay = nil',
 '  if opts.snapshot ~= nil then',
 '    rng = opts.snapshot.rng; curTurn = opts.snapshot.turn',
-'    for k, v in pairs(opts.snapshot.gameProps) do gameProps[k] = v end',
+'    for k, v in pairs(opts.snapshot.gameProps) do if type(v) == "number" then v = math.floor(v) end; gameProps[k] = v end',
 '    for pid = 0, 3 do',
 '      local p = PlayersMock[pid]; local sp = opts.snapshot.players[pid + 1]',
 '      for _, u in ipairs(p._units) do local g = unitGrid[u._y * W + u._x]; for i = #g, 1, -1 do if g[i] == u then table.remove(g, i) end end end',
 '      for i = #p._units, 1, -1 do p._units[i] = nil end',
 '      for i = #p._cities, 1, -1 do p._cities[i] = nil end',
 '      for _, su in ipairs(sp.units) do local u = MakeUnit(pid, su.ut, math.floor(su.x), math.floor(su.y)); u._id = math.floor(su.id); table.insert(p._units, u) end',
-'      for _, sc in ipairs(sp.cities) do table.insert(p._cities, MakeCity(pid, math.floor(sc.id), math.floor(sc.x), math.floor(sc.y), false)) end',
-'      for k, v in pairs(sp.props) do p._props[k] = v end',
+'      for _, sc in ipairs(sp.cities) do table.insert(p._cities, MakeCity(pid, math.floor(sc.id), math.floor(sc.x), math.floor(sc.y), (sc.psy or 0) == 1)) end',
+'      for k, v in pairs(sp.props) do if type(v) == "number" then v = math.floor(v) end; p._props[k] = v end\n      if sp.gold ~= nil then p._gold = math.floor(sp.gold) end',
 '      for _, w in ipairs(sp.wars) do p._wars[w] = true end',
 '    end',
 '    for i = 0, W * H - 1 do plots[i]._water = opts.snapshot.tiles[i + 1].w == 1; plots[i]._terrain = opts.snapshot.tiles[i + 1].t end',
@@ -178,10 +179,10 @@ const HARNESS_LUA = [
 '      for pid = 0, 3 do',
 '        local p = PlayersMock[pid]; local pu, pc, pp, pw = {}, {}, {}, {}',
 '        for _, u in ipairs(p._units) do table.insert(pu, { id=u._id, ut=u._typeName, x=u._x, y=u._y }) end',
-'        for _, c in ipairs(p._cities) do table.insert(pc, { id=c._id, x=c._x, y=c._y }) end',
+'        for _, c in ipairs(p._cities) do table.insert(pc, { id=c._id, x=c._x, y=c._y, psy=(c._hasPsychic and 1 or 0) }) end',
 '        for k, v in pairs(p._props) do pp[k] = v end',
 '        for k, v in pairs(p._wars) do if v then table.insert(pw, k) end end',
-'        table.insert(pl, { units=pu, cities=pc, props=pp, wars=pw })',
+'        table.insert(pl, { units=pu, cities=pc, props=pp, wars=pw, gold=p._gold })',
 '      end',
 '      for i = 0, W * H - 1 do table.insert(tl, { w=plots[i]._water and 1 or 0, t=plots[i]._terrain }) end',
 '      return { rng=rng, turn=curTurn, nextUID=nextUID, gameProps=gp, ooProps=op, players=pl, tiles=tl }',
@@ -230,8 +231,8 @@ function extractSnapshot(L) {
     'local B = string.char(92); local function esc(str) return Q .. tostring(str):gsub(B, B..B):gsub(Q, B..Q) .. Q end',
     'local function tbl(t) local out = {}; for k, v in pairs(t) do local vs = (type(v)=="number") and tostring(v) or esc(v); table.insert(out, esc(k)..":"..vs) end; return "{"..table.concat(out, ",").."}" end',
     'local function us(list) local o = {}; for _, u in ipairs(list) do table.insert(o, "{"..esc("id")..":"..u.id..","..esc("ut")..":"..esc(u.ut)..","..esc("x")..":"..u.x..","..esc("y")..":"..u.y.."}") end; return "["..table.concat(o, ",").."]" end',
-    'local function cs(list) local o = {}; for _, c in ipairs(list) do table.insert(o, "{"..esc("id")..":"..c.id..","..esc("x")..":"..c.x..","..esc("y")..":"..c.y.."}") end; return "["..table.concat(o, ",").."]" end',
-    'local pls = {}; for _, p in ipairs(s.players) do local ws = {}; for _, w in ipairs(p.wars) do table.insert(ws, tostring(w)) end; table.insert(pls, "{"..esc("units")..":"..us(p.units)..","..esc("cities")..":"..cs(p.cities)..","..esc("props")..":"..tbl(p.props)..","..esc("wars")..":["..table.concat(ws, ",").."]}") end',
+    'local function cs(list) local o = {}; for _, c in ipairs(list) do table.insert(o, "{"..esc("id")..":"..c.id..","..esc("x")..":"..c.x..","..esc("y")..":"..c.y..","..esc("psy")..":"..(c.psy or 0).."}") end; return "["..table.concat(o, ",").."]" end',
+    'local pls = {}; for _, p in ipairs(s.players) do local ws = {}; for _, w in ipairs(p.wars) do table.insert(ws, tostring(w)) end; table.insert(pls, "{"..esc("units")..":"..us(p.units)..","..esc("cities")..":"..cs(p.cities)..","..esc("props")..":"..tbl(p.props)..","..esc("wars")..":["..table.concat(ws, ",").."],"..esc("gold")..":"..tostring(p.gold or 2000).."}") end',
     'local tls = {}; for _, t in ipairs(s.tiles) do table.insert(tls, "{"..esc("w")..":"..t.w..","..esc("t")..":"..t.t.."}") end',
     'return "{"..esc("rng")..":"..s.rng..","..esc("turn")..":"..s.turn..","..esc("nextUID")..":"..s.nextUID..","..esc("gameProps")..":"..tbl(s.gameProps)..","..esc("ooProps")..":"..tbl(s.ooProps)..","..esc("players")..":["..table.concat(pls, ",").."],"..esc("tiles")..":["..table.concat(tls, ",").."]}"'
   ].join('\n');
@@ -350,11 +351,22 @@ for (let c = 0; c < numCampaigns; c++) {
       callLua(vmA, tOp); callLua(vmB, tOp);
     }
     for (const pid of [1, 2, 3]) {
-      const pending = Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '") or 0)'));
-      if (pending !== 0) {
+      const pendingRaw = String(callLua(vmA, 'local v = Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '"); if v == nil then return "nil" end; return tostring(v)'));
+      const pending = (pendingRaw === 'nil' || pendingRaw === '') ? -1 : Number(pendingRaw);
+      if (pending >= 0) {
         const choice = (t % 2 === 0) ? 'STUDY' : 'QUARANTINE';
-        const sOp = '__ENV.fire("OldOnes_ResolveCityEvent", ' + pid + ', { Choice="' + choice + '" }); return ""';
+        const sOp = '__ENV.fire("OldOnes_ResolveCityEvent", ' + pid + ', { Choice="' + choice + '", CityID=' + pending + ' }); return ""';
         callLua(vmA, sOp); callLua(vmB, sOp);
+      }
+    }
+    {
+      const cChoice = (t % 2 === 0) ? 2 : 1;
+      const cOp = '__ENV.fire("OldOnes_TriggerConjunction", 0, { Choice=' + cChoice + ' }); return ""';
+      callLua(vmA, cOp); callLua(vmB, cOp);
+      for (const pid of [1, 2]) {
+        const eChoice = (t % 3 === 0) ? 2 : 1;
+        const eOp = '__ENV.fire("OldOnes_LaunchExpedition", ' + pid + ', { Choice=' + eChoice + ' }); return ""';
+        callLua(vmA, eOp); callLua(vmB, eOp);
       }
     }
     if (fRand(5) === 0) {

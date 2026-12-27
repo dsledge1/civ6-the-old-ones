@@ -1,11 +1,11 @@
-# The Old Ones (v0.13.0) — 1-Page Family Multiplayer Playbook
+# The Old Ones (v0.14.0) — 1-Page Family Multiplayer Playbook
 
 A quick, table-ready guide for a **3-4 player Steam multiplayer** session where **1 human plays Cthulhu** and the rest of the family plays normal civilizations trying to uncover and stop the Awakening.
 
 ---
 
 ## 1. Recommended Lobby Setup
-- **Mod:** The Old Ones (`v0.13.0`) enabled on every player's PC (verify `v0.13.0` in Additional Content).
+- **Mod:** The Old Ones (`v0.14.0`) enabled on every player's PC (verify `v0.14.0` in Additional Content).
 - **Ruleset:** Gathering Storm (Standard or Online speed).
 - **Game Setup Preset:**
   - **Old Ones Mode:** Enabled
@@ -48,7 +48,7 @@ A quick, table-ready guide for a **3-4 player Steam multiplayer** session where 
 
 ---
 
-## 4. What is new for the family trial (v0.13.0)
+## 4. What is new for the family trial (v0.14.0)
 
 ### Eldritch Boons
 Cthulhu is offered a choice of Eldritch Boons as omen progress rises. Each boon is a one-time preparation reward. Defenders do not pick boons.
@@ -83,7 +83,7 @@ After Awakening, `[Chronicle]` shows the raid-boss phase:
 
 ---
 
-## 5. Wave 12 additions (v0.13.0)
+## 5. Wave 12 additions (v0.14.0)
 
 ### Forbidden Tomes
 Cthulhu can study five Forbidden Tomes in order from the **Study** button on the Actions tab. Each volume costs Whispers and, after the first, Dread:
@@ -103,3 +103,24 @@ When a defender city reaches Madness 50, that defender sees a **City Sanity Cris
 - **Quarantine & Burn Tomes** costs 100 Gold, lowers that city's Madness by 25, and adds 10 Coalition Resolve.
 - **Study the Visions** is free, adds 5 Madness, adds 20 Coalition Resolve, and adds a Dossier clue.
 Only the owning defender can resolve it, and a cooldown follows.
+
+
+## 6. Wave 13 additions (v0.14.0)
+
+### Sunken Star-Chart
+The sky turns through six constellations, one every 12 turns on Standard speed (scaled by game speed, never shorter than 4 turns):
+
+1. **The Drowned Crown** — +25% Whisper generation.
+2. **The Hollow Eye** — +25% Madness from Weave the Dream and Forbidden Tomes.
+3. **The Sunken Maw** — Emergence Sites, Abyssal Rifts, and Ritual preparations cost 20% fewer Whispers.
+4. **The Shattered Lantern** — defenders gain 50% more Coalition Resolve from Sanity Crises and Expeditions, and Abyssal Expeditions cost 25% less Gold.
+5. **The Pale Eclipse** — +1 Dread each turn.
+6. **The Great Conjunction** — the Stars Are Right. Once per conjunction, Cthulhu can **Accelerate the Awakening** (before Awakening only: 10 turns sooner, +15 Dread) or **Deepen the Veil** (+100 Whispers, -15 Coalition Resolve, +15 Madness in the most troubled rival city).
+
+Cthulhu always sees the current constellation. Defenders see it once the omens have begun. A shift is written once in the Chronicle.
+
+### Defender Abyssal Expeditions
+From Omen Tier II, or with 2 Dossier clues, a defender who is not on the Old Ones team can launch an expedition. Each defender then waits 15 turns.
+
+- **Chart the Abyssal Trench** costs 150 Gold (112 during the Shattered Lantern). It records the bearing and distance to the nearest prepared emergence site, or to sunken R'lyeh, and adds 15 Coalition Resolve (22 during the Shattered Lantern) when the Coalition can gain Resolve.
+- **Disrupt the Ley-Lines** needs Omen Tier III or the Awakening. It costs 200 Gold (150 during the Shattered Lantern) and drains 40 Whispers. Before the Awakening it delays it by 3 turns, up to 12 turns across the whole game. After the Awakening it adds 25 Coalition Resolve (37 during the Shattered Lantern).

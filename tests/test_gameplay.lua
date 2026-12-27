@@ -3265,6 +3265,159 @@ do
         prev[1], prev[2], prev[3], prev[4], prev[5], prev[6], prev[7], prev[8]
 end
 
+
+-- =====================================================================================
+-- SUITE 34: Wave 13 v0.14.0 Star-Chart, Expeditions, and v0.13.1 P3s
+-- =====================================================================================
+do
+    TLog("--- SUITE 34: Wave 13 v0.14.0 Sunken Star-Chart and Abyssal Expeditions ---")
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    AssertEq(OldOnes_Gameplay.W9.AstralPeriod(), 12, "Astral: standard period is 12")
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(1), 1, "Astral: turn 1 is Drowned Crown")
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(12), 1, "Astral: turn 12 still Drowned Crown")
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(13), 2, "Astral: turn 13 is Hollow Eye")
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(61), 6, "Astral: turn 61 is Great Conjunction")
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(73), 1, "Astral: turn 73 wraps to Drowned Crown")
+    AssertEq(OldOnes_Gameplay.W9.AstralCycle(1), 1, "Astral: first cycle")
+    AssertEq(OldOnes_Gameplay.W9.AstralCycle(73), 2, "Astral: second cycle starts at turn 73")
+
+    -- P3-2 city-bound choice
+    local envR = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_MAD_1_1", 60)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), 1, "P3-2: crisis pending in city 1")
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY", 2), false, "P3-2: mismatched CityID is rejected")
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), 1, "P3-2: mismatch leaves the crisis pending")
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY", 1), true, "P3-2: matching CityID resolves")
+    Game.SetProperty("OO_SANITY_CD_1", 0)
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 1)
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "P3-2: nil CityID stays backwards compatible")
+
+    -- P3-4 silent no-op debit
+    local envD = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_MAD_1_1", 60)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    local origTreasury = Players[1].GetTreasury
+    Players[1].GetTreasury = function()
+        local tr = origTreasury()
+        tr.ChangeGoldBalance = function() end
+        return tr
+    end
+    local goldBefore = origTreasury():GetGoldBalance()
+    AssertEq(OldOnes_Gameplay.W9.TryDebitGold(1, 100), false, "P3-4: silent no-op debit returns false")
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "QUARANTINE"), false, "P3-4: Quarantine aborts on a silent no-op debit")
+    AssertEq(origTreasury():GetGoldBalance(), goldBefore, "P3-4: no-op debit leaves Gold unchanged")
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), 1, "P3-4: no-op debit leaves the crisis pending")
+    Players[1].GetTreasury = origTreasury
+    AssertEq(OldOnes_Gameplay.W9.TryDebitGold(1, 100), true, "P3-4: a real debit succeeds")
+
+    -- Conjunction guards
+    local envC = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 2), false, "Conjunction: rejected outside Great Conjunction")
+    envC.stepTurn(61)
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(), 6, "Conjunction: turn 61 is Great Conjunction")
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(1, 2), false, "Conjunction: defender cannot trigger")
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 3), false, "Conjunction: invalid choice rejected")
+    local w0 = Players[0]:GetProperty("OO_WHISPERS") or 0
+    Game.SetProperty("OO_COALITION_RESOLVE", 20)
+    Game.SetProperty("OO_MAD_1_1", 10)
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 2), true, "Conjunction: Deepen the Veil succeeds")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), w0 + 100, "Conjunction: Deepen the Veil grants 100 Whispers")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, 5, "Conjunction: Deepen the Veil reduces Resolve by 15")
+    AssertEq(tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0, 25, "Conjunction: Deepen the Veil adds 15 Madness to the highest rival city")
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 2), false, "Conjunction: once per cycle")
+
+    local envA = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envA.stepTurn(61)
+    local beforeAw = OldOnes_Gameplay.GetAwakenTurn()
+    local d0 = Players[0]:GetProperty("OO_DREAD") or 0
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 1), true, "Conjunction: Accelerate succeeds before Awakening")
+    AssertEq(OldOnes_Gameplay.GetAwakenTurn(), beforeAw - 10, "Conjunction: Accelerate reduces the Awakening turn by 10")
+    Assert((Players[0]:GetProperty("OO_DREAD") or 0) >= d0 + 15, "Conjunction: Accelerate grants 15 Dread")
+
+    local envAw = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envAw.stepTurn(61)
+    OldOnes_Gameplay.DoAwaken("suite 34")
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 1), false, "Conjunction: Accelerate rejected after Awakening")
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 2), true, "Conjunction: Deepen the Veil still allowed after Awakening")
+
+    -- Expeditions
+    local envE = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envE.stepTurn(2)
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(1, 1), false, "Expedition: locked before Omen Tier 2 and 2 clues")
+    Game.SetProperty("OO_OMEN_MAX_TIER", 2)
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(0, 1), false, "Expedition: Old Ones cannot launch")
+    Players[2]._team = Players[0]:GetTeam()
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(2, 1), false, "Expedition: Old Ones teammate cannot launch")
+    local g0 = Players[1]:GetTreasury():GetGoldBalance()
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(1, 1), true, "Expedition: chart succeeds at Omen Tier 2")
+    AssertEq(Players[1]:GetTreasury():GetGoldBalance(), g0 - 150, "Expedition: chart costs 150 Gold")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, 0, "Expedition: chart grants no Resolve before Coalition is available")
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(1, 1), false, "Expedition: cooldown blocks a second launch")
+    Assert((tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0) >= 1, "Expedition: chart adds a Dossier clue")
+
+    local envN = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_OMEN_MAX_TIER", 2)
+    local origT = Players[1].GetTreasury
+    Players[1].GetTreasury = function()
+        local tr = origT()
+        tr.ChangeGoldBalance = function() end
+        return tr
+    end
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(1, 1), false, "Expedition: silent no-op debit aborts chart")
+    AssertEq(tonumber(Game.GetProperty("OO_EXP_TOTAL") or 0) or 0, 0, "Expedition: failed debit does not count")
+    Players[1].GetTreasury = origT
+
+    local envX = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_OMEN_MAX_TIER", 3)
+    Players[0]:SetProperty("OO_WHISPERS", 80)
+    local aw0 = OldOnes_Gameplay.GetAwakenTurn()
+    for n = 1, 5 do
+        Game.SetProperty("OO_EXP_CD_1", 0)
+        AssertEq(OldOnes_Gameplay.LaunchExpedition(1, 2), true, "Expedition: disrupt " .. n)
+    end
+    AssertEq(tonumber(Game.GetProperty("OO_EXP_DELAY_TOTAL") or 0) or 0, 12, "Expedition: delay caps at +12")
+    AssertEq(OldOnes_Gameplay.GetAwakenTurn(), aw0 + 12, "Expedition: Awakening delayed by 12 total")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 0, "Expedition: disrupt drains Whispers and clamps at 0")
+
+    local envL = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envL.stepTurn(37)
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(), 4, "Lantern: turn 37 is Shattered Lantern")
+    Game.SetProperty("OO_OMEN_MAX_TIER", 2)
+    AssertEq(OldOnes_Gameplay.W9.ExpeditionCost(1), 112, "Lantern: chart cost is 112")
+    AssertEq(OldOnes_Gameplay.W9.ExpeditionCost(2), 150, "Lantern: disrupt cost is 150")
+    OldOnes_Gameplay.DoAwaken("suite 34 lantern")
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    Game.SetProperty("OO_COALITION_RESOLVE", 0)
+    local gl = Players[1]:GetTreasury():GetGoldBalance()
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(1, 1), true, "Lantern: chart succeeds")
+    AssertEq(Players[1]:GetTreasury():GetGoldBalance(), gl - 112, "Lantern: chart spends 112 Gold")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, 22, "Lantern: chart grants 22 Resolve")
+
+    local envH = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local h0 = OldOnes_Gameplay.ComputeStateHash()
+    Game.SetProperty("OO_EXP_TOTAL", 3)
+    local h1 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h0 ~= h1, "Hash: includes expedition total")
+    Game.SetProperty("OO_CONJ_LAST_CYCLE", 2)
+    local h2 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h1 ~= h2, "Hash: includes conjunction cycle")
+    Game.SetProperty("OO_AWAKEN_PULL", 10)
+    local h3 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h2 ~= h3, "Hash: includes awakening pull")
+    AssertEq(OldOnes_Gameplay.ComputeStateHash(), h3, "Hash: deterministic on repeat")
+
+    -- chronicle shift once
+    local envS = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.W9.TickAstral(1)
+    local rec0 = tonumber(Game.GetProperty("OO_RECAP_COUNT") or 0) or 0
+    OldOnes_Gameplay.W9.TickAstral(13)
+    local rec1 = tonumber(Game.GetProperty("OO_RECAP_COUNT") or 0) or 0
+    AssertEq(rec1, rec0 + 1, "Astral: constellation shift writes one Chronicle entry")
+    OldOnes_Gameplay.W9.TickAstral(13)
+    AssertEq(tonumber(Game.GetProperty("OO_RECAP_COUNT") or 0) or 0, rec1, "Astral: reload does not duplicate the shift")
+end
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
 -- =====================================================================================

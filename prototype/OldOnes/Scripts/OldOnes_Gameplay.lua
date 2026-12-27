@@ -186,7 +186,11 @@ end
 local function GetAwakenTurn()
     local v = CfgNumber("OLDONES_AWAKEN_TURN", DEFAULT_AWAKEN_TURN)
     if v <= 0 then v = DEFAULT_AWAKEN_TURN end
-    return ScaleTurns(v)
+    local base = ScaleTurns(v)
+    if W9 ~= nil and W9.GetAwakenTurnAdjustedBase ~= nil then
+        return W9.GetAwakenTurnAdjustedBase(base)
+    end
+    return base
 end
 
 local function IsAwakened() return (Game.GetProperty(P_AWAKENED) or 0) == 1 end
@@ -927,7 +931,11 @@ local function GrantWhispers(turn)
     local n = ScaleTurns(g_Pack.WhisperEveryNTurns)
     if n <= 0 or (turn % n) ~= 0 then return end
     local pPlayer = Players[g_OldOnesID]
-    pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + g_Pack.WhispersPerStep)
+    local gain = g_Pack.WhispersPerStep
+    if gain > 0 and W9 ~= nil and W9.CrownWhisperBonus ~= nil then
+        gain = gain + W9.CrownWhisperBonus(gain)
+    end
+    pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + gain)
 end
 
 local function SiteCap() return math.max(3, CountLivingMajors()) end
@@ -937,6 +945,7 @@ local function ApplyDreamWeaveToCity(owner, city, baseAmount)
     local bonus = CityHasPsychicDistrict(city) and (g_Pack.DreamingDistrictBonus or 15) or 0
     local rank = (OldOnes_Crises ~= nil) and OldOnes_Crises.GetCurrentCultistRank() or { madnessBonusPct = 0, exposureExtra = 0 }
     local scaled = math.floor((baseAmount + bonus) * (100 + (rank.madnessBonusPct or 0)) / 100)
+    if W9 ~= nil and W9.AstralIndex ~= nil and W9.AstralIndex() == 2 then scaled = math.floor(scaled * 125 / 100) end
     AddMadness(owner, city:GetID(), scaled, "dream-weave")
     if OldOnes_Crises ~= nil then
         OldOnes_Crises.AwardCultistXP(15, "dream-weave")
@@ -949,7 +958,9 @@ local function ApplyDreamWeaveToCity(owner, city, baseAmount)
         if p ~= nil then
             for _, otherCity in p:GetCities():Members() do
                 if otherCity:GetID() ~= city:GetID() then
-                    AddMadness(owner, otherCity:GetID(), splash, "dream-weave resonance")
+                    local splashAmt = splash
+                    if W9 ~= nil and W9.AstralIndex ~= nil and W9.AstralIndex() == 2 then splashAmt = math.floor(splashAmt * 125 / 100) end
+                    AddMadness(owner, otherCity:GetID(), splashAmt, "dream-weave resonance")
                 end
             end
         end
@@ -993,7 +1004,9 @@ local function ApplyPrep(playerID, optionType, x, y)
     if row == nil or row.LorePackType ~= g_Pack.LorePackType then return false end
     local pPlayer = Players[playerID]
     local pts = PNum(pPlayer, P_WHISPERS)
-    if pts < row.Cost then SetActionFeedback(false, "Need " .. tostring(row.Cost) .. " Whispers (have " .. tostring(pts) .. ")."); return false end
+    local prepCost = row.Cost
+    if W9 ~= nil and W9.PrepWhisperCost ~= nil then prepCost = W9.PrepWhisperCost(row) end
+    if pts < prepCost then SetActionFeedback(false, "Need " .. tostring(prepCost) .. " Whispers (have " .. tostring(pts) .. ")."); return false end
     local usesKey = P_USES .. row.PrepOptionType
     local uses = PNum(pPlayer, usesKey)
     local maxUses = row.MaxUses
@@ -1099,7 +1112,7 @@ local function ApplyPrep(playerID, optionType, x, y)
     end
 
     if applied then
-        pPlayer:SetProperty(P_WHISPERS, pts - row.Cost)
+        pPlayer:SetProperty(P_WHISPERS, pts - prepCost)
         pPlayer:SetProperty(usesKey, uses + 1)
         Game.SetProperty("OO_PAID_PREPS", GNum("OO_PAID_PREPS") + 1)
         PublishNetworkSummary()
@@ -1162,7 +1175,9 @@ local function ApplyBossWaterOp(optionType, plot)
     if row == nil or row.LorePackType ~= g_Pack.LorePackType or plot == nil then return false end
     local pPlayer = Players[g_OldOnesID]
     local pts = PNum(pPlayer, P_WHISPERS)
-    if pts < row.Cost then return false end
+    local prepCost = row.Cost
+    if W9 ~= nil and W9.PrepWhisperCost ~= nil then prepCost = W9.PrepWhisperCost(row) end
+    if pts < prepCost then return false end
     local applied = false
     if row.Kind == "OPEN_RIFT" and #SplitRifts() < RiftCap() and IsWinPathEnabled("WIN_SUNKEN_AGE") then
         applied = AddRift(plot:GetIndex())
@@ -1171,7 +1186,7 @@ local function ApplyBossWaterOp(optionType, plot)
         applied = AddSite(plot:GetIndex())
     end
     if applied then
-        pPlayer:SetProperty(P_WHISPERS, pts - row.Cost)
+        pPlayer:SetProperty(P_WHISPERS, pts - prepCost)
         pPlayer:SetProperty(P_USES .. row.PrepOptionType, PNum(pPlayer, P_USES .. row.PrepOptionType) + 1)
         Game.SetProperty("OO_PAID_PREPS", GNum("OO_PAID_PREPS") + 1)
     end
@@ -2572,7 +2587,8 @@ local function TickWorldReactions(turn)
     if infCities >= 2 and GNum("OO_REACT_DONE_CULTIST_SCHISM") == 0 then
         if AppendWorldReaction(turn, "CULTIST_SCHISM", "Cultist Schism: Zealous cells surge Dread (+10) & Whispers (+1).") then
             AddDread(10, "world reaction: cultist schism")
-            pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 1)
+            local tomeGain = 1 + W9.CrownWhisperBonus(1)
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + tomeGain)
         end
     end
     if exposure >= 55 and GNum("OO_REACT_DONE_INQUISITION") == 0 then
@@ -2908,6 +2924,7 @@ local function ComputeStateHash()
         "TSTAR=" .. I(GNum("OO_TOME_STAR_DONE")),
         "TRIT=" .. I(GNum("OO_TOME_RITUAL_BONUS")),
         "SAN=" .. W9.SanityHash(),
+        "AST=" .. W9.AstralHash(),
         "ROPN=" .. I(GNum("OO_RIFTS_OPENED")),
     }, "|")
 end
@@ -3209,7 +3226,7 @@ end
 function W9.StatHash()
     local parts = {}
     for i = 0, MAX_PLAYER_SLOTS - 1 do
-        parts[#parts + 1] = tostring(GNum("OO_STAT_INV_" .. i)) .. "/" .. tostring(GNum("OO_STAT_SEAL_" .. i)) .. "/" .. tostring(GNum("OO_STAT_CLEANSE_" .. i)) .. "/" .. tostring(GNum("OO_STAT_CHANNEL_" .. i))
+        parts[#parts + 1] = I(GNum("OO_STAT_INV_" .. i)) .. "/" .. I(GNum("OO_STAT_SEAL_" .. i)) .. "/" .. I(GNum("OO_STAT_CLEANSE_" .. i)) .. "/" .. I(GNum("OO_STAT_CHANNEL_" .. i))
     end
     return table.concat(parts, ",")
 end
@@ -3625,7 +3642,9 @@ function W9.TickTomes(turn)
             if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
                 for _, city in p:GetCities():Members() do
                     if GetInfluence(i, city:GetID()) > 0 then
-                        AddMadness(i, city:GetID(), 2, "De Vermis Mysteriis")
+                        local tomeMad = 2
+                        if W9.AstralIndex() == 2 then tomeMad = math.floor(tomeMad * 125 / 100) end
+                        AddMadness(i, city:GetID(), tomeMad, "De Vermis Mysteriis")
                     end
                 end
             end
@@ -3660,7 +3679,7 @@ function W9.TickSanityCrises()
     end
 end
 
-function W9.ResolveCityEvent(playerID, choice)
+function W9.ResolveCityEvent(playerID, choice, cityIDWanted)
     if g_OldOnesID < 0 or playerID == nil or W9.IsOldOnesTeam(playerID) then return false end
     if IsBanished() then return false end
     local p = Players[playerID]
@@ -3668,6 +3687,7 @@ function W9.ResolveCityEvent(playerID, choice)
     local pendingKey = "OO_SANITY_CRISIS_CITY_" .. tostring(playerID)
     local cityID = W9.PendingCrisisCity(playerID)
     if cityID == nil then return false end
+    if cityIDWanted ~= nil and tonumber(cityIDWanted) ~= cityID then return false end
     local owned, city = W9.OwnsCity(playerID, cityID)
     if not owned then
         Game.SetProperty(pendingKey, -1)
@@ -3675,19 +3695,14 @@ function W9.ResolveCityEvent(playerID, choice)
     end
     local turn = Game.GetCurrentGameTurn()
     if choice == "QUARANTINE" then
-        local gold = 0
-        local okG, bal = pcall(function() return p:GetTreasury():GetGoldBalance() end)
-        if okG and type(bal) == "number" then gold = bal end
-        if gold < 100 then return false end
-        local okDebit = pcall(function() p:GetTreasury():ChangeGoldBalance(-100) end)
-        if not okDebit then return false end
+        if not W9.TryDebitGold(playerID, 100) then return false end
         AddMadness(playerID, cityID, -25, "Quarantine and Burn Tomes")
-        AddCoalitionResolve(10, "Quarantine and Burn Tomes", playerID)
+        AddCoalitionResolve(W9.LanternResolve(10), "Quarantine and Burn Tomes", playerID)
     elseif choice == "STUDY" then
         local cur = GetMadness(playerID, cityID)
         local add = math.min(5, math.max(0, 100 - cur))
         if add > 0 then AddMadness(playerID, cityID, add, "Study the Visions") end
-        AddCoalitionResolve(20, "Study the Visions", playerID)
+        AddCoalitionResolve(W9.LanternResolve(20), "Study the Visions", playerID)
         local plot = Map.GetPlot(city:GetX(), city:GetY())
         W9.AppendClue("A defender studied forbidden visions in " .. SafeCityName(city) .. " (" .. W9.RegionLabel(plot) .. ", turn " .. I(turn) .. ").")
     else
@@ -3701,7 +3716,297 @@ end
 
 function W9.OnResolveCityEvent(playerID, params)
     if params == nil then return false end
-    return W9.ResolveCityEvent(playerID, params.Choice)
+    return W9.ResolveCityEvent(playerID, params.Choice, params.CityID)
+end
+
+
+-- Wave 13 (v0.14.0): Sunken Star-Chart and Abyssal Expeditions.
+W9.ASTRAL = {
+    { id = "DROWNED_CROWN", name = "The Drowned Crown", effect = "+25% Whisper generation" },
+    { id = "HOLLOW_EYE", name = "The Hollow Eye", effect = "+25% Madness from Weave the Dream and Forbidden Tomes" },
+    { id = "SUNKEN_MAW", name = "The Sunken Maw", effect = "-20% Whisper cost on Emergence Sites, Abyssal Rifts, and the Summoning Ritual" },
+    { id = "SHATTERED_LANTERN", name = "The Shattered Lantern", effect = "Defenders: +50% Coalition Resolve from Sanity Crises and Expeditions, -25% Expedition Gold" },
+    { id = "PALE_ECLIPSE", name = "The Pale Eclipse", effect = "+1 Dread per turn once Omen Tier is 1 or higher" },
+    { id = "GREAT_CONJUNCTION", name = "The Great Conjunction", effect = "The Stars Are Right: Cthulhu may act once this cycle" },
+}
+
+function W9.CrownWhisperBonus(gain)
+    if gain == nil or gain <= 0 or W9.AstralIndex() ~= 1 then return 0 end
+    local frac = GNum("OO_ASTRAL_WHISPER_FRAC") + gain * 25
+    local bonus = math.floor(frac / 100)
+    Game.SetProperty("OO_ASTRAL_WHISPER_FRAC", frac - bonus * 100)
+    return bonus
+end
+
+function W9.AstralPeriod()
+    return math.max(4, ScaleTurns(12))
+end
+
+function W9.AstralIndex(turn)
+    turn = tonumber(turn) or Game.GetCurrentGameTurn()
+    local period = W9.AstralPeriod()
+    return math.floor((math.max(1, turn) - 1) / period) % 6 + 1
+end
+
+function W9.AstralCycle(turn)
+    turn = tonumber(turn) or Game.GetCurrentGameTurn()
+    local period = W9.AstralPeriod()
+    return math.floor((math.max(1, turn) - 1) / (period * 6)) + 1
+end
+
+function W9.AstralTurnsLeft(turn)
+    turn = tonumber(turn) or Game.GetCurrentGameTurn()
+    local period = W9.AstralPeriod()
+    local pos = (math.max(1, turn) - 1) % period
+    return period - pos
+end
+
+function W9.OmenTier()
+    local t = GNum("OO_OMEN_MAX_TIER")
+    if t < 1 then t = 1 end
+    return t
+end
+
+function W9.IsLantern()
+    return W9.AstralIndex() == 4
+end
+
+function W9.LanternResolve(amount)
+    if W9.IsLantern() then return math.floor(amount * 150 / 100) end
+    return amount
+end
+
+function W9.PrepWhisperCost(row)
+    local cost = row.Cost or 0
+    if W9.AstralIndex() == 3 and (row.Kind == "MARK_SITE" or row.Kind == "OPEN_RIFT" or row.Kind == "RITUAL" or row.Path == "RITUAL") then
+        cost = math.max(1, math.floor(cost * 0.8))
+    end
+    return cost
+end
+
+function W9.GetAwakenTurnAdjustedBase(base)
+    local target = base - GNum("OO_AWAKEN_PULL") + GNum("OO_EXP_DELAY_TOTAL")
+    if target < 1 then target = 1 end
+    return target
+end
+
+function W9.TickAstral(turn)
+    if g_OldOnesID < 0 or IsBanished() then return end
+    local idx = W9.AstralIndex(turn)
+    local last = Game.GetProperty("OO_ASTRAL_LAST_ID")
+    if last == nil or tonumber(last) ~= idx then
+        Game.SetProperty("OO_ASTRAL_LAST_ID", idx)
+        if last ~= nil then
+            local c = W9.ASTRAL[idx]
+            AppendRecapEvent(turn, "ASTRAL", "The sky turns: " .. c.name .. ". " .. c.effect .. ".")
+        end
+    end
+    if idx == 5 and W9.OmenTier() >= 1 then
+        AddDread(1, "The Pale Eclipse")
+    end
+end
+
+function W9.TriggerConjunction(playerID, choice)
+    if g_OldOnesID < 0 or playerID ~= g_OldOnesID then return false end
+    if IsBanished() then return false end
+    choice = tonumber(choice)
+    if choice ~= 1 and choice ~= 2 then return false end
+    local turn = Game.GetCurrentGameTurn()
+    if W9.AstralIndex(turn) ~= 6 then return false end
+    local cycle = W9.AstralCycle(turn)
+    if GNum("OO_CONJ_LAST_CYCLE") == cycle then return false end
+    local pPlayer = Players[g_OldOnesID]
+    if pPlayer == nil then return false end
+    if choice == 1 then
+        if IsAwakened() then return false end
+        local effective = W9.GetAwakenTurnAdjustedBase(GetAwakenTurn())
+        local newTarget = math.max(turn + 1, effective - 10)
+        local pulled = effective - newTarget
+        if pulled < 0 then pulled = 0 end
+        Game.SetProperty("OO_AWAKEN_PULL", GNum("OO_AWAKEN_PULL") + pulled)
+        AddDread(15, "Accelerate the Awakening")
+        AppendRecapEvent(turn, "CONJUNCTION", "The Great Conjunction: the Awakening is pulled forward.")
+    else
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 100)
+        Game.SetProperty("OO_COALITION_RESOLVE", math.max(0, GNum("OO_COALITION_RESOLVE") - 15))
+        local bestOwner, bestCity, bestMad = nil, nil, -1
+        for i = 0, MAX_PLAYER_SLOTS - 1 do
+            local p = Players[i]
+            if not W9.IsOldOnesTeam(i) and p ~= nil and p:IsAlive() and p:IsMajor() then
+                local ids = {}
+                for _, city in p:GetCities():Members() do table.insert(ids, city:GetID()) end
+                table.sort(ids)
+                for n = 1, #ids do
+                    local mad = GetMadness(i, ids[n])
+                    if mad > bestMad then
+                        bestMad = mad
+                        bestOwner = i
+                        bestCity = ids[n]
+                    end
+                end
+            end
+        end
+        if bestOwner ~= nil then AddMadness(bestOwner, bestCity, 15, "Deepen the Veil") end
+        AppendRecapEvent(turn, "CONJUNCTION", "The Great Conjunction: the veil deepens over the dreaming cities.")
+    end
+    Game.SetProperty("OO_CONJ_LAST_CYCLE", cycle)
+    PublishNetworkSummary()
+    return true
+end
+
+function W9.OnTriggerConjunction(playerID, params)
+    if params == nil then return false end
+    return W9.TriggerConjunction(playerID, params.Choice)
+end
+
+function W9.TryDebitGold(playerID, cost)
+    cost = tonumber(cost) or 0
+    local p = Players[playerID]
+    if p == nil then return false end
+    local okHas, hasT = pcall(function() return p.GetTreasury end)
+    if not okHas or hasT == nil then return false end
+    local okT, treasury = pcall(function() return p:GetTreasury() end)
+    if not okT or treasury == nil then return false end
+    local okB, before = pcall(function() return treasury:GetGoldBalance() end)
+    if not okB or type(before) ~= "number" or before < cost then return false end
+    local okD = pcall(treasury.ChangeGoldBalance, treasury, -cost)
+    if not okD then return false end
+    local okA, after = pcall(function() return treasury:GetGoldBalance() end)
+    if not okA or type(after) ~= "number" then return false end
+    if after > before - cost then return false end
+    return true
+end
+
+function W9.ExpeditionCost(choice)
+    local base = (tonumber(choice) == 2) and 200 or 150
+    if W9.IsLantern() then return math.floor(base * 75 / 100) end
+    return base
+end
+
+function W9.CompassBearing(dx, dy)
+    if dx == 0 and dy == 0 then return "here" end
+    local ns = ""
+    local ew = ""
+    if dy > 0 then ns = "north" elseif dy < 0 then ns = "south" end
+    if dx > 0 then ew = "east" elseif dx < 0 then ew = "west" end
+    if ns ~= "" and ew ~= "" then
+        if math.abs(dx) * 2 < math.abs(dy) then return ns end
+        if math.abs(dy) * 2 < math.abs(dx) then return ew end
+        return ns .. ew
+    end
+    if ns ~= "" then return ns end
+    return ew
+end
+
+function W9.ExpeditionTarget(playerID)
+    local p = Players[playerID]
+    local origin = nil
+    if p ~= nil then
+        local cities = p:GetCities()
+        if cities ~= nil and cities.GetCapitalCity ~= nil then origin = cities:GetCapitalCity() end
+        if origin == nil then
+            for _, c in p:GetCities():Members() do origin = c; break end
+        end
+    end
+    local ox, oy = 0, 0
+    if origin ~= nil then ox, oy = origin:GetX(), origin:GetY() end
+    local best, bestDist, label = nil, nil, nil
+    local sites = SplitSites()
+    for n = 1, #sites do
+        local plot = Map.GetPlotByIndex(sites[n])
+        if plot ~= nil then
+            local d = Map.GetPlotDistance(ox, oy, plot:GetX(), plot:GetY())
+            if bestDist == nil or d < bestDist then
+                bestDist = d
+                best = plot
+                label = "a prepared emergence site"
+            end
+        end
+    end
+    if best == nil then
+        local rx = Game.GetProperty("OO_RLYEH_X")
+        local ry = Game.GetProperty("OO_RLYEH_Y")
+        if rx == nil or ry == nil then
+            rx = Game.GetProperty("OO_LAIR_ORIGIN_X")
+            ry = Game.GetProperty("OO_LAIR_ORIGIN_Y")
+        end
+        if rx ~= nil and ry ~= nil then
+            local plot = Map.GetPlot(tonumber(rx), tonumber(ry))
+            if plot ~= nil then
+                best = plot
+                bestDist = Map.GetPlotDistance(ox, oy, plot:GetX(), plot:GetY())
+                label = "sunken R'lyeh"
+            end
+        end
+    end
+    if best == nil then return nil end
+    return best, bestDist or 0, label, best:GetX() - ox, best:GetY() - oy
+end
+
+function W9.LaunchExpedition(playerID, choice)
+    choice = tonumber(choice)
+    if choice ~= 1 and choice ~= 2 then return false end
+    if g_OldOnesID < 0 or playerID == nil or W9.IsOldOnesTeam(playerID) then return false end
+    if IsBanished() then return false end
+    local p = Players[playerID]
+    if p == nil or not p:IsAlive() or not p:IsMajor() then return false end
+    local tier = W9.OmenTier()
+    local clues = GNum("OO_DOSSIER_COUNT")
+    if tier < 2 and clues < 2 then return false end
+    if choice == 2 and tier < 3 and not IsAwakened() then return false end
+    local turn = Game.GetCurrentGameTurn()
+    local cdKey = "OO_EXP_CD_" .. tostring(playerID)
+    if turn < GNum(cdKey) then return false end
+    local cost = W9.ExpeditionCost(choice)
+    if choice == 1 then
+        local plot, dist, label, dx, dy = W9.ExpeditionTarget(playerID)
+        if plot == nil then return false end
+        if not W9.TryDebitGold(playerID, cost) then return false end
+        local bearing = W9.CompassBearing(dx, dy)
+        W9.AppendClue("Expedition charted " .. label .. ": " .. tostring(dist) .. " tiles " .. bearing .. " (turn " .. I(turn) .. ", P" .. tostring(playerID) .. ").")
+        AddCoalitionResolve(W9.LanternResolve(15), "Chart the Abyssal Trench", playerID)
+        AppendRecapEvent(turn, "EXPEDITION", "Defenders charted the Abyssal Trench.")
+    else
+        if not W9.TryDebitGold(playerID, cost) then return false end
+        local oo = Players[g_OldOnesID]
+        if oo ~= nil then oo:SetProperty(P_WHISPERS, math.max(0, PNum(oo, P_WHISPERS) - 40)) end
+        if not IsAwakened() then
+            local used = GNum("OO_EXP_DELAY_TOTAL")
+            local add = math.min(3, math.max(0, 12 - used))
+            if add > 0 then Game.SetProperty("OO_EXP_DELAY_TOTAL", used + add) end
+            AppendRecapEvent(turn, "EXPEDITION", "Ley-lines disrupted: the Awakening slips by " .. tostring(add) .. " turns.")
+        else
+            AddCoalitionResolve(W9.LanternResolve(25), "Disrupt the Ley-Lines", playerID)
+            AppendRecapEvent(turn, "EXPEDITION", "Ley-lines disrupted after the Awakening.")
+        end
+    end
+    Game.SetProperty(cdKey, turn + 15)
+    local ck = "OO_EXP_COUNT_" .. tostring(playerID)
+    Game.SetProperty(ck, GNum(ck) + 1)
+    Game.SetProperty("OO_EXP_TOTAL", GNum("OO_EXP_TOTAL") + 1)
+    PublishNetworkSummary()
+    return true
+end
+
+function W9.OnLaunchExpedition(playerID, params)
+    if params == nil then return false end
+    return W9.LaunchExpedition(playerID, params.Choice)
+end
+
+function W9.AstralHash()
+    local parts = {
+        I(GNum("OO_ASTRAL_LAST_ID")),
+        I(GNum("OO_CONJ_LAST_CYCLE")),
+        I(GNum("OO_AWAKEN_PULL")),
+        I(GNum("OO_EXP_DELAY_TOTAL")),
+        I(GNum("OO_EXP_TOTAL")),
+        I(GNum("OO_ASTRAL_WHISPER_FRAC")),
+    }
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        table.insert(parts, I(GNum("OO_EXP_CD_" .. tostring(i))))
+        table.insert(parts, I(GNum("OO_EXP_COUNT_" .. tostring(i))))
+    end
+    return table.concat(parts, ",")
 end
 
 -- ---------- event wiring ----------
@@ -3721,6 +4026,7 @@ local function OnGameTurnStarted(turn)
     W9.TickBossPhases()
     W9.TickTomes(turn)
     W9.TickSanityCrises()
+    W9.TickAstral(turn)
 
     if not IsAwakened() then
         AuditIsolation()
@@ -3857,6 +4163,12 @@ local function Initialize()
     if GameEvents.OldOnes_ResolveCityEvent ~= nil then
         GameEvents.OldOnes_ResolveCityEvent.Add(W9.OnResolveCityEvent)
     end
+    if GameEvents.OldOnes_TriggerConjunction ~= nil then
+        GameEvents.OldOnes_TriggerConjunction.Add(W9.OnTriggerConjunction)
+    end
+    if GameEvents.OldOnes_LaunchExpedition ~= nil then
+        GameEvents.OldOnes_LaunchExpedition.Add(W9.OnLaunchExpedition)
+    end
     if GameEvents.OldOnes_ActivateDirective ~= nil then
         GameEvents.OldOnes_ActivateDirective.Add(W9.OnActivateDirective)
     end
@@ -3893,7 +4205,10 @@ OldOnes_Gameplay = {
     ActivateDirective = function(playerID, params) return W9.OnActivateDirective(playerID, params) end,
     W9 = W9,
     StudyTome = function(playerID, stage) return W9.StudyTome(playerID, stage) end,
-    ResolveCityEvent = function(playerID, choice) return W9.ResolveCityEvent(playerID, choice) end,
+    ResolveCityEvent = function(playerID, choice, cityID) return W9.ResolveCityEvent(playerID, choice, cityID) end,
+    TriggerConjunction = function(playerID, choice) return W9.TriggerConjunction(playerID, choice) end,
+    LaunchExpedition = function(playerID, choice) return W9.LaunchExpedition(playerID, choice) end,
+    GetAwakenTurn = function() return GetAwakenTurn() end,
 }
 
 Initialize()
