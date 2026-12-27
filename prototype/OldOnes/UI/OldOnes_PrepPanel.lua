@@ -601,8 +601,9 @@ local function Refresh()
     end
     if Controls.SanityCrisisBox then
         local localID = Game.GetLocalPlayer()
-        local pending = tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_" .. tostring(localID)) or 0) or 0
-        local showCrisis = (not show) and pending ~= 0 and not banishedNow
+        local rawPending = Game.GetProperty("OO_SANITY_CRISIS_CITY_" .. tostring(localID))
+        local pending = tonumber(rawPending)
+        local showCrisis = (not show) and pending ~= nil and pending >= 0 and not banishedNow
         Controls.SanityCrisisBox:SetHide(not showCrisis)
     end
     if Controls.ProphecyLabel then
@@ -945,7 +946,8 @@ local function Initialize()
         end
     end) end
     if Controls.StudyTomeButton then Controls.StudyTomeButton:RegisterCallback(Mouse.eLClick, function()
-        SendScriptOp("OldOnes_StudyTome", {})
+        local nextStage = (tonumber(Game.GetProperty("OO_TOME_STAGE") or 0) or 0) + 1
+        SendScriptOp("OldOnes_StudyTome", { { k = "Stage", v = nextStage } })
     end) end
     if Controls.SanityQuarantineButton then Controls.SanityQuarantineButton:RegisterCallback(Mouse.eLClick, function()
         SendScriptOp("OldOnes_ResolveCityEvent", { { k = "Choice", v = "QUARANTINE" } })

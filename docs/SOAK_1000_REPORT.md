@@ -1,6 +1,6 @@
-# The Old Ones v0.13.0 — 1,000-Game organic Balance & Desync Soak Report
+# The Old Ones v0.13.1 — 1,000-Game organic Balance & Desync Soak Report
 
-- **Total campaigns simulated:** 1000 (real Lua scripts via Fengari, 143.5s)
+- **Total campaigns simulated:** 1000 (real Lua scripts via Fengari, 141.8s)
 - **Paired 2-VM lockstep MP desync checks:** 200 campaigns -> **0 desyncs**
 - **Paired turn-by-turn hash checks:** 12700
 - **Organic soak:** no synthetic Dread or Madness injection.
@@ -9,23 +9,23 @@
 - **Post-Awakening Family Crisis Response Window violations:** **0**
 - **Awakening Crisis Stage III reached:** 1000/1000 campaigns
 - **Dynamic World Reactions triggered:** 3505
-- **Arcane Coalition Counter-Rituals cast:** 1292
+- **Arcane Coalition Counter-Rituals cast:** 1274
 - **Paid preparations executed:** 3630
 - **Enthrall Mortal conversions:** 309
 - **Awakening Global Catastrophes fired:** 1000/1000
-- **Elder Sign Banishment victories:** 253
+- **Elder Sign Banishment victories:** 250
 - **Eldritch Boon picks:** 750 across 750 campaigns
-- **Defender Dossier clues generated:** 4463 across 750 campaigns
+- **Defender Dossier clues generated:** 4464 across 750 campaigns
 - **Human Eldritch Boon picks (script op):** 500
-- **Coalition Directive activations:** 1996
+- **Coalition Directive activations:** 1994
 - **Dark Prophecies completed (stage 3):** 0
 - **Raid Boss Phase II reached:** 1000
-- **Raid Boss Phase III reached:** 289
+- **Raid Boss Phase III reached:** 274
 - **Cthulhu victories (Ritual/Cabal/Dreaming/Sunken Age/Conquest):** 0
 - **High Priest promotions unlocked via script op:** 1740
-- **Forbidden Tomes studied via script op:** 2251
-- **City Sanity Crises resolved via script op:** 313
-- **Mean final Dread / Exposure:** 160.7 Dread / 0.0% Exposure
+- **Forbidden Tomes studied via script op:** 2249
+- **City Sanity Crises resolved via script op:** 0
+- **Mean final Dread / Exposure:** 161.2 Dread / 0.0% Exposure
 
 ## Cohorts (250 campaigns each)
 
@@ -36,4 +36,4 @@
 
 ## Victory Distribution
 
-- ELDER_SIGN: 253
+- ELDER_SIGN: 250

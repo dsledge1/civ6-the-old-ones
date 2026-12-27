@@ -3507,13 +3507,42 @@ end
 
 
 -- Wave 12 (v0.13.0): Forbidden Tomes and defender City Sanity Crises.
+function W9.PendingCrisisCity(pid)
+    local raw = Game.GetProperty("OO_SANITY_CRISIS_CITY_" .. tostring(pid))
+    if raw == nil then return nil end
+    local n = tonumber(raw)
+    if n == nil or n < 0 then return nil end
+    return n
+end
+
 function W9.SanityHash()
     local parts = {}
     for i = 0, MAX_PLAYER_SLOTS - 1 do
-        table.insert(parts, I(GNum("OO_SANITY_CRISIS_CITY_" .. tostring(i))))
+        local pending = W9.PendingCrisisCity(i)
+        table.insert(parts, pending == nil and "-1" or I(pending))
         table.insert(parts, I(GNum("OO_SANITY_CD_" .. tostring(i))))
     end
     return table.concat(parts, ",")
+end
+
+function W9.IsOldOnesTeam(pid)
+    if g_OldOnesID < 0 or pid == nil then return false end
+    if pid == g_OldOnesID then return true end
+    local oo = Players[g_OldOnesID]
+    local p = Players[pid]
+    if oo == nil or p == nil or p.GetTeam == nil or oo.GetTeam == nil then return false end
+    local okA, teamA = pcall(function() return p:GetTeam() end)
+    local okB, teamB = pcall(function() return oo:GetTeam() end)
+    return okA and okB and teamA == teamB
+end
+
+function W9.OwnsCity(pid, cityID)
+    local p = Players[pid]
+    if p == nil or cityID == nil then return false end
+    for _, c in p:GetCities():Members() do
+        if c:GetID() == cityID then return true, c end
+    end
+    return false
 end
 
 function W9.TomeMilestoneDread(base)
@@ -3550,11 +3579,12 @@ W9.TOMES = {
     { name = "The Necronomicon", whispers = 5, dread = 80, omen = "The Necronomicon is read aloud, and something vast turns in its sleep." },
 }
 
-function W9.StudyTome(playerID)
+function W9.StudyTome(playerID, expectedStage)
     if playerID ~= g_OldOnesID or g_OldOnesID < 0 then return false end
     if IsBanished() then return false end
     local stage = GNum("OO_TOME_STAGE")
     if stage >= 5 then return false end
+    if expectedStage ~= nil and tonumber(expectedStage) ~= stage + 1 then return false end
     local tome = W9.TOMES[stage + 1]
     if tome == nil then return false end
     local pPlayer = Players[g_OldOnesID]
@@ -3572,7 +3602,9 @@ function W9.StudyTome(playerID)
 end
 
 function W9.OnStudyTome(playerID, params)
-    W9.StudyTome(playerID)
+    local expected = nil
+    if params ~= nil then expected = params.Stage end
+    W9.StudyTome(playerID, expected)
 end
 
 function W9.TickTomes(turn)
@@ -3608,10 +3640,15 @@ function W9.TickSanityCrises()
     local turn = Game.GetCurrentGameTurn()
     for i = 0, MAX_PLAYER_SLOTS - 1 do
         local p = Players[i]
-        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
+        if not W9.IsOldOnesTeam(i) and p ~= nil and p:IsAlive() and p:IsMajor() then
             local pendingKey = "OO_SANITY_CRISIS_CITY_" .. tostring(i)
             local cdKey = "OO_SANITY_CD_" .. tostring(i)
-            if GNum(pendingKey) == 0 and turn >= GNum(cdKey) then
+            local pending = W9.PendingCrisisCity(i)
+            if pending ~= nil and not W9.OwnsCity(i, pending) then
+                Game.SetProperty(pendingKey, -1)
+                pending = nil
+            end
+            if pending == nil and turn >= GNum(cdKey) then
                 for _, city in p:GetCities():Members() do
                     if GetMadness(i, city:GetID()) >= 50 then
                         Game.SetProperty(pendingKey, city:GetID())
@@ -3623,46 +3660,40 @@ function W9.TickSanityCrises()
     end
 end
 
-function W9.AddSanityResolve(amount, reason, actorID)
-    local ok = AddCoalitionResolve(amount, reason, actorID)
-    if not ok and not IsBanished() then
-        local prev = GNum("OO_COALITION_RESOLVE")
-        Game.SetProperty("OO_COALITION_RESOLVE", math.min(100, prev + amount))
-    end
-end
-
 function W9.ResolveCityEvent(playerID, choice)
-    if g_OldOnesID < 0 or playerID == nil or playerID == g_OldOnesID then return false end
+    if g_OldOnesID < 0 or playerID == nil or W9.IsOldOnesTeam(playerID) then return false end
     if IsBanished() then return false end
     local p = Players[playerID]
     if p == nil or not p:IsAlive() or not p:IsMajor() then return false end
     local pendingKey = "OO_SANITY_CRISIS_CITY_" .. tostring(playerID)
-    local cityID = GNum(pendingKey)
-    if cityID == 0 then return false end
-    local city = nil
-    for _, c in p:GetCities():Members() do
-        if c:GetID() == cityID then city = c end
+    local cityID = W9.PendingCrisisCity(playerID)
+    if cityID == nil then return false end
+    local owned, city = W9.OwnsCity(playerID, cityID)
+    if not owned then
+        Game.SetProperty(pendingKey, -1)
+        return false
     end
-    if city == nil then return false end
     local turn = Game.GetCurrentGameTurn()
     if choice == "QUARANTINE" then
         local gold = 0
         local okG, bal = pcall(function() return p:GetTreasury():GetGoldBalance() end)
         if okG and type(bal) == "number" then gold = bal end
         if gold < 100 then return false end
-        pcall(function() p:GetTreasury():ChangeGoldBalance(-100) end)
+        local okDebit = pcall(function() p:GetTreasury():ChangeGoldBalance(-100) end)
+        if not okDebit then return false end
         AddMadness(playerID, cityID, -25, "Quarantine and Burn Tomes")
-        W9.AddSanityResolve(10, "Quarantine and Burn Tomes", playerID)
+        AddCoalitionResolve(10, "Quarantine and Burn Tomes", playerID)
     elseif choice == "STUDY" then
         local cur = GetMadness(playerID, cityID)
         local add = math.min(5, math.max(0, 100 - cur))
         if add > 0 then AddMadness(playerID, cityID, add, "Study the Visions") end
-        W9.AddSanityResolve(20, "Study the Visions", playerID)
-        W9.AppendClue("A defender studied forbidden visions in a troubled city.")
+        AddCoalitionResolve(20, "Study the Visions", playerID)
+        local plot = Map.GetPlot(city:GetX(), city:GetY())
+        W9.AppendClue("A defender studied forbidden visions in " .. SafeCityName(city) .. " (" .. W9.RegionLabel(plot) .. ", turn " .. I(turn) .. ").")
     else
         return false
     end
-    Game.SetProperty(pendingKey, 0)
+    Game.SetProperty(pendingKey, -1)
     Game.SetProperty("OO_SANITY_CD_" .. tostring(playerID), turn + ScaleTurns(10))
     PublishNetworkSummary()
     return true
@@ -3861,7 +3892,7 @@ OldOnes_Gameplay = {
     ChooseBoon = function(playerID, params) return W9.OnChooseBoon(playerID, params) end,
     ActivateDirective = function(playerID, params) return W9.OnActivateDirective(playerID, params) end,
     W9 = W9,
-    StudyTome = function(playerID) return W9.StudyTome(playerID) end,
+    StudyTome = function(playerID, stage) return W9.StudyTome(playerID, stage) end,
     ResolveCityEvent = function(playerID, choice) return W9.ResolveCityEvent(playerID, choice) end,
 }
 

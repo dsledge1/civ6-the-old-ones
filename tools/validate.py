@@ -14,7 +14,6 @@ Checks:
 """
 import glob, math, os, re, sqlite3, struct, subprocess, sys, urllib.request, wave
 import xml.etree.ElementTree as ET
-import xml.etree.ElementTree as ET
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -383,5 +382,5 @@ if __name__ == "__main__":
     check_wav()
     check_v062_live_fixes()
     check_zero_return_tonumber()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.13.0)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.13.1)")
     sys.exit(1 if failures else 0)

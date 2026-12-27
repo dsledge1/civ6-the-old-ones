@@ -3049,11 +3049,11 @@ do
     AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "QUARANTINE"), true, "Sanity: owner resolves Quarantine")
     AssertEq(Players[1]:GetTreasury():GetGoldBalance(), gold0 - 100, "Sanity: Quarantine costs 100 Gold")
     AssertEq(tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0, math.max(0, mad0 - 25), "Sanity: Quarantine reduces Madness by 25")
-    Assert((tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0) >= res0 + 10, "Sanity: Quarantine adds 10 Coalition Resolve")
-    AssertEq(tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_1") or 0) or 0, 0, "Sanity: Quarantine clears the crisis")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, res0, "Sanity: Quarantine does not grant Resolve before Coalition is available")
+    AssertEq(tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_1")), -1, "Sanity: Quarantine clears the crisis")
     Game.SetProperty("OO_MAD_1_1", 60)
     OldOnes_Gameplay.W9.TickSanityCrises()
-    AssertEq(tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_1") or 0) or 0, 0, "Sanity: cooldown blocks an immediate new crisis")
+    AssertEq(tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_1")), -1, "Sanity: cooldown blocks an immediate new crisis")
 
     local envT = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
     Game.SetProperty("OO_MAD_1_1", 55)
@@ -3062,7 +3062,7 @@ do
     local resT = tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0
     AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "Sanity: owner resolves Study the Visions")
     AssertEq(tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0, 60, "Sanity: Study adds 5 Madness")
-    Assert((tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0) >= resT + 20, "Sanity: Study adds 20 Coalition Resolve")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, resT, "Sanity: Study does not grant Resolve before Coalition is available")
     Assert((tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0) >= clues0 + 1, "Sanity: Study adds a Dossier clue")
     AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), false, "Sanity: rejected when no crisis is pending")
     Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 1)
@@ -3081,6 +3081,130 @@ do
     Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 1)
     local hs1 = OldOnes_Gameplay.ComputeStateHash()
     Assert(hs0 ~= hs1, "Sanity: hash includes pending city crisis")
+
+    -- v0.13.1 P2-1 / P2-2: exact Resolve deltas, availability, cooldown
+    local envA = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.DoAwaken("v0.13.1 resolve")
+    Game.SetProperty("OO_COALITION_CD_UNTIL", 0)
+    Game.SetProperty("OO_COALITION_RESOLVE", 10)
+    Game.SetProperty("OO_MAD_1_1", 55)
+    Game.SetProperty("OO_SANITY_CD_1", 0)
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", -1)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "P2-1: post-Awakening Study resolves")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, 30, "P2-1: Study moves Resolve 10 -> 30 exactly")
+    Game.SetProperty("OO_MAD_1_1", 55)
+    Game.SetProperty("OO_SANITY_CD_1", 0)
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 1)
+    Players[1]:GetTreasury():ChangeGoldBalance(200)
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "QUARANTINE"), true, "P2-1: post-Awakening Quarantine resolves")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, 40, "P2-1: Quarantine moves Resolve 30 -> 40 exactly")
+
+    local envB = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_COALITION_RESOLVE", 0)
+    Game.SetProperty("OO_MAD_1_1", 55)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "P2-2: Study before Awakening still resolves the crisis")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, 0, "P2-2: Study before Coalition availability grants no Resolve")
+
+    local envC = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.DoAwaken("v0.13.1 cooldown")
+    Game.SetProperty("OO_COALITION_RESOLVE", 95)
+    Game.SetProperty("OO_COALITION_CD_UNTIL", Game.GetCurrentGameTurn() + 20)
+    Game.SetProperty("OO_MAD_1_1", 55)
+    Game.SetProperty("OO_SANITY_CD_1", 0)
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", -1)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "P2-2: Study during Coalition cooldown resolves the crisis")
+    AssertEq(tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0, 95, "P2-2: Study during cooldown does not raise Resolve 95 -> 100")
+
+    local envL = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_MAD_1_1", 80)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    local lostID = Game.GetProperty("OO_SANITY_CRISIS_CITY_1")
+    Assert(lostID ~= nil and lostID >= 0, "P2-3: crisis pending before loss")
+    local savedCities = {}
+    for _, c in Players[1]:GetCities():Members() do table.insert(savedCities, c) end
+    for i = #Players[1]._cities, 1, -1 do Players[1]._cities[i] = nil end
+    Game.SetProperty("OO_SANITY_CD_1", 0)
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), false, "P2-3: resolve fails when pending city is gone")
+    AssertEq(tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_1")), -1, "P2-3: resolve clears a lost pending city to -1")
+    for i = 1, #savedCities do Players[1]._cities[i] = savedCities[i] end
+    Game.SetProperty("OO_MAD_1_" .. tostring(savedCities[1]:GetID()), 80)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), savedCities[1]:GetID(), "P2-3: a later owned city can trigger after the lost city is cleared")
+
+    local envL2 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 99)
+    Game.SetProperty("OO_SANITY_CD_1", 0)
+    Game.SetProperty("OO_MAD_1_1", 80)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), 1, "P2-3: tick clears a lost pending city and schedules the owned city at Madness >= 50")
+
+    local envZ = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local zcity = nil
+    for _, c in Players[1]:GetCities():Members() do zcity = c end
+    Assert(zcity ~= nil, "P3-1: defender has a city")
+    zcity._id = 0
+    Game.SetProperty("OO_MAD_1_0", 60)
+    Game.SetProperty("OO_SANITY_CD_1", 0)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), 0, "P3-1: city ID 0 can be the pending crisis")
+    local hz0 = OldOnes_Gameplay.ComputeStateHash()
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", -1)
+    local hz1 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(hz0 ~= hz1, "P3-1: hash distinguishes city ID 0 from empty -1")
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 0)
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "P3-1: city ID 0 crisis can be resolved")
+    AssertEq(tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_1")), -1, "P3-1: resolving city ID 0 clears to -1")
+
+    local envM = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[2]._team = Players[0]:GetTeam()
+    for _, c in Players[2]:GetCities():Members() do
+        Game.SetProperty("OO_MAD_2_" .. tostring(c:GetID()), 80)
+    end
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    local matePending = Game.GetProperty("OO_SANITY_CRISIS_CITY_2")
+    Assert(matePending == nil or matePending < 0, "P3-2: Old Ones teammate does not receive a sanity crisis")
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_2", 2)
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(2, "STUDY"), false, "P3-2: Old Ones teammate cannot resolve a sanity crisis")
+
+    local envD = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_MAD_1_1", 60)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    local origTreasury = Players[1].GetTreasury
+    Players[1].GetTreasury = function()
+        local tr = origTreasury()
+        tr.ChangeGoldBalance = function() error("debit failed") end
+        return tr
+    end
+    local madBefore = tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "QUARANTINE"), false, "P3-4: Quarantine aborts if the gold debit throws")
+    AssertEq(tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0, madBefore, "P3-4: failed debit does not reduce Madness")
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), 1, "P3-4: failed debit leaves the crisis pending")
+    Players[1].GetTreasury = origTreasury
+
+    local envS5 = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_WHISPERS", 20)
+    Players[0]:SetProperty("OO_DREAD", 200)
+    AssertEq(OldOnes_Gameplay.StudyTome(0, 1), true, "P3-5: Study accepts the expected next stage")
+    AssertEq(OldOnes_Gameplay.StudyTome(0, 1), false, "P3-5: stale stage rejects a double-click")
+    AssertEq(tonumber(Game.GetProperty("OO_TOME_STAGE") or 0) or 0, 1, "P3-5: double-click does not buy the next tome")
+
+    local envK = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_MAD_1_1", 55)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    local cA = tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "P3-7: first Study resolves")
+    local cB = tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0
+    AssertEq(cB, cA + 1, "P3-7: first Study adds a clue")
+    envK.stepTurn(Game.GetCurrentGameTurn() + 1)
+    Game.SetProperty("OO_SANITY_CD_1", 0)
+    Game.SetProperty("OO_MAD_1_1", 55)
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 1)
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "P3-7: second Study resolves")
+    local cC = tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0
+    AssertEq(cC, cB + 1, "P3-7: second Study adds a distinct clue")
 
     -- Dual priest buttons
     local envU = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
