@@ -98,6 +98,8 @@
           <GridButton ID="DirectiveWardButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_DIR_WARD" Hidden="1"/>
           <Label ID="DirectiveStatusLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
           <Label ID="ProphecyLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
+          <GridButton ID="PriestPromoButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="High Priest of R'lyeh" Hidden="1"/>
+          <Label ID="PriestStatusLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
           <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
         </Stack>
 

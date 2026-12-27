@@ -1558,7 +1558,7 @@ do
     OldOnes_Gameplay.AddCoalitionResolve(75, "Joint Defenders", 1)
     AssertEq(Game.GetProperty("OO_COALITION_CASTS"), 1, "Arcane Counter-Ritual fires at 100 Resolve")
     AssertEq(Game.GetProperty("OO_COALITION_RESOLVE"), 0, "Coalition Resolve resets to 0 after firing")
-    AssertEq(Players[0]:GetProperty("OO_DREAD"), 85, "Arcane Counter-Ritual strips -15 Dread (100 -> 85)")
+    AssertEq(Players[0]:GetProperty("OO_DREAD"), 95, "Arcane Counter-Ritual strips -15 Dread, then Phase II Tidal Surge adds +10 (100 -> 95)")
     Assert(Game.GetProperty("OO_RECAP_COUNT") >= 2, "Live Campaign Milestone Recap logs Awakening & Counter-Ritual")
     -- Advance 22 post-Awakening turns to verify Crisis Stages 1 -> 2 -> 3 and World Reactions!
     for t = 201, 223 do envE.stepTurn(t) end
@@ -2867,6 +2867,101 @@ do
     Assert(string.find(tostring(Controls.DirectiveStatusLabel.text), "Last Directive: Arcane Lighthouse", 1, true) ~= nil, "OO_DIRECTIVE_LAST is shown as Last Directive: Arcane Lighthouse")
     _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events =
         prev[1], prev[2], prev[3], prev[4], prev[5], prev[6], prev[7], prev[8]
+end
+
+
+-- SUITE 32: v0.12.1 Red Team fixes
+-- =====================================================================================
+do
+    TLog("--- SUITE 32: v0.12.1 review fixes ---")
+
+    local envP = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_DREAD", 800)
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_HERALD_AWAKENING"), false, "P3-5: Herald cannot skip earlier High Priest promotions")
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_DREAM_VOICE"), false, "P3-5: Tier 1 requires the Sunken Vault")
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT"), true, "P3-5: Sunken Vault unlocks first")
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_DREAM_VOICE"), true, "P3-5: Voice of the Dreaming unlocks after the vault")
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_INNSMOUTH_SHROUD"), true, "P3-5: Shroud unlocks after Voice of the Dreaming")
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_HERALD_AWAKENING"), false, "P3-5: Herald still needs the other branch")
+
+    local envB = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_DREAD", 800)
+    Game.SetProperty("OO_BANISHED", 1)
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT"), false, "P3-5: High Priest unlock rejected when banished")
+    AssertEq(tonumber(Game.GetProperty("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT") or 0) or 0, 0, "P3-5: Banished unlock is not stored")
+
+    local envH = BuildMockEnv({ lorePack = "LORE_PACK_HASTUR", leader = "LEADER_OLDONES_HASTUR", quietLogs = true })
+    Players[0]:SetProperty("OO_DREAD", 800)
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT"), false, "P3-5: High Priest is Cthulhu-only")
+
+    local envC = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_DREAD", 800)
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT"), true, "Call of the Deep setup: vault")
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_ABYSSAL_TITHE"), true, "Call of the Deep setup: tithe")
+    local dreadBefore = Players[0]:GetProperty("OO_DREAD") or 0
+    local savedInit, savedAdj = UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex
+    UnitManager.InitUnit = function() return nil end
+    UnitManager.InitUnitValidAdjacentHex = function() return nil end
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_CALL_DEEP"), false, "P3-3: Call of the Deep fails when the Deep One cannot spawn")
+    AssertEq(Players[0]:GetProperty("OO_DREAD") or 0, dreadBefore, "P3-3: Failed Call of the Deep does not charge Dread")
+    AssertEq(tonumber(Game.GetProperty("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_CALL_DEEP") or 0) or 0, 0, "P3-3: Failed Call of the Deep is not marked unlocked")
+    UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex = savedInit, savedAdj
+    AssertEq(OldOnes_Gameplay.UnlockGovPromo("GOVERNOR_PROMOTION_OLDONES_CALL_DEEP"), true, "P3-3: Call of the Deep succeeds when the spawn succeeds")
+    Assert((Players[0]:GetProperty("OO_DREAD") or 0) <= dreadBefore - 110, "P3-3: Successful Call of the Deep charges 110 Dread")
+
+    local envS = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.DoAwaken("suite 32 sync")
+    Game.SetProperty("OO_BOSS_PHASE", 1)
+    Game.SetProperty("OO_POST_AWAKEN_CASTS", 0)
+    -- Complete one post-Awakening counter-ritual through the real channel path if possible.
+    Game.SetProperty("OO_COALITION_RESOLVE", 100)
+    envS.fire("OldOnes_ChannelCounterRitual", 1, {})
+    -- If channel did not fire because resolve was reset, force the counter by calling again after topping resolve.
+    if (tonumber(Game.GetProperty("OO_POST_AWAKEN_CASTS") or 0) or 0) < 1 then
+        Game.SetProperty("OO_COALITION_RESOLVE", 80)
+        envS.fire("OldOnes_ChannelCounterRitual", 1, {})
+    end
+    Assert((tonumber(Game.GetProperty("OO_POST_AWAKEN_CASTS") or 0) or 0) >= 1, "P3-1: A post-Awakening Counter-Ritual completed")
+    Assert((tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0) >= 2, "P3-1: Boss phase advances synchronously when the Counter-Ritual completes")
+
+    local envR = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.DoAwaken("suite 32 retry")
+    Game.SetProperty("OO_BOSS_PHASE", 2)
+    Game.SetProperty("OO_POST_AWAKEN_CASTS", 2)
+    Game.SetProperty("OO_BOSS_LASTSTAND_SPAWNED", 0)
+    local savedInit2, savedAdj2 = UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex
+    UnitManager.InitUnit = function() return nil end
+    UnitManager.InitUnitValidAdjacentHex = function() return nil end
+    OldOnes_Gameplay.W9.TickBossPhases()
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_PHASE") or 0) or 0, 3, "P2-4: Phase III is entered even if the emergency spawn fails")
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_LASTSTAND_SPAWNED") or 0) or 0, 0, "P2-4: Failed Phase III spawn stays unspawned")
+    UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex = savedInit2, savedAdj2
+    OldOnes_Gameplay.W9.TickBossPhases()
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_LASTSTAND_SPAWNED") or 0) or 0, 1, "P2-4: Later turn retries the Phase III spawn until it succeeds")
+
+    local envU = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.DoAwaken("suite 32 unset")
+    Game.SetProperty("OO_RLYEH_X", nil)
+    Game.SetProperty("OO_RLYEH_Y", nil)
+    Game.SetProperty("OO_BOSS_PHASE", 3)
+    Game.SetProperty("OO_BOSS_LASTSTAND_SPAWNED", 0)
+    local function countAt(x, y)
+        local n = 0
+        for _, u in Players[0]:GetUnits():Members() do
+            if u:GetX() == x and u:GetY() == y then n = n + 1 end
+        end
+        return n
+    end
+    local before00 = countAt(0, 0)
+    OldOnes_Gameplay.W9.TryLastStandSpawn()
+    AssertEq(tonumber(Game.GetProperty("OO_BOSS_LASTSTAND_SPAWNED") or 0) or 0, 0, "P3-2: Unset R'lyeh coordinates do not count as a spawn")
+    AssertEq(countAt(0, 0), before00, "P3-2: Unset R'lyeh coordinates do not spawn at (0,0)")
+
+    local envHash = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local h0 = OldOnes_Gameplay.ComputeStateHash()
+    Game.SetProperty("OO_BOSS_LASTSTAND_SPAWNED", 1)
+    local h1 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h0 ~= h1, "P3-6: State hash includes OO_BOSS_LASTSTAND_SPAWNED")
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))

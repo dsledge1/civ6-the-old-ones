@@ -27,7 +27,8 @@ local PACK_PORTRAITS = {
 
 local m_OptionIM = InstanceManager:new("OptionInstance", "Button", Controls.OptionStack)
 local m_PanelExpanded = true
-local m_ActiveTab = "ACTIONS" -- "ACTIONS" or "NETWORK"
+local m_ActiveTab = "ACTIONS"
+local m_NextPriestPromo = nil -- "ACTIONS" or "NETWORK"
 local m_LastRenderedOmenCount = 0
 local m_DismissedOmenCount = 0
 local m_OmenBannerTurn = -1
@@ -519,6 +520,53 @@ local function Refresh()
         Controls.DirectiveStatusLabel:SetText(status)
         Controls.DirectiveStatusLabel:SetHide(status == "" or banishedNow)
     end
+    if Controls.PriestPromoButton or Controls.PriestStatusLabel then
+        local priestPack = (Game.GetProperty("OO_ACTIVE_PACK") or "LORE_PACK_CTHULHU") == "LORE_PACK_CTHULHU"
+        local order = {
+            { key = "GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT", name = "Keeper of the Sunken Vault", cost = 0, effect = "+2 Whispers and +2 Dread" },
+            { key = "GOVERNOR_PROMOTION_OLDONES_DREAM_VOICE", name = "Voice of the Dreaming", cost = 60, effect = "+3 Whispers" },
+            { key = "GOVERNOR_PROMOTION_OLDONES_ABYSSAL_TITHE", name = "Abyssal Tithe", cost = 60, effect = "+8 Dread" },
+            { key = "GOVERNOR_PROMOTION_OLDONES_INNSMOUTH_SHROUD", name = "Shroud of Innsmouth", cost = 110, effect = "-4 Exposure" },
+            { key = "GOVERNOR_PROMOTION_OLDONES_CALL_DEEP", name = "Call of the Deep", cost = 110, effect = "Calls one Deep One" },
+            { key = "GOVERNOR_PROMOTION_OLDONES_HERALD_AWAKENING", name = "Herald of Awakening", cost = 180, effect = "+4 Whispers and +6 Dread" },
+        }
+        local function unlocked(k) return (tonumber(Game.GetProperty("OO_GOVP_" .. k) or 0) or 0) == 1 end
+        local base = unlocked(order[1].key)
+        local left1 = unlocked(order[2].key)
+        local right1 = unlocked(order[3].key)
+        local left2 = unlocked(order[4].key)
+        local right2 = unlocked(order[5].key)
+        local function prereq(k)
+            if k == order[1].key then return true end
+            if k == order[2].key or k == order[3].key then return base end
+            if k == order[4].key then return base and left1 end
+            if k == order[5].key then return base and right1 end
+            if k == order[6].key then return base and left1 and right1 and left2 and right2 end
+            return false
+        end
+        local nextPromo = nil
+        local allDone = true
+        for i = 1, #order do
+            if not unlocked(order[i].key) then
+                allDone = false
+                if nextPromo == nil and prereq(order[i].key) then nextPromo = order[i] end
+            end
+        end
+        local showPriest = show and priestPack and not banishedNow and not allDone and nextPromo ~= nil
+        m_NextPriestPromo = showPriest and nextPromo.key or nil
+        if Controls.PriestPromoButton then
+            Controls.PriestPromoButton:SetHide(not showPriest)
+            if showPriest then
+                Controls.PriestPromoButton:SetText("High Priest: " .. nextPromo.name .. " (" .. tostring(nextPromo.cost) .. " Dread)")
+            end
+        end
+        if Controls.PriestStatusLabel then
+            Controls.PriestStatusLabel:SetHide(not showPriest)
+            if showPriest then
+                Controls.PriestStatusLabel:SetText("High Priest of R'lyeh: " .. nextPromo.name .. " — " .. nextPromo.effect)
+            end
+        end
+    end
     if Controls.ProphecyLabel then
         local stage = tonumber(Game.GetProperty("OO_PROPHECY_STAGE") or 0) or 0
         local txt = "Dark Prophecy I: First Blood of the Deep"
@@ -848,6 +896,11 @@ local function Initialize()
     if Controls.DirectiveCurfewButton then Controls.DirectiveCurfewButton:RegisterCallback(Mouse.eLClick, function() OnDirectiveClicked("MARTIAL_CURFEW") end) end
     if Controls.DirectiveLighthouseButton then Controls.DirectiveLighthouseButton:RegisterCallback(Mouse.eLClick, function() OnDirectiveClicked("ARCANE_LIGHTHOUSE") end) end
     if Controls.DirectiveWardButton then Controls.DirectiveWardButton:RegisterCallback(Mouse.eLClick, function() OnDirectiveClicked("SACRED_WARD") end) end
+    if Controls.PriestPromoButton then Controls.PriestPromoButton:RegisterCallback(Mouse.eLClick, function()
+        if m_NextPriestPromo ~= nil then
+            SendScriptOp("OldOnes_UnlockGovPromo", { { k = "Promo", v = m_NextPriestPromo } })
+        end
+    end) end
     if Controls.BoonAButton then Controls.BoonAButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(1) end) end
     if Controls.BoonBButton then Controls.BoonBButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(2) end) end
     Events.LoadGameViewStateDone.Add(Refresh)

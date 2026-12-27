@@ -1,26 +1,28 @@
-# The Old Ones v0.12.0 — 1,000-Game Balance & Desync Soak Report
+# The Old Ones v0.12.1 — 1,000-Game organic Balance & Desync Soak Report
 
-- **Total campaigns simulated:** 1000 (real Lua scripts via Fengari, 95.0s)
+- **Total campaigns simulated:** 1000 (real Lua scripts via Fengari, 103.7s)
 - **Paired 2-VM lockstep MP desync checks:** 200 campaigns -> **0 desyncs**
+- **Paired turn-by-turn hash checks:** 12700
+- **Organic soak:** no synthetic Dread or Madness injection.
 - **Crashes:** **0**
 - **Zero-action passive wins (250-game control cohort):** **0**
 - **Post-Awakening Family Crisis Response Window violations:** **0**
 - **Awakening Crisis Stage III reached:** 1000/1000 campaigns
 - **Dynamic World Reactions triggered:** 3410
-- **Arcane Coalition Counter-Rituals cast:** 1100
+- **Arcane Coalition Counter-Rituals cast:** 1250
 - **Paid preparations executed:** 4022
 - **Enthrall Mortal conversions:** 184
 - **Awakening Global Catastrophes fired:** 1000/1000
-- **Elder Sign Banishment victories:** 200
+- **Elder Sign Banishment victories:** 250
 - **Eldritch Boon picks:** 750 across 750 campaigns
 - **Defender Dossier clues generated:** 2013 across 750 campaigns
 - **Human Eldritch Boon picks (script op):** 500
 - **Coalition Directive activations:** 2000
-- **Dark Prophecies completed (stage 3):** 8
+- **Dark Prophecies completed (stage 3):** 0
 - **Raid Boss Phase II reached:** 1000
-- **Raid Boss Phase III reached:** 200
-- **Cthulhu victories (Ritual/Cabal/Dreaming/Sunken Age/Conquest):** 43
-- **Mean final Dread / Exposure:** 361.2 Dread / 0.0% Exposure
+- **Raid Boss Phase III reached:** 250
+- **Cthulhu victories (Ritual/Cabal/Dreaming/Sunken Age/Conquest):** 0
+- **Mean final Dread / Exposure:** 265.1 Dread / 0.0% Exposure
 
 ## Cohorts (250 campaigns each)
 
@@ -31,6 +33,4 @@
 
 ## Victory Distribution
 
-- DREAMING: 3
-- ELDER_SIGN: 200
-- RITUAL: 40
+- ELDER_SIGN: 250

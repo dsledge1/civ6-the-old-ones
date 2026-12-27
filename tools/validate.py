@@ -27,8 +27,8 @@ GAMEPLAY_SQL = [
     "Data/OldOnes_LorePackSchema.sql",
     "Data/OldOnes_Civ.sql",
     "Data/OldOnes_Promotions.sql",
-    "Data/OldOnes_DeepOnePromotions.sql",
     "Data/OldOnes_Units.sql",
+    "Data/OldOnes_DeepOnePromotions.sql",
     "Data/LorePack_Cthulhu.sql",
     "Data/LorePack_Nyarlathotep.sql",
     "Data/LorePack_Hastur.sql",
@@ -182,6 +182,9 @@ def check_sql():
     gov_n = db.execute("SELECT COUNT(*) FROM OldOnes_Governors").fetchone()[0]
     govp_n = db.execute("SELECT COUNT(*) FROM OldOnes_GovernorPromotions").fetchone()[0]
     (ok if gov_n == 4 and govp_n == 24 else bad)(f"Eldritch Governors: {gov_n} governors, {govp_n} promotions (expected 4/24)")
+    deep_class = db.execute("SELECT PromotionClass FROM Units WHERE UnitType = 'UNIT_OLDONES_DEEP_ONE'").fetchone()
+    deep_class = deep_class[0] if deep_class else None
+    (ok if deep_class == "PROMOTION_CLASS_DEEP_ONE" else bad)(f"Deep One PromotionClass after LoadOrder SQL: {deep_class} (expected PROMOTION_CLASS_DEEP_ONE)")
     arc_n = db.execute("SELECT COUNT(*) FROM OldOnes_Arcana").fetchone()[0]
     (ok if arc_n == 12 else bad)(f"OldOnes_Arcana has {arc_n} doctrines (expected 12)")
     sc_n = db.execute("SELECT COUNT(*) FROM OldOnes_SecretCultistOps").fetchone()[0]
@@ -374,5 +377,5 @@ if __name__ == "__main__":
     check_wav()
     check_v062_live_fixes()
     check_zero_return_tonumber()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.12.0)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.12.1)")
     sys.exit(1 if failures else 0)

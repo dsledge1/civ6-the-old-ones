@@ -1,11 +1,11 @@
-# The Old Ones (v0.12.0) — 1-Page Family Multiplayer Playbook
+# The Old Ones (v0.12.1) — 1-Page Family Multiplayer Playbook
 
 A quick, table-ready guide for a **3-4 player Steam multiplayer** session where **1 human plays Cthulhu** and the rest of the family plays normal civilizations trying to uncover and stop the Awakening.
 
 ---
 
 ## 1. Recommended Lobby Setup
-- **Mod:** The Old Ones (`v0.12.0`) enabled on every player's PC (verify `v0.12.0` in Additional Content).
+- **Mod:** The Old Ones (`v0.12.1`) enabled on every player's PC (verify `v0.12.1` in Additional Content).
 - **Ruleset:** Gathering Storm (Standard or Online speed).
 - **Game Setup Preset:**
   - **Old Ones Mode:** Enabled
@@ -48,7 +48,7 @@ A quick, table-ready guide for a **3-4 player Steam multiplayer** session where 
 
 ---
 
-## 4. What is new for the family trial (v0.12.0)
+## 4. What is new for the family trial (v0.12.1)
 
 ### Eldritch Boons
 Cthulhu is offered a choice of Eldritch Boons as omen progress rises. Each boon is a one-time preparation reward. Defenders do not pick boons.
@@ -66,7 +66,7 @@ Cthulhu follows a three-step quest: **First Blood of the Deep**, **When the Star
 Deep Ones use their own promotion class: **Abyssal Swimmer** (+2 Movement), **Silent Stalker** (+1 attack per turn), **Tidal Mend** (+5 heal per turn), **Dread Visage** (+4 Combat Strength), and **Herald of R'lyeh** (+2 Sight). The older Eldritch tree stays on the Dunwich Horror.
 
 ### High Priest of R'lyeh
-Cthulhu can spend Dread on the **High Priest of the Deep**, High Priest of R'lyeh, in the custom Eldritch Governor list (not the vanilla governor screen):
+Cthulhu can spend Dread on the **High Priest of the Deep**, High Priest of R'lyeh, from the **High Priest** button on the Cthulhu Actions tab (not the vanilla governor screen). The button shows the next unlockable promotion and is hidden for defenders, when banished, and after all six are unlocked:
 - **Keeper of the Sunken Vault:** +2 Whispers and +2 Dread
 - **Voice of the Dreaming:** +3 Whispers
 - **Abyssal Tithe:** +8 Dread

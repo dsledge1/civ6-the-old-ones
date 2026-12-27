@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Old Ones (v0.5.1 live-fix: FrontEnd DDS imports, LoadOrder SQL split, 3 Lore Packs, Crises). -->
-<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="18">
+<Mod id="eddddc8e-cfd3-4519-b6f2-67076915465d" version="19">
   <Properties>
-    <Name>The Old Ones (v0.12.0)</Name>
+    <Name>The Old Ones (v0.12.1)</Name>
     <Teaser>Play or fight a hidden Elder God (Cthulhu, Nyarlathotep, or Hastur) across 5 win paths.</Teaser>
     <Description>A Civilization VI game mode with three data-driven Lore Packs (Cthulhu, Nyarlathotep, and Hastur), 5 win paths (Shadow Cabal, Summoning Ritual, Conquest, The Sunken Age, The Dreaming), 62 omens, 4 dynamic mid-game World Crises, 3-rank Cultist escalation, custom Preparation Dashboard UI, AI-Held Boss Mode, Civ VI-style DDS atlases &amp; overlays, and Wwise-ready WAV audio.</Description>
     <Authors>dsledge1</Authors>
@@ -91,8 +91,8 @@
       </Properties>
       <File>Data/OldOnes_Civ.sql</File>
       <File>Data/OldOnes_Promotions.sql</File>
-      <File>Data/OldOnes_DeepOnePromotions.sql</File>
       <File>Data/OldOnes_Units.sql</File>
+      <File>Data/OldOnes_DeepOnePromotions.sql</File>
     </UpdateDatabase>
     <UpdateDatabase id="OldOnes_LorePacks">
       <Properties>
@@ -197,8 +197,8 @@
     <File>Data/OldOnes_LorePackSchema.sql</File>
     <File>Data/OldOnes_Civ.sql</File>
     <File>Data/OldOnes_Promotions.sql</File>
-    <File>Data/OldOnes_DeepOnePromotions.sql</File>
     <File>Data/OldOnes_Units.sql</File>
+    <File>Data/OldOnes_DeepOnePromotions.sql</File>
     <File>Data/OldOnes_StealthRules.sql</File>
     <File>Data/OldOnes_R12_VictoryFix.sql</File>
     <File>Data/OldOnes_NoReligiousVictory.sql</File>

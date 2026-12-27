@@ -1489,6 +1489,7 @@ local function FireArcaneCounterRitual(turn, triggerDesc)
             summary = "ELDER SIGN BANISHMENT! The Arcane Coalition sealed the Sleeper beneath the abyss!"
         end
     end
+    if W9 ~= nil and W9.TickBossPhases ~= nil then W9.TickBossPhases() end
     return true, summary
 end
 
@@ -2728,14 +2729,20 @@ end
 
 local function UnlockGovPromo(promoType)
     if g_OldOnesID < 0 or GameInfo.OldOnes_GovernorPromotions == nil then return false end
+    if IsBanished() then return false end
     local key = "OO_GOVP_" .. tostring(promoType)
     if GNum(key) == 1 then return false end
     local row = GameInfo.OldOnes_GovernorPromotions[promoType]
     if row == nil then return false end
+    if row.GovernorType == "GOVERNOR_OLDONES_HIGH_PRIEST" then
+        if g_Pack == nil or g_Pack.LorePackType ~= "LORE_PACK_CTHULHU" then return false end
+        if not W9.PriestPrereqsMet(promoType) then return false end
+    end
     local pPlayer = Players[g_OldOnesID]
     local dread = PNum(pPlayer, P_DREAD)
     local cost = row.CostDread or 80
     if dread < cost then return false end
+    if row.EffectKind == "CALL_DEEP" and not W9.TryCallOfTheDeep() then return false end
     pPlayer:SetProperty(P_DREAD, dread - cost)
     Game.SetProperty(key, 1)
     Game.SetProperty("OO_GOV_COUNT", GNum("OO_GOV_COUNT") + 1)
@@ -2770,7 +2777,7 @@ end
 
 local function OnUnlockGovPromo(playerID, params)
     if playerID ~= g_OldOnesID or params == nil then return end
-    UnlockGovPromo(params.PromotionType)
+    UnlockGovPromo(params.PromotionType or params.Promo)
 end
 
 local function OnUnlockArcana(playerID, params)
@@ -2880,6 +2887,7 @@ local function ComputeStateHash()
         "DACT=" .. I(GNum("OO_DIRECTIVE_COUNT")),
         "PROP=" .. I(GNum("OO_PROPHECY_STAGE")),
         "BOSS=" .. I(GNum("OO_BOSS_PHASE")),
+        "BLSS=" .. I(GNum("OO_BOSS_LASTSTAND_SPAWNED")),
         "DLST=" .. tostring(Game.GetProperty("OO_DIRECTIVE_LAST") or ""),
         "ROPN=" .. I(GNum("OO_RIFTS_OPENED")),
     }, "|")
@@ -3367,18 +3375,9 @@ function W9.EnterBossPhase(phase)
         Game.SetProperty("OO_BOSS_PHASE", 3)
         local pOO = Players[g_OldOnesID]
         if pOO ~= nil then pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 4) end
-        local rx, ry = GNum("OO_RLYEH_X"), GNum("OO_RLYEH_Y")
-        local plot = Map.GetPlot(rx, ry)
-        if plot ~= nil and GNum("OO_BOSS_LASTSTAND_SPAWNED") == 0 then
-            local made = nil
-            local ok, u = pcall(function()
-                return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, "UNIT_OLDONES_STAR_SPAWN", rx, ry)
-            end)
-            made = (ok and u ~= nil) and u or SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", rx, ry)
-            if made ~= nil then Game.SetProperty("OO_BOSS_LASTSTAND_SPAWNED", 1) end
-        end
+        W9.TryLastStandSpawn()
         AppendRecapEvent(Game.GetCurrentGameTurn(), "BOSS", "Raid Boss Phase III: The Final Convergence. ONE ELDER SIGN REMAINS!")
-        W9.NotifyAll("ONE ELDER SIGN REMAINS!", "The Final Convergence: Cthulhu makes a last stand.")
+        W9.NotifyAll("ONE ELDER SIGN REMAINS!", "The Final Convergence: The Old One makes a last stand.")
         return true
     end
     return false
@@ -3398,6 +3397,9 @@ function W9.TickBossPhases()
     if phase == 2 and casts >= 2 then
         W9.EnterBossPhase(3)
     end
+    if GNum("OO_BOSS_PHASE") == 3 and GNum("OO_BOSS_LASTSTAND_SPAWNED") == 0 then
+        W9.TryLastStandSpawn()
+    end
 end
 
 
@@ -3408,22 +3410,80 @@ function W9.ApplyPriestEffect(kind)
     if g_OldOnesID < 0 then return end
     local pPlayer = Players[g_OldOnesID]
     if pPlayer == nil then return end
+    local value = 0
+    if GameInfo.OldOnes_GovernorPromotions ~= nil then
+        for row in GameInfo.OldOnes_GovernorPromotions() do
+            if row.EffectKind == kind then value = row.EffectValue or 0; break end
+        end
+    end
     if kind == "SUNKEN_VAULT" then
-        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 2)
-        AddDread(2, "Keeper of the Sunken Vault")
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + value)
+        AddDread(value, "Keeper of the Sunken Vault")
     elseif kind == "DREAM_VOICE" then
-        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 3)
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + value)
     elseif kind == "ABYSSAL_TITHE" then
-        AddDread(8, "Abyssal Tithe")
+        AddDread(value, "Abyssal Tithe")
     elseif kind == "INNSMOUTH_SHROUD" then
-        AddExposure(-4, "Shroud of Innsmouth")
+        AddExposure(-value, "Shroud of Innsmouth")
     elseif kind == "CALL_DEEP" then
-        local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
-        if lair ~= nil then SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", lair:GetX(), lair:GetY()) end
+        -- Spawn already confirmed before the Dread charge.
     elseif kind == "HERALD_AWAKENING" then
-        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 4)
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + value)
         AddDread(6, "Herald of Awakening")
     end
+end
+
+function W9.PriestUnlocked(promoType)
+    return GNum("OO_GOVP_" .. tostring(promoType)) == 1
+end
+
+function W9.PriestPrereqsMet(promoType)
+    local base = W9.PriestUnlocked("GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT")
+    local left1 = W9.PriestUnlocked("GOVERNOR_PROMOTION_OLDONES_DREAM_VOICE")
+    local right1 = W9.PriestUnlocked("GOVERNOR_PROMOTION_OLDONES_ABYSSAL_TITHE")
+    local left2 = W9.PriestUnlocked("GOVERNOR_PROMOTION_OLDONES_INNSMOUTH_SHROUD")
+    local right2 = W9.PriestUnlocked("GOVERNOR_PROMOTION_OLDONES_CALL_DEEP")
+    if promoType == "GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT" then return true end
+    if promoType == "GOVERNOR_PROMOTION_OLDONES_DREAM_VOICE" or promoType == "GOVERNOR_PROMOTION_OLDONES_ABYSSAL_TITHE" then
+        return base
+    end
+    if promoType == "GOVERNOR_PROMOTION_OLDONES_INNSMOUTH_SHROUD" then return base and left1 end
+    if promoType == "GOVERNOR_PROMOTION_OLDONES_CALL_DEEP" then return base and right1 end
+    if promoType == "GOVERNOR_PROMOTION_OLDONES_HERALD_AWAKENING" then return base and left1 and right1 and left2 and right2 end
+    return false
+end
+
+function W9.TryCallOfTheDeep()
+    if g_OldOnesID < 0 or g_Pack == nil then return false end
+    local pPlayer = Players[g_OldOnesID]
+    if pPlayer == nil then return false end
+    local lair = FindUnitOfType(pPlayer, g_Pack.LairUnitType)
+    if lair == nil then return false end
+    local x, y = lair:GetX(), lair:GetY()
+    if x == nil or y == nil or x < 0 or y < 0 then return false end
+    if Map.GetPlot(x, y) == nil then return false end
+    return SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", x, y) ~= nil
+end
+
+function W9.TryLastStandSpawn()
+    if IsBanished() or GNum("OO_BOSS_LASTSTAND_SPAWNED") == 1 then return false end
+    local rawX = Game.GetProperty("OO_RLYEH_X")
+    local rawY = Game.GetProperty("OO_RLYEH_Y")
+    if rawX == nil or rawY == nil then return false end
+    local rx, ry = tonumber(rawX), tonumber(rawY)
+    if rx == nil or ry == nil or rx < 0 or ry < 0 then return false end
+    local plot = Map.GetPlot(rx, ry)
+    if plot == nil then return false end
+    local made = nil
+    local ok, u = pcall(function()
+        return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, "UNIT_OLDONES_STAR_SPAWN", rx, ry)
+    end)
+    made = (ok and u ~= nil) and u or SpawnUnit(g_OldOnesID, "UNIT_OLDONES_DEEP_ONE", rx, ry)
+    if made ~= nil then
+        Game.SetProperty("OO_BOSS_LASTSTAND_SPAWNED", 1)
+        return true
+    end
+    return false
 end
 
 -- ---------- event wiring ----------
