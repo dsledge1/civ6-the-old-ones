@@ -28,7 +28,8 @@ local PACK_PORTRAITS = {
 local m_OptionIM = InstanceManager:new("OptionInstance", "Button", Controls.OptionStack)
 local m_PanelExpanded = true
 local m_ActiveTab = "ACTIONS"
-local m_NextPriestPromo = nil -- "ACTIONS" or "NETWORK"
+local m_NextPriestPromo = nil
+local m_AltPriestPromo = nil -- "ACTIONS" or "NETWORK"
 local m_LastRenderedOmenCount = 0
 local m_DismissedOmenCount = 0
 local m_OmenBannerTurn = -1
@@ -544,16 +545,26 @@ local function Refresh()
             if k == order[6].key then return base and left1 and right1 and left2 and right2 end
             return false
         end
-        local nextPromo = nil
+        local eligible = {}
         local allDone = true
         for i = 1, #order do
             if not unlocked(order[i].key) then
                 allDone = false
-                if nextPromo == nil and prereq(order[i].key) then nextPromo = order[i] end
+                if prereq(order[i].key) then table.insert(eligible, order[i]) end
             end
         end
+        local nextPromo = eligible[1]
+        local altPromo = eligible[2]
         local showPriest = show and priestPack and not banishedNow and not allDone and nextPromo ~= nil
+        local showAlt = showPriest and altPromo ~= nil
         m_NextPriestPromo = showPriest and nextPromo.key or nil
+        m_AltPriestPromo = showAlt and altPromo.key or nil
+        if Controls.PriestPromoAltButton then
+            Controls.PriestPromoAltButton:SetHide(not showAlt)
+            if showAlt then
+                Controls.PriestPromoAltButton:SetText(altPromo.name .. " (" .. tostring(altPromo.cost) .. " Dread)")
+            end
+        end
         if Controls.PriestPromoButton then
             Controls.PriestPromoButton:SetHide(not showPriest)
             if showPriest then
@@ -566,6 +577,33 @@ local function Refresh()
                 Controls.PriestStatusLabel:SetText("High Priest of R'lyeh: " .. nextPromo.name .. " — " .. nextPromo.effect)
             end
         end
+    end
+    if Controls.StudyTomeButton or Controls.TomeStatusLabel then
+        local tomeStage = tonumber(Game.GetProperty("OO_TOME_STAGE") or 0) or 0
+        local tomeNames = { "The Pnakotic Manuscripts", "The Book of Dagon", "Unaussprechlichen Kulten", "De Vermis Mysteriis", "The Necronomicon" }
+        local tomeCosts = { "2 Whispers", "3 Whispers, 20 Dread", "3 Whispers, 35 Dread", "4 Whispers, 50 Dread", "5 Whispers, 80 Dread" }
+        local showTome = show and not banishedNow and tomeStage < 5
+        if Controls.StudyTomeButton then
+            Controls.StudyTomeButton:SetHide(not showTome)
+            if showTome then
+                Controls.StudyTomeButton:SetText("Study: " .. tomeNames[tomeStage + 1] .. " (" .. tomeCosts[tomeStage + 1] .. ")")
+            end
+        end
+        if Controls.TomeStatusLabel then
+            Controls.TomeStatusLabel:SetHide(not show)
+            if tomeStage >= 5 then
+                Controls.TomeStatusLabel:SetText("Forbidden Tomes: all 5 volumes studied")
+            else
+                Controls.TomeStatusLabel:SetText("Forbidden Tomes: " .. tostring(tomeStage) .. "/5 studied")
+            end
+            if not show or banishedNow then Controls.TomeStatusLabel:SetHide(true) end
+        end
+    end
+    if Controls.SanityCrisisBox then
+        local localID = Game.GetLocalPlayer()
+        local pending = tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_" .. tostring(localID)) or 0) or 0
+        local showCrisis = (not show) and pending ~= 0 and not banishedNow
+        Controls.SanityCrisisBox:SetHide(not showCrisis)
     end
     if Controls.ProphecyLabel then
         local stage = tonumber(Game.GetProperty("OO_PROPHECY_STAGE") or 0) or 0
@@ -900,6 +938,20 @@ local function Initialize()
         if m_NextPriestPromo ~= nil then
             SendScriptOp("OldOnes_UnlockGovPromo", { { k = "Promo", v = m_NextPriestPromo } })
         end
+    end) end
+    if Controls.PriestPromoAltButton then Controls.PriestPromoAltButton:RegisterCallback(Mouse.eLClick, function()
+        if m_AltPriestPromo ~= nil then
+            SendScriptOp("OldOnes_UnlockGovPromo", { { k = "Promo", v = m_AltPriestPromo } })
+        end
+    end) end
+    if Controls.StudyTomeButton then Controls.StudyTomeButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_StudyTome", {})
+    end) end
+    if Controls.SanityQuarantineButton then Controls.SanityQuarantineButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_ResolveCityEvent", { { k = "Choice", v = "QUARANTINE" } })
+    end) end
+    if Controls.SanityStudyButton then Controls.SanityStudyButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_ResolveCityEvent", { { k = "Choice", v = "STUDY" } })
     end) end
     if Controls.BoonAButton then Controls.BoonAButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(1) end) end
     if Controls.BoonBButton then Controls.BoonBButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(2) end) end

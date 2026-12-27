@@ -134,7 +134,7 @@ const LUA_HARNESS = [
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OldOnes_StudyTome=MakeEvent(), OldOnes_ResolveCityEvent=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -180,7 +180,7 @@ function evalLua(L, code) {
 }
 
 const VMA = initVM(), VMB = initVM();
-const PREPS = ['PREP_CTHULHU_DREAMS', 'PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DEEP_ONE', 'PREP_CTHULHU_MARK_SITE', 'PREP_CTHULHU_ABYSSAL_RIFT'];
+const PREPS = ['PREP_CTHULHU_DREAMS', 'PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DEEP_ONE', 'PREP_CTHULHU_MARK_SITE', 'PREP_CTHULHU_ABYSSAL_RIFT', 'PREP_CTHULHU_DREAM_WEAVE', 'PREP_CTHULHU_INFILTRATE'];
 const stats = {
   campaigns: 0, pairedChecked: 0, desyncs: 0, crashes: 0, zeroActionWins: 0, responseWindowViolations: 0,
   stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0, totalEnthralls: 0, catastropheFired: 0, elderSignBanishments: 0, boonPicks: 0, dossierClues: 0, boonGames: 0, dossierGames: 0, humanBoonPicks: 0, directiveActivations: 0, prophecyStageSum: 0, prophecyDone: 0, bossPhase2: 0, bossPhase3: 0, cthulhuWins: 0,
@@ -242,6 +242,36 @@ for (let i = 0; i < count; i++) {
           const bOp = '__ENV.fire("OldOnes_ChooseBoon", 0, { Tier=' + pending + ', Boon="' + picks[pending] + '" }); return ""';
           evalLua(VMA, bOp); if (checkPair) evalLua(VMB, bOp);
           stats.humanBoonPicks++;
+        }
+      }
+      if (opts.oldOnesHuman && (cohortIdx === 0 || cohortIdx === 2)) {
+        const priest = ['GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT','GOVERNOR_PROMOTION_OLDONES_DREAM_VOICE','GOVERNOR_PROMOTION_OLDONES_ABYSSAL_TITHE','GOVERNOR_PROMOTION_OLDONES_INNSMOUTH_SHROUD','GOVERNOR_PROMOTION_OLDONES_CALL_DEEP','GOVERNOR_PROMOTION_OLDONES_HERALD_AWAKENING'];
+        for (const promo of priest) {
+          const beforeP = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_GOVP_' + promo + '") or 0)'));
+          if (beforeP !== 1) {
+            const pOp = '__ENV.fire("OldOnes_UnlockGovPromo", 0, { Promo="' + promo + '" }); return ""';
+            evalLua(VMA, pOp); if (checkPair) evalLua(VMB, pOp);
+            const afterP = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_GOVP_' + promo + '") or 0)'));
+            if (afterP === 1) stats.priestUnlocks = (stats.priestUnlocks || 0) + 1;
+            break;
+          }
+        }
+        const beforeT = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_TOME_STAGE") or 0)'));
+        const tOp = '__ENV.fire("OldOnes_StudyTome", 0, {}); return ""';
+        evalLua(VMA, tOp); if (checkPair) evalLua(VMB, tOp);
+        const afterT = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_TOME_STAGE") or 0)'));
+        if (afterT > beforeT) stats.tomeStudies = (stats.tomeStudies || 0) + (afterT - beforeT);
+      }
+      if (cohortIdx !== 3) {
+        for (const pid of [1, 2, 3]) {
+          const pending = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '") or 0)'));
+          if (pending !== 0) {
+            const choice = (t % 2 === 0) ? 'STUDY' : 'QUARANTINE';
+            const sOp = '__ENV.fire("OldOnes_ResolveCityEvent", ' + pid + ', { Choice="' + choice + '" }); return ""';
+            evalLua(VMA, sOp); if (checkPair) evalLua(VMB, sOp);
+            const afterS = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '") or 0)'));
+            if (afterS === 0) stats.sanityResolves = (stats.sanityResolves || 0) + 1;
+          }
         }
       }
       if (cohortIdx !== 3 && (t % 6) === 0) {
@@ -346,6 +376,9 @@ def main():
             "bossPhase2": sum(r.get("bossPhase2", 0) for r in results),
             "bossPhase3": sum(r.get("bossPhase3", 0) for r in results),
             "cthulhuWins": sum(r.get("cthulhuWins", 0) for r in results),
+            "priestUnlocks": sum(r.get("priestUnlocks", 0) for r in results),
+            "tomeStudies": sum(r.get("tomeStudies", 0) for r in results),
+            "sanityResolves": sum(r.get("sanityResolves", 0) for r in results),
             "avgDread": round(sum(r["dreadSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "avgExposure": round(sum(r["exposureSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "winsByPath": {},
@@ -357,7 +390,7 @@ def main():
 
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
         md = [
-            "# The Old Ones v0.12.1 — 1,000-Game organic Balance & Desync Soak Report",
+            "# The Old Ones v0.13.0 — 1,000-Game organic Balance & Desync Soak Report",
             "",
             f"- **Total campaigns simulated:** {agg['campaigns']} (real Lua scripts via Fengari, {elapsed:.1f}s)",
             f"- **Paired 2-VM lockstep MP desync checks:** {agg['pairedChecked']} campaigns -> **{agg['desyncs']} desyncs**",
@@ -381,6 +414,9 @@ def main():
             f"- **Raid Boss Phase II reached:** {agg['bossPhase2']}",
             f"- **Raid Boss Phase III reached:** {agg['bossPhase3']}",
             f"- **Cthulhu victories (Ritual/Cabal/Dreaming/Sunken Age/Conquest):** {agg['cthulhuWins']}",
+            f"- **High Priest promotions unlocked via script op:** {agg.get('priestUnlocks', 0)}",
+            f"- **Forbidden Tomes studied via script op:** {agg.get('tomeStudies', 0)}",
+            f"- **City Sanity Crises resolved via script op:** {agg.get('sanityResolves', 0)}",
             f"- **Mean final Dread / Exposure:** {agg['avgDread']} Dread / {agg['avgExposure']}% Exposure",
             "",
             "## Cohorts (250 campaigns each)",

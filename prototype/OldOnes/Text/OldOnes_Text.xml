@@ -579,6 +579,10 @@
     <Replace Tag="LOC_GOVP_PRIEST_2B_DESC" Language="en_US"><Text>Calls one Deep One to the sunken lair.</Text></Replace>
     <Replace Tag="LOC_GOVP_PRIEST_3A_NAME" Language="en_US"><Text>Herald of Awakening</Text></Replace>
     <Replace Tag="LOC_GOVP_PRIEST_3A_DESC" Language="en_US"><Text>+4 Whispers and +6 Dread as the herald announces the Awakening.</Text></Replace>
+      <Replace Tag="LOC_OLDONES_TOME_BUTTON" Language="en_US"><Text>Study Forbidden Tome</Text></Replace>
+    <Replace Tag="LOC_OLDONES_SANITY_CRISIS" Language="en_US"><Text>City Sanity Crisis</Text></Replace>
+    <Replace Tag="LOC_OLDONES_SANITY_QUARANTINE" Language="en_US"><Text>Quarantine &amp; Burn Tomes</Text></Replace>
+    <Replace Tag="LOC_OLDONES_SANITY_STUDY" Language="en_US"><Text>Study the Visions</Text></Replace>
   </LocalizedText>
 
 </GameData>

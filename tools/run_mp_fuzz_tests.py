@@ -131,7 +131,7 @@ const HARNESS_LUA = [
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OldOnes_StudyTome=MakeEvent(), OldOnes_ResolveCityEvent=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -334,6 +334,27 @@ for (let c = 0; c < numCampaigns; c++) {
         const bOp = '__ENV.fire("OldOnes_ChooseBoon", 0, { Tier=' + pending + ', Boon="' + picks[pending] + '" }); return ""';
         callLua(vmA, bOp); callLua(vmB, bOp);
         humanBoonPicks++;
+      }
+    }
+    if (oldOnesHuman) {
+      const priest = ['GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT','GOVERNOR_PROMOTION_OLDONES_DREAM_VOICE','GOVERNOR_PROMOTION_OLDONES_ABYSSAL_TITHE','GOVERNOR_PROMOTION_OLDONES_INNSMOUTH_SHROUD','GOVERNOR_PROMOTION_OLDONES_CALL_DEEP','GOVERNOR_PROMOTION_OLDONES_HERALD_AWAKENING'];
+      for (const promo of priest) {
+        const beforeP = Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_GOVP_' + promo + '") or 0)'));
+        if (beforeP !== 1) {
+          const pOp = '__ENV.fire("OldOnes_UnlockGovPromo", 0, { Promo="' + promo + '" }); return ""';
+          callLua(vmA, pOp); callLua(vmB, pOp);
+          break;
+        }
+      }
+      const tOp = '__ENV.fire("OldOnes_StudyTome", 0, {}); return ""';
+      callLua(vmA, tOp); callLua(vmB, tOp);
+    }
+    for (const pid of [1, 2, 3]) {
+      const pending = Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_SANITY_CRISIS_CITY_' + pid + '") or 0)'));
+      if (pending !== 0) {
+        const choice = (t % 2 === 0) ? 'STUDY' : 'QUARANTINE';
+        const sOp = '__ENV.fire("OldOnes_ResolveCityEvent", ' + pid + ', { Choice="' + choice + '" }); return ""';
+        callLua(vmA, sOp); callLua(vmB, sOp);
       }
     }
     if (fRand(5) === 0) {

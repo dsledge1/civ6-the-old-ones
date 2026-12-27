@@ -14,6 +14,7 @@ Checks:
 """
 import glob, math, os, re, sqlite3, struct, subprocess, sys, urllib.request, wave
 import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,27 +24,32 @@ CACHE = os.path.join(REPO, ".cache", "civ6ref")
 SCHEMA_URL = "https://raw.githubusercontent.com/mrobaczyk/civ6/main/Base/Assets/Gameplay/Data/Schema/01_GameplaySchema.sql"
 LUAPARSE = os.path.join(REPO, ".cache", "luatools", "node_modules", "luaparse")
 
-GAMEPLAY_SQL = [
-    "Data/OldOnes_LorePackSchema.sql",
-    "Data/OldOnes_Civ.sql",
-    "Data/OldOnes_Promotions.sql",
-    "Data/OldOnes_Units.sql",
-    "Data/OldOnes_DeepOnePromotions.sql",
-    "Data/LorePack_Cthulhu.sql",
-    "Data/LorePack_Nyarlathotep.sql",
-    "Data/LorePack_Hastur.sql",
-    "Data/OldOnes_Crises.sql",
-    "Data/LorePack_YogSothoth.sql",
-    "Data/OldOnes_Governors.sql",
-    "Data/OldOnes_Arcana.sql",
-    "Data/OldOnes_SecretCultist.sql",
-    "Data/OldOnes_Endgame.sql",
-    "Data/OldOnes_StealthRules.sql",
-    "Data/OldOnes_R12_VictoryFix.sql",
-    "Data/OldOnes_NoReligiousVictory.sql",
-    "Data/OldOnes_MountainsFallback.sql",
-    "Data/OldOnes_DefeatFallback.sql",
-]
+
+def gameplay_sql_from_modinfo():
+    """SQL load order from OldOnes.modinfo InGameActions UpdateDatabase, sorted by LoadOrder."""
+    root = ET.parse(os.path.join(MOD, "OldOnes.modinfo")).getroot()
+    actions = []
+    ingame = root.find("InGameActions")
+    if ingame is None:
+        return []
+    for i, action in enumerate(list(ingame)):
+        if action.tag != "UpdateDatabase":
+            continue
+        order_el = action.find("./Properties/LoadOrder")
+        order = int(order_el.text) if order_el is not None and order_el.text else 0
+        files = [f.text.strip() for f in action.findall("File") if f.text and f.text.strip().endswith(".sql")]
+        actions.append((order, i, files))
+    actions.sort(key=lambda row: (row[0], row[1]))
+    ordered = []
+    for _, _, files in actions:
+        ordered.extend(files)
+    for extra in ("Data/OldOnes_MountainsFallback.sql", "Data/OldOnes_DefeatFallback.sql"):
+        if extra not in ordered and os.path.exists(os.path.join(MOD, extra)):
+            ordered.append(extra)
+    return ordered
+
+GAMEPLAY_SQL = gameplay_sql_from_modinfo()
+
 CONFIG_SQL = ["Config/OldOnes_Config.sql"]
 CONFIG_STUBS = """
 CREATE TABLE Players (Domain TEXT NOT NULL DEFAULT 'Players:StandardPlayers', CivilizationType TEXT NOT NULL,
@@ -377,5 +383,5 @@ if __name__ == "__main__":
     check_wav()
     check_v062_live_fixes()
     check_zero_return_tonumber()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.12.1)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.13.0)")
     sys.exit(1 if failures else 0)

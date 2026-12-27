@@ -573,7 +573,7 @@ end
 
 -- ---------- influence (Cabal) & madness (The Dreaming) ----------
 local function InfluenceKey(ownerID, cityID) return "OO_INF_" .. ownerID .. "_" .. cityID end
-local function MadnessKey(ownerID, cityID)   return "OO_MAD_" .. ownerID .. "_" .. cityID end
+local function MadnessKey(ownerID, cityID)   return "OO_MAD_" .. I(ownerID) .. "_" .. I(cityID) end
 
 local function GetInfluence(ownerID, cityID) return GNum(InfluenceKey(ownerID, cityID)) end
 local function GetMadness(ownerID, cityID)   return GNum(MadnessKey(ownerID, cityID)) end
@@ -1331,6 +1331,10 @@ local function OnEnthrallMortal(playerID, params)
     Game.SetProperty("OO_ENTHRALL_COUNT", GNum("OO_ENTHRALL_COUNT") + 1)
     AddDread(10, "Enthrall Mortal")
     AddExposure(15, "Enthrall Mortal")
+    if GNum("OO_TOME_STAGE") >= 3 then
+        AddDread(10, "Unaussprechlichen Kulten")
+        AddExposure(-5, "Unaussprechlichen Kulten")
+    end
     PublishNetworkSummary()
 
     local civLabel = "Rival " .. tostring(bestOwner)
@@ -2148,6 +2152,7 @@ local function DoAwaken(reason)
     AppendRecapEvent(turn, "AWAKEN", "R'lyeh rose at (" .. I(GNum("OO_RLYEH_X")) .. "," .. I(GNum("OO_RLYEH_Y")) .. ")! Stage I: The Rising.")
     W9.EnterBossPhase(1)
     W9.DeliverBoonStarSpawn()
+    W9.TryTomeStarSpawn()
 end
 
 local function TickAwakeningWaves(turn)
@@ -2399,6 +2404,10 @@ local function CheckRitual()
             if #sites == 0 then return end
             pPlayer:SetProperty(P_CHAN_START, turn)
             pPlayer:SetProperty(P_CHAN_PLOT, sites[1])
+            if GNum("OO_TOME_STAGE") >= 5 and GNum("OO_TOME_RITUAL_BONUS") == 0 then
+                Game.SetProperty("OO_TOME_RITUAL_BONUS", 1)
+                AddDread(math.floor(dread * 20 / 100), "Necronomicon ritual milestone")
+            end
         end
         return
     end
@@ -2889,6 +2898,16 @@ local function ComputeStateHash()
         "BOSS=" .. I(GNum("OO_BOSS_PHASE")),
         "BLSS=" .. I(GNum("OO_BOSS_LASTSTAND_SPAWNED")),
         "DLST=" .. tostring(Game.GetProperty("OO_DIRECTIVE_LAST") or ""),
+        "GP1=" .. I(GNum("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT")),
+        "GP2=" .. I(GNum("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_DREAM_VOICE")),
+        "GP3=" .. I(GNum("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_ABYSSAL_TITHE")),
+        "GP4=" .. I(GNum("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_INNSMOUTH_SHROUD")),
+        "GP5=" .. I(GNum("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_CALL_DEEP")),
+        "GP6=" .. I(GNum("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_HERALD_AWAKENING")),
+        "TOME=" .. I(GNum("OO_TOME_STAGE")),
+        "TSTAR=" .. I(GNum("OO_TOME_STAR_DONE")),
+        "TRIT=" .. I(GNum("OO_TOME_RITUAL_BONUS")),
+        "SAN=" .. W9.SanityHash(),
         "ROPN=" .. I(GNum("OO_RIFTS_OPENED")),
     }, "|")
 end
@@ -3182,7 +3201,7 @@ end
 function W9.ContribHash()
     local parts = {}
     for i = 0, MAX_PLAYER_SLOTS - 1 do
-        parts[#parts + 1] = tostring(GNum("OO_POST_AWAKEN_CONTRIB_" .. i))
+        parts[#parts + 1] = I(GNum("OO_POST_AWAKEN_CONTRIB_" .. i))
     end
     return table.concat(parts, ",")
 end
@@ -3289,7 +3308,7 @@ function W9.GrantProphecy(stage)
     if GNum("OO_PROPHECY_STAGE") >= stage then return end
     if stage == 1 then
         pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 3)
-        pOO:SetProperty(P_DREAD, PNum(pOO, P_DREAD) + 15)
+        pOO:SetProperty(P_DREAD, PNum(pOO, P_DREAD) + W9.TomeMilestoneDread(15))
         AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy I: First Blood of the Deep (+3 Whispers, +15 Dread).")
     elseif stage == 2 then
         pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 4)
@@ -3298,7 +3317,7 @@ function W9.GrantProphecy(stage)
         AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy II: When the Stars Align (+4 Whispers, -15 Exposure).")
     elseif stage == 3 then
         pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 5)
-        pOO:SetProperty(P_DREAD, PNum(pOO, P_DREAD) + 25)
+        pOO:SetProperty(P_DREAD, PNum(pOO, P_DREAD) + W9.TomeMilestoneDread(25))
         AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy III: The Sunken Choir (+5 Whispers, +25 Dread).")
     end
     Game.SetProperty("OO_PROPHECY_STAGE", stage)
@@ -3486,6 +3505,174 @@ function W9.TryLastStandSpawn()
     return false
 end
 
+
+-- Wave 12 (v0.13.0): Forbidden Tomes and defender City Sanity Crises.
+function W9.SanityHash()
+    local parts = {}
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        table.insert(parts, I(GNum("OO_SANITY_CRISIS_CITY_" .. tostring(i))))
+        table.insert(parts, I(GNum("OO_SANITY_CD_" .. tostring(i))))
+    end
+    return table.concat(parts, ",")
+end
+
+function W9.TomeMilestoneDread(base)
+    if GNum("OO_TOME_STAGE") >= 5 then return math.floor(base * 120 / 100) end
+    return base
+end
+
+function W9.TryTomeStarSpawn()
+    if GNum("OO_TOME_STAGE") < 5 or GNum("OO_TOME_STAR_DONE") == 1 then return false end
+    if IsBanished() or not IsAwakened() then return false end
+    local rawX = Game.GetProperty("OO_RLYEH_X")
+    local rawY = Game.GetProperty("OO_RLYEH_Y")
+    if rawX == nil or rawY == nil then return false end
+    local rx, ry = tonumber(rawX), tonumber(rawY)
+    if rx == nil or ry == nil or rx < 0 or ry < 0 then return false end
+    if Map.GetPlot(rx, ry) == nil then return false end
+    local made = nil
+    local ok, u = pcall(function()
+        return UnitManager.InitUnitValidAdjacentHex(g_OldOnesID, "UNIT_OLDONES_STAR_SPAWN", rx, ry)
+    end)
+    made = (ok and u ~= nil) and u or SpawnUnit(g_OldOnesID, "UNIT_OLDONES_STAR_SPAWN", rx, ry)
+    if made ~= nil then
+        Game.SetProperty("OO_TOME_STAR_DONE", 1)
+        return true
+    end
+    return false
+end
+
+W9.TOMES = {
+    { name = "The Pnakotic Manuscripts", whispers = 2, dread = 0, omen = "The Pnakotic Manuscripts whisper of cities that dreamed before the sea." },
+    { name = "The Book of Dagon", whispers = 3, dread = 20, omen = "The Book of Dagon names the tides that will carry the Deep Ones ashore." },
+    { name = "Unaussprechlichen Kulten", whispers = 3, dread = 35, omen = "Unaussprechlichen Kulten records rites no living tongue should finish." },
+    { name = "De Vermis Mysteriis", whispers = 4, dread = 50, omen = "De Vermis Mysteriis opens, and the infiltrated cities begin to dream together." },
+    { name = "The Necronomicon", whispers = 5, dread = 80, omen = "The Necronomicon is read aloud, and something vast turns in its sleep." },
+}
+
+function W9.StudyTome(playerID)
+    if playerID ~= g_OldOnesID or g_OldOnesID < 0 then return false end
+    if IsBanished() then return false end
+    local stage = GNum("OO_TOME_STAGE")
+    if stage >= 5 then return false end
+    local tome = W9.TOMES[stage + 1]
+    if tome == nil then return false end
+    local pPlayer = Players[g_OldOnesID]
+    if pPlayer == nil then return false end
+    if PNum(pPlayer, P_WHISPERS) < tome.whispers then return false end
+    if PNum(pPlayer, P_DREAD) < tome.dread then return false end
+    pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) - tome.whispers)
+    pPlayer:SetProperty(P_DREAD, PNum(pPlayer, P_DREAD) - tome.dread)
+    Game.SetProperty("OO_TOME_STAGE", stage + 1)
+    AppendRecapEvent(Game.GetCurrentGameTurn(), "TOME", tome.omen)
+    W9.AppendClue("A forbidden tome was studied: " .. tome.name .. ".")
+    if stage + 1 >= 5 then W9.TryTomeStarSpawn() end
+    Log("Studied forbidden tome " .. tostring(stage + 1) .. ": " .. tome.name)
+    return true
+end
+
+function W9.OnStudyTome(playerID, params)
+    W9.StudyTome(playerID)
+end
+
+function W9.TickTomes(turn)
+    if g_OldOnesID < 0 or IsBanished() then return end
+    local stage = GNum("OO_TOME_STAGE")
+    local pPlayer = Players[g_OldOnesID]
+    if pPlayer == nil then return end
+    if stage >= 1 and turn > 0 and (turn % ScaleTurns(8)) == 0 then
+        pPlayer:SetProperty(P_WHISPERS, PNum(pPlayer, P_WHISPERS) + 1)
+    end
+    if stage >= 2 then
+        local sites = #SplitSites()
+        if sites > 0 then AddDread(2 * sites, "Book of Dagon") end
+    end
+    if stage >= 4 then
+        for i = 0, MAX_PLAYER_SLOTS - 1 do
+            local p = Players[i]
+            if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
+                for _, city in p:GetCities():Members() do
+                    if GetInfluence(i, city:GetID()) > 0 then
+                        AddMadness(i, city:GetID(), 2, "De Vermis Mysteriis")
+                    end
+                end
+            end
+        end
+    end
+    if stage >= 5 then W9.TryTomeStarSpawn() end
+    PublishNetworkSummary()
+end
+
+function W9.TickSanityCrises()
+    if g_OldOnesID < 0 or IsBanished() then return end
+    local turn = Game.GetCurrentGameTurn()
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsAlive() and p:IsMajor() then
+            local pendingKey = "OO_SANITY_CRISIS_CITY_" .. tostring(i)
+            local cdKey = "OO_SANITY_CD_" .. tostring(i)
+            if GNum(pendingKey) == 0 and turn >= GNum(cdKey) then
+                for _, city in p:GetCities():Members() do
+                    if GetMadness(i, city:GetID()) >= 50 then
+                        Game.SetProperty(pendingKey, city:GetID())
+                        break
+                    end
+                end
+            end
+        end
+    end
+end
+
+function W9.AddSanityResolve(amount, reason, actorID)
+    local ok = AddCoalitionResolve(amount, reason, actorID)
+    if not ok and not IsBanished() then
+        local prev = GNum("OO_COALITION_RESOLVE")
+        Game.SetProperty("OO_COALITION_RESOLVE", math.min(100, prev + amount))
+    end
+end
+
+function W9.ResolveCityEvent(playerID, choice)
+    if g_OldOnesID < 0 or playerID == nil or playerID == g_OldOnesID then return false end
+    if IsBanished() then return false end
+    local p = Players[playerID]
+    if p == nil or not p:IsAlive() or not p:IsMajor() then return false end
+    local pendingKey = "OO_SANITY_CRISIS_CITY_" .. tostring(playerID)
+    local cityID = GNum(pendingKey)
+    if cityID == 0 then return false end
+    local city = nil
+    for _, c in p:GetCities():Members() do
+        if c:GetID() == cityID then city = c end
+    end
+    if city == nil then return false end
+    local turn = Game.GetCurrentGameTurn()
+    if choice == "QUARANTINE" then
+        local gold = 0
+        local okG, bal = pcall(function() return p:GetTreasury():GetGoldBalance() end)
+        if okG and type(bal) == "number" then gold = bal end
+        if gold < 100 then return false end
+        pcall(function() p:GetTreasury():ChangeGoldBalance(-100) end)
+        AddMadness(playerID, cityID, -25, "Quarantine and Burn Tomes")
+        W9.AddSanityResolve(10, "Quarantine and Burn Tomes", playerID)
+    elseif choice == "STUDY" then
+        local cur = GetMadness(playerID, cityID)
+        local add = math.min(5, math.max(0, 100 - cur))
+        if add > 0 then AddMadness(playerID, cityID, add, "Study the Visions") end
+        W9.AddSanityResolve(20, "Study the Visions", playerID)
+        W9.AppendClue("A defender studied forbidden visions in a troubled city.")
+    else
+        return false
+    end
+    Game.SetProperty(pendingKey, 0)
+    Game.SetProperty("OO_SANITY_CD_" .. tostring(playerID), turn + ScaleTurns(10))
+    PublishNetworkSummary()
+    return true
+end
+
+function W9.OnResolveCityEvent(playerID, params)
+    if params == nil then return false end
+    return W9.ResolveCityEvent(playerID, params.Choice)
+end
+
 -- ---------- event wiring ----------
 local function OnGameTurnStarted(turn)
     if g_OldOnesID < 0 then return end
@@ -3501,6 +3688,8 @@ local function OnGameTurnStarted(turn)
     W9.TickDirectives()
     W9.CheckProphecies()
     W9.TickBossPhases()
+    W9.TickTomes(turn)
+    W9.TickSanityCrises()
 
     if not IsAwakened() then
         AuditIsolation()
@@ -3631,6 +3820,12 @@ local function Initialize()
     if GameEvents.OldOnes_ChooseBoon ~= nil then
         GameEvents.OldOnes_ChooseBoon.Add(W9.OnChooseBoon)
     end
+    if GameEvents.OldOnes_StudyTome ~= nil then
+        GameEvents.OldOnes_StudyTome.Add(W9.OnStudyTome)
+    end
+    if GameEvents.OldOnes_ResolveCityEvent ~= nil then
+        GameEvents.OldOnes_ResolveCityEvent.Add(W9.OnResolveCityEvent)
+    end
     if GameEvents.OldOnes_ActivateDirective ~= nil then
         GameEvents.OldOnes_ActivateDirective.Add(W9.OnActivateDirective)
     end
@@ -3666,6 +3861,8 @@ OldOnes_Gameplay = {
     ChooseBoon = function(playerID, params) return W9.OnChooseBoon(playerID, params) end,
     ActivateDirective = function(playerID, params) return W9.OnActivateDirective(playerID, params) end,
     W9 = W9,
+    StudyTome = function(playerID) return W9.StudyTome(playerID) end,
+    ResolveCityEvent = function(playerID, choice) return W9.ResolveCityEvent(playerID, choice) end,
 }
 
 Initialize()

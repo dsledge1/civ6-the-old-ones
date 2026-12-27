@@ -364,6 +364,8 @@ local function BuildMockEnv(opts)
         OldOnes_CleanseWonder = MakeEvent(),
         OldOnes_ChannelCounterRitual = MakeEvent(),
         OldOnes_EnthrallMortal = MakeEvent(),
+        OldOnes_StudyTome = MakeEvent(),
+        OldOnes_ResolveCityEvent = MakeEvent(),
         OnPillage           = MakeEvent(),
     }
 
@@ -2962,6 +2964,181 @@ do
     Game.SetProperty("OO_BOSS_LASTSTAND_SPAWNED", 1)
     local h1 = OldOnes_Gameplay.ComputeStateHash()
     Assert(h0 ~= h1, "P3-6: State hash includes OO_BOSS_LASTSTAND_SPAWNED")
+end
+
+
+-- SUITE 33: Wave 12 v0.13.0 Forbidden Tomes, Sanity Crises, dual High Priest buttons
+-- =====================================================================================
+do
+    TLog("--- SUITE 33: Wave 12 v0.13.0 Tomes, Sanity Crises & Priest branches ---")
+    local env = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_WHISPERS", 30)
+    Players[0]:SetProperty("OO_DREAD", 300)
+    AssertEq(OldOnes_Gameplay.StudyTome(1), false, "Tome: defender cannot study")
+    local w0 = Players[0]:GetProperty("OO_WHISPERS")
+    AssertEq(OldOnes_Gameplay.StudyTome(0), true, "Tome: stage 1 Pnakotic Manuscripts")
+    AssertEq(Game.GetProperty("OO_TOME_STAGE"), 1, "Tome: stage is 1")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), w0 - 2, "Tome: stage 1 costs 2 Whispers")
+    Assert(string.find(tostring(Game.GetProperty("OO_RECAP_LOG") or ""), "Pnakotic", 1, true) ~= nil, "Tome: Chronicle records the Pnakotic Manuscripts")
+    Assert(string.find(tostring(Game.GetProperty("OO_DOSSIER_CLUES") or ""), "forbidden tome", 1, true) ~= nil, "Tome: Dossier gets a coordinate-free clue")
+    AssertEq(OldOnes_Gameplay.StudyTome(0), true, "Tome: stage 2 Book of Dagon")
+    AssertEq(OldOnes_Gameplay.StudyTome(0), true, "Tome: stage 3 Unaussprechlichen Kulten")
+    AssertEq(OldOnes_Gameplay.StudyTome(0), true, "Tome: stage 4 De Vermis Mysteriis")
+    AssertEq(Game.GetProperty("OO_TOME_STAGE"), 4, "Tome: stage is 4")
+    local savedInit, savedAdj = UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex
+    AssertEq(OldOnes_Gameplay.StudyTome(0), true, "Tome: stage 5 Necronomicon")
+    AssertEq(Game.GetProperty("OO_TOME_STAGE"), 5, "Tome: stage is 5")
+    AssertEq(OldOnes_Gameplay.StudyTome(0), false, "Tome: cannot study past stage 5")
+
+    local envB = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_WHISPERS", 10)
+    Game.SetProperty("OO_BANISHED", 1)
+    AssertEq(OldOnes_Gameplay.StudyTome(0), false, "Tome: rejected when banished")
+    AssertEq(tonumber(Game.GetProperty("OO_TOME_STAGE") or 0) or 0, 0, "Tome: banished study does not advance")
+
+    local envW = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_WHISPERS", 1)
+    AssertEq(OldOnes_Gameplay.StudyTome(0), false, "Tome: rejected when Whispers are insufficient")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 1, "Tome: failed study does not charge Whispers")
+
+    local envP = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_TOME_STAGE", 1)
+    Players[0]:SetProperty("OO_WHISPERS", 0)
+    envP.setTurn(8)
+    OldOnes_Gameplay.W9.TickTomes(8)
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 1, "Tome: Pnakotic Manuscripts grant +1 Whisper every 8 turns")
+
+    local envN = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    OldOnes_Gameplay.DoAwaken("suite 33 tome")
+    Game.SetProperty("OO_TOME_STAGE", 5)
+    Game.SetProperty("OO_TOME_STAR_DONE", 0)
+    UnitManager.InitUnit = function() return nil end
+    UnitManager.InitUnitValidAdjacentHex = function() return nil end
+    AssertEq(OldOnes_Gameplay.W9.TryTomeStarSpawn(), false, "Tome: Necronomicon spawn failure is not marked done")
+    AssertEq(tonumber(Game.GetProperty("OO_TOME_STAR_DONE") or 0) or 0, 0, "Tome: failed star spawn stays retryable")
+    UnitManager.InitUnit, UnitManager.InitUnitValidAdjacentHex = savedInit, savedAdj
+    AssertEq(OldOnes_Gameplay.W9.TryTomeStarSpawn(), true, "Tome: Necronomicon spawn retries successfully")
+    AssertEq(Game.GetProperty("OO_TOME_STAR_DONE"), 1, "Tome: successful star spawn is guarded")
+    AssertEq(OldOnes_Gameplay.W9.TryTomeStarSpawn(), false, "Tome: star spawn does not repeat")
+    Game.SetProperty("OO_TOME_STAR_DONE", 0)
+    Game.SetProperty("OO_RLYEH_X", nil)
+    Game.SetProperty("OO_RLYEH_Y", nil)
+    AssertEq(OldOnes_Gameplay.W9.TryTomeStarSpawn(), false, "Tome: unset R'lyeh coordinates do not spawn")
+
+    local envH = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local h0 = OldOnes_Gameplay.ComputeStateHash()
+    Game.SetProperty("OO_TOME_STAGE", 2)
+    local h1 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h0 ~= h1, "Tome: hash includes OO_TOME_STAGE")
+    Game.SetProperty("OO_TOME_STAR_DONE", 1)
+    local h2 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h1 ~= h2, "Tome: hash includes OO_TOME_STAR_DONE")
+    Game.SetProperty("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT", 1)
+    local h3 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h2 ~= h3, "P3-3: hash includes individual High Priest flags")
+
+    local envS = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_MAD_1_1", 50)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), 1, "Sanity: crisis triggers at Madness >= 50")
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(0, "STUDY"), false, "Sanity: Old Ones cannot resolve a defender crisis")
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(2, "STUDY"), false, "Sanity: another defender cannot resolve this crisis")
+    local gold0 = Players[1]:GetTreasury():GetGoldBalance()
+    local mad0 = tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0
+    local res0 = tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "QUARANTINE"), true, "Sanity: owner resolves Quarantine")
+    AssertEq(Players[1]:GetTreasury():GetGoldBalance(), gold0 - 100, "Sanity: Quarantine costs 100 Gold")
+    AssertEq(tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0, math.max(0, mad0 - 25), "Sanity: Quarantine reduces Madness by 25")
+    Assert((tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0) >= res0 + 10, "Sanity: Quarantine adds 10 Coalition Resolve")
+    AssertEq(tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_1") or 0) or 0, 0, "Sanity: Quarantine clears the crisis")
+    Game.SetProperty("OO_MAD_1_1", 60)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(tonumber(Game.GetProperty("OO_SANITY_CRISIS_CITY_1") or 0) or 0, 0, "Sanity: cooldown blocks an immediate new crisis")
+
+    local envT = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_MAD_1_1", 55)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    local clues0 = tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0
+    local resT = tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), true, "Sanity: owner resolves Study the Visions")
+    AssertEq(tonumber(Game.GetProperty("OO_MAD_1_1") or 0) or 0, 60, "Sanity: Study adds 5 Madness")
+    Assert((tonumber(Game.GetProperty("OO_COALITION_RESOLVE") or 0) or 0) >= resT + 20, "Sanity: Study adds 20 Coalition Resolve")
+    Assert((tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0) >= clues0 + 1, "Sanity: Study adds a Dossier clue")
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), false, "Sanity: rejected when no crisis is pending")
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 1)
+    Game.SetProperty("OO_BANISHED", 1)
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "STUDY"), false, "Sanity: rejected when banished")
+
+    local envG = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[1]:GetTreasury():ChangeGoldBalance(-950)
+    Game.SetProperty("OO_MAD_1_1", 50)
+    OldOnes_Gameplay.W9.TickSanityCrises()
+    AssertEq(OldOnes_Gameplay.ResolveCityEvent(1, "QUARANTINE"), false, "Sanity: Quarantine rejected when Gold is below 100")
+    AssertEq(Game.GetProperty("OO_SANITY_CRISIS_CITY_1"), 1, "Sanity: failed Quarantine leaves the crisis pending")
+
+    local envHash = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local hs0 = OldOnes_Gameplay.ComputeStateHash()
+    Game.SetProperty("OO_SANITY_CRISIS_CITY_1", 1)
+    local hs1 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(hs0 ~= hs1, "Sanity: hash includes pending city crisis")
+
+    -- Dual priest buttons
+    local envU = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local function mkC()
+        local c = { hidden = false, text = "", cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(s) self.text = s end
+        function c:SetToolTipString(_) end
+        function c:SetDisabled(_) end
+        function c:SetTexture(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local prev = { _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events }
+    local function mkE() local fs = {}; return { Add = function(f) table.insert(fs, f) end, Fire = function(...) for _, f in ipairs(fs) do f(...) end end } end
+    _G.Events = { LoadGameViewStateDone = mkE(), LoadScreenClose = mkE(), LocalPlayerTurnBegin = mkE(), PlayerOperationComplete = mkE(), GameCoreEventPublishComplete = mkE(), DiplomacyStatement = mkE() }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC() } end } end }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+    _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+    _G.UI = { PlaySound = function() end, GetHeadSelectedUnit = function() return nil end, GetHeadSelectedCity = function() return nil end, RequestPlayerOperation = function() end }
+    _G.Controls = {
+        Root = mkC(), OldOnesToggleBtn = mkC(), OmenBanner = mkC(), OmenDismissBtn = mkC(),
+        OmenVignette = mkC(), AwakeningBannerArt = mkC(), OmenBannerTitle = mkC(), OmenBannerBody = mkC(),
+        OptionStack = mkC(), MeterBox = mkC(), NetworkFrame = mkC(),
+        InvestigateButton = mkC(), SanityPurgeButton = mkC(), SealRiftButton = mkC(), PingButton = mkC(),
+        CleanseWonderButton = mkC(), ChannelCounterRitualButton = mkC(), EnthrallMortalButton = mkC(),
+        BoonBanner = mkC(), BoonTitle = mkC(), BoonAButton = mkC(), BoonBButton = mkC(),
+        DirectiveCurfewButton = mkC(), DirectiveLighthouseButton = mkC(), DirectiveWardButton = mkC(),
+        DirectiveStatusLabel = mkC(), ProphecyLabel = mkC(),
+        PriestPromoButton = mkC(), PriestPromoAltButton = mkC(), PriestStatusLabel = mkC(),
+        TomeStatusLabel = mkC(), StudyTomeButton = mkC(),
+        SanityCrisisBox = mkC(), SanityCrisisLabel = mkC(), SanityQuarantineButton = mkC(), SanityStudyButton = mkC(),
+        LeaderPortrait = mkC(), PackBadge = mkC(), Status = mkC(), WinStatus = mkC(),
+        DreadMeterBar = mkC(), DreadMeterLabel = mkC(), ExposureMeterBar = mkC(), ExposureMeterLabel = mkC(), OmenMeterBar = mkC(), OmenPreviewLabel = mkC(), TabRow = mkC(),
+        NetworkLine1 = mkC(), NetworkLine2 = mkC(), ArcanaGovLine = mkC(), SwayListText = mkC(), ReactionsText = mkC(),
+        CrisisActiveBox = mkC(), CrisisActiveTitle = mkC(), CrisisSuppressBtn = mkC(), CrisisEscalateBtn = mkC(),
+        TabActionsBtn = mkC(), TabNetworkBtn = mkC(), TabChronicleBtn = mkC(),
+        ActionsTab = mkC(), NetworkTab = mkC(), ChronicleTab = mkC(),
+        VictoryRaceText = mkC(), CoalitionText = mkC(), RecapText = mkC(),
+        ActionFeedbackBox = mkC(), ActionFeedbackLabel = mkC(), CrisisBannerLine = mkC(),
+    }
+    Game.GetLocalPlayer = function() return 0 end
+    Game.SetProperty("OO_ACTIVE_PACK", "LORE_PACK_CTHULHU")
+    Game.SetProperty("OO_GOVP_GOVERNOR_PROMOTION_OLDONES_SUNKEN_VAULT", 1)
+    Game.SetProperty("OO_BANISHED", 0)
+    local ch, err = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(ch ~= nil, "Suite 33 PrepPanel loads: " .. tostring(err))
+    ch()
+    AssertEq(Controls.PriestPromoButton.hidden, false, "P3-2: left High Priest branch button is shown")
+    AssertEq(Controls.PriestPromoAltButton.hidden, false, "P3-2: right High Priest branch button is shown when two promotions are eligible")
+    Assert(string.find(tostring(Controls.PriestPromoButton.text), "Voice of the Dreaming", 1, true) ~= nil, "P3-2: first branch is Voice of the Dreaming")
+    Assert(string.find(tostring(Controls.PriestPromoAltButton.text), "Abyssal Tithe", 1, true) ~= nil, "P3-2: second branch is Abyssal Tithe")
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events =
+        prev[1], prev[2], prev[3], prev[4], prev[5], prev[6], prev[7], prev[8]
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))

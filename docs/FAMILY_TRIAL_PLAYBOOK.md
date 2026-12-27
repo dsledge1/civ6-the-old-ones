@@ -1,11 +1,11 @@
-# The Old Ones (v0.12.1) — 1-Page Family Multiplayer Playbook
+# The Old Ones (v0.13.0) — 1-Page Family Multiplayer Playbook
 
 A quick, table-ready guide for a **3-4 player Steam multiplayer** session where **1 human plays Cthulhu** and the rest of the family plays normal civilizations trying to uncover and stop the Awakening.
 
 ---
 
 ## 1. Recommended Lobby Setup
-- **Mod:** The Old Ones (`v0.12.1`) enabled on every player's PC (verify `v0.12.1` in Additional Content).
+- **Mod:** The Old Ones (`v0.13.0`) enabled on every player's PC (verify `v0.13.0` in Additional Content).
 - **Ruleset:** Gathering Storm (Standard or Online speed).
 - **Game Setup Preset:**
   - **Old Ones Mode:** Enabled
@@ -48,7 +48,7 @@ A quick, table-ready guide for a **3-4 player Steam multiplayer** session where 
 
 ---
 
-## 4. What is new for the family trial (v0.12.1)
+## 4. What is new for the family trial (v0.13.0)
 
 ### Eldritch Boons
 Cthulhu is offered a choice of Eldritch Boons as omen progress rises. Each boon is a one-time preparation reward. Defenders do not pick boons.
@@ -79,3 +79,27 @@ After Awakening, `[Chronicle]` shows the raid-boss phase:
 1. **Phase I: The Awakening** begins when Cthulhu awakens.
 2. **Phase II: The Rising Tide** begins on the first post-Awakening Counter-Ritual, or 15 turns after Awakening. A Tidal Surge adds +12 Madness to rival coastal cities and +10 Dread.
 3. **Phase III: The Final Convergence** begins on the second post-Awakening Counter-Ritual. Cthulhu gains +4 Whispers and an emergency unit near R'lyeh, and the Chronicle says **ONE ELDER SIGN REMAINS!** The third post-Awakening Counter-Ritual is still the Elder Sign Banishment.
+
+
+---
+
+## 5. Wave 12 additions (v0.13.0)
+
+### Forbidden Tomes
+Cthulhu can study five Forbidden Tomes in order from the **Study** button on the Actions tab. Each volume costs Whispers and, after the first, Dread:
+1. **The Pnakotic Manuscripts** (2 Whispers): +1 Whisper every 8 turns.
+2. **The Book of Dagon** (3 Whispers, 20 Dread): +2 Dread per Emergence Site each turn.
+3. **Unaussprechlichen Kulten** (3 Whispers, 35 Dread): Enthrall Mortal gives +10 bonus Dread and -5 Exposure.
+4. **De Vermis Mysteriis** (4 Whispers, 50 Dread): +2 Madness each turn in infiltrated cities.
+5. **The Necronomicon** (5 Whispers, 80 Dread): +1 Star Spawn at Awakening, or at R'lyeh if already awakened, plus +20% Dread on Dark Prophecy and Ritual milestones.
+
+Each study writes an omen in `[Chronicle]` and a coordinate-free Dossier clue for defenders.
+
+### Dual-branch High Priest picker
+When two High Priest promotions are unlockable at once, both buttons appear, so Cthulhu can choose *Voice of the Dreaming* or *Abyssal Tithe*, and later *Shroud of Innsmouth* or *Call of the Deep*.
+
+### Defender City Sanity Crises
+When a defender city reaches Madness 50, that defender sees a **City Sanity Crisis** banner:
+- **Quarantine & Burn Tomes** costs 100 Gold, lowers that city's Madness by 25, and adds 10 Coalition Resolve.
+- **Study the Visions** is free, adds 5 Madness, adds 20 Coalition Resolve, and adds a Dossier clue.
+Only the owning defender can resolve it, and a cooldown follows.

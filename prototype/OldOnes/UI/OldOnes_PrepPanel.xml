@@ -100,6 +100,18 @@
           <Label ID="ProphecyLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
           <GridButton ID="PriestPromoButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="High Priest of R'lyeh" Hidden="1"/>
           <Label ID="PriestStatusLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
+          <GridButton ID="PriestPromoAltButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="" Hidden="1"/>
+          <Label ID="TomeStatusLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
+          <GridButton ID="StudyTomeButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="Study Forbidden Tome" Hidden="1"/>
+          <Box ID="SanityCrisisBox" Size="292,70" Color="40,18,28,235" Hidden="1">
+            <Stack Anchor="C,T" Offset="0,3" StackGrowth="Bottom" Padding="2">
+              <Label ID="SanityCrisisLabel" Anchor="C,T" String="City Sanity Crisis" Style="FontNormal12" WrapWidth="280"/>
+              <Stack Anchor="C,T" StackGrowth="Right" Padding="4">
+                <GridButton ID="SanityQuarantineButton" Size="136,22" Style="ButtonControl" String="Quarantine &amp; Burn Tomes"/>
+                <GridButton ID="SanityStudyButton" Size="136,22" Style="ButtonControl" String="Study the Visions"/>
+              </Stack>
+            </Stack>
+          </Box>
           <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
         </Stack>
 
