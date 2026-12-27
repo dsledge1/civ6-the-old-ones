@@ -3643,7 +3643,7 @@ function W9.TickTomes(turn)
                 for _, city in p:GetCities():Members() do
                     if GetInfluence(i, city:GetID()) > 0 then
                         local tomeMad = 2
-                        if W9.AstralIndex() == 2 then tomeMad = math.floor(tomeMad * 125 / 100) end
+                        if W9.AstralIndex() == 2 then tomeMad = math.max(tomeMad + 1, math.floor(tomeMad * 125 / 100)) end
                         AddMadness(i, city:GetID(), tomeMad, "De Vermis Mysteriis")
                     end
                 end
@@ -3819,7 +3819,7 @@ function W9.TriggerConjunction(playerID, choice)
     if pPlayer == nil then return false end
     if choice == 1 then
         if IsAwakened() then return false end
-        local effective = W9.GetAwakenTurnAdjustedBase(GetAwakenTurn())
+        local effective = GetAwakenTurn()
         local newTarget = math.max(turn + 1, effective - 10)
         local pulled = effective - newTarget
         if pulled < 0 then pulled = 0 end
@@ -3940,7 +3940,14 @@ function W9.ExpeditionTarget(playerID)
         end
     end
     if best == nil then return nil end
-    return best, bestDist or 0, label, best:GetX() - ox, best:GetY() - oy
+    local dx = best:GetX() - ox
+    if Map.GetGridSize ~= nil then
+        local w = Map.GetGridSize()
+        if w ~= nil and w > 0 then
+            if dx > w / 2 then dx = dx - w elseif dx < -w / 2 then dx = dx + w end
+        end
+    end
+    return best, bestDist or 0, label, dx, best:GetY() - oy
 end
 
 function W9.LaunchExpedition(playerID, choice)
@@ -3963,7 +3970,7 @@ function W9.LaunchExpedition(playerID, choice)
         if plot == nil then return false end
         if not W9.TryDebitGold(playerID, cost) then return false end
         local bearing = W9.CompassBearing(dx, dy)
-        W9.AppendClue("Expedition charted " .. label .. ": " .. tostring(dist) .. " tiles " .. bearing .. " (turn " .. I(turn) .. ", P" .. tostring(playerID) .. ").")
+        W9.AppendClue("Expedition charted " .. label .. ": " .. tostring(dist) .. ((dist == 1) and " tile " or " tiles ") .. bearing .. " (turn " .. I(turn) .. ", P" .. tostring(playerID) .. ").")
         AddCoalitionResolve(W9.LanternResolve(15), "Chart the Abyssal Trench", playerID)
         AppendRecapEvent(turn, "EXPEDITION", "Defenders charted the Abyssal Trench.")
     else
@@ -3980,7 +3987,7 @@ function W9.LaunchExpedition(playerID, choice)
             AppendRecapEvent(turn, "EXPEDITION", "Ley-lines disrupted after the Awakening.")
         end
     end
-    Game.SetProperty(cdKey, turn + 15)
+    Game.SetProperty(cdKey, turn + math.max(4, ScaleTurns(15)))
     local ck = "OO_EXP_COUNT_" .. tostring(playerID)
     Game.SetProperty(ck, GNum(ck) + 1)
     Game.SetProperty("OO_EXP_TOTAL", GNum("OO_EXP_TOTAL") + 1)

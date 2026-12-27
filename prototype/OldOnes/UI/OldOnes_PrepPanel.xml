@@ -40,7 +40,8 @@
           <GridButton ID="TabChronicleBtn" Size="96,24" Style="ButtonControl" String="Chronicle"/>
         </Stack>
 
-        <!-- TAB 1: ACTIONS -->
+        <!-- TAB 1: ACTIONS (scrolls so the Wave 13 controls cannot overflow the fixed panel) -->
+        <ScrollPanel ID="ActionsScroll" Anchor="C,T" Size="304,392" Vertical="1" Hidden="0">
         <Stack ID="ActionsTab" Anchor="C,T" StackGrowth="Bottom" Padding="3">
           <!-- Compact Dread / Exposure / Omen Progress Bars -->
           <Stack ID="MeterBox" Anchor="C,T" StackGrowth="Bottom" Padding="2">
@@ -120,6 +121,7 @@
           <GridButton ID="ExpeditionDisruptButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_EXP_DISRUPT" Hidden="1"/>
           <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
         </Stack>
+        </ScrollPanel>
 
         <!-- TAB 2: LIVE SHADOW NETWORK, SWAY & WORLD REACTIONS -->
         <Stack ID="NetworkTab" Anchor="C,T" StackGrowth="Bottom" Padding="4" Hidden="1">

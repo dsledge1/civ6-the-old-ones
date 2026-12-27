@@ -84,6 +84,7 @@ local function ApplyTabVisibility(isOldOnes)
     local showNetwork = isOldOnes and (m_ActiveTab == "NETWORK")
     local showChronicle = (m_ActiveTab == "CHRONICLE")
     if Controls.ActionsTab then Controls.ActionsTab:SetHide(not showActions) end
+    if Controls.ActionsScroll then Controls.ActionsScroll:SetHide(not showActions) end
     if Controls.NetworkTab then Controls.NetworkTab:SetHide(not showNetwork) end
     if Controls.ChronicleTab then Controls.ChronicleTab:SetHide(not showChronicle) end
     if Controls.TabActionsBtn then Controls.TabActionsBtn:SetText(showActions and "[Actions]" or "Actions") end
@@ -636,7 +637,8 @@ local function Refresh()
         }
         local omen = tonumber(Game.GetProperty("OO_OMEN_MAX_TIER") or 0) or 0
         if omen < 1 then omen = 1 end
-        local visible = show or omen >= 1
+        local omensBegun = (tonumber(Game.GetProperty("OO_OMEN_COUNT") or 0) or 0) > 0
+        local visible = show or omensBegun
         if Controls.AstralLabel then
             Controls.AstralLabel:SetHide(not visible or banishedNow)
             if visible then
@@ -718,18 +720,6 @@ local function Refresh()
             }
             if Controls.BoonTitle then Controls.BoonTitle:SetText(labels[pendingBoon][3]) end
         
-    if Controls.ConjunctionAccelButton then Controls.ConjunctionAccelButton:RegisterCallback(Mouse.eLClick, function()
-        SendScriptOp("OldOnes_TriggerConjunction", { { k = "Choice", v = 1 } })
-    end) end
-    if Controls.ConjunctionVeilButton then Controls.ConjunctionVeilButton:RegisterCallback(Mouse.eLClick, function()
-        SendScriptOp("OldOnes_TriggerConjunction", { { k = "Choice", v = 2 } })
-    end) end
-    if Controls.ExpeditionChartButton then Controls.ExpeditionChartButton:RegisterCallback(Mouse.eLClick, function()
-        SendScriptOp("OldOnes_LaunchExpedition", { { k = "Choice", v = 1 } })
-    end) end
-    if Controls.ExpeditionDisruptButton then Controls.ExpeditionDisruptButton:RegisterCallback(Mouse.eLClick, function()
-        SendScriptOp("OldOnes_LaunchExpedition", { { k = "Choice", v = 2 } })
-    end) end
     if Controls.BoonAButton then Controls.BoonAButton:SetText(labels[pendingBoon][1]) end
             if Controls.BoonBButton then Controls.BoonBButton:SetText(labels[pendingBoon][2]) end
         end
@@ -1063,6 +1053,18 @@ local function Initialize()
         local cid = (rawCid ~= nil) and tonumber(rawCid) or -1
         SendScriptOp("OldOnes_ResolveCityEvent", { { k = "Choice", v = "STUDY" }, { k = "CityID", v = cid } })
     end) end
+    if Controls.ConjunctionAccelButton then Controls.ConjunctionAccelButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_TriggerConjunction", { { k = "Choice", v = 1 } })
+    end) end
+    if Controls.ConjunctionVeilButton then Controls.ConjunctionVeilButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_TriggerConjunction", { { k = "Choice", v = 2 } })
+    end) end
+    if Controls.ExpeditionChartButton then Controls.ExpeditionChartButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_LaunchExpedition", { { k = "Choice", v = 1 } })
+    end) end
+    if Controls.ExpeditionDisruptButton then Controls.ExpeditionDisruptButton:RegisterCallback(Mouse.eLClick, function()
+        SendScriptOp("OldOnes_LaunchExpedition", { { k = "Choice", v = 2 } })
+    end) end
     if Controls.BoonAButton then Controls.BoonAButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(1) end) end
     if Controls.BoonBButton then Controls.BoonBButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(2) end) end
     Events.LoadGameViewStateDone.Add(Refresh)
@@ -1071,7 +1073,7 @@ local function Initialize()
     Events.PlayerOperationComplete.Add(Refresh)
     Events.GameCoreEventPublishComplete.Add(Refresh)
     if Events.DiplomacyStatement ~= nil then Events.DiplomacyStatement.Add(OnDiplomacyStatementSuppress) end
-    print("[OldOnes:UI] PrepPanel v0.7 initialized")
+    print("[OldOnes:UI] PrepPanel v0.14.1 initialized")
     local ok, err = pcall(Refresh)
     if not ok then print("[OldOnes:UI] Initial Refresh error: " .. tostring(err)) end
 end

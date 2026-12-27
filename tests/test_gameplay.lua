@@ -3418,6 +3418,178 @@ do
     AssertEq(tonumber(Game.GetProperty("OO_RECAP_COUNT") or 0) or 0, rec1, "Astral: reload does not duplicate the shift")
 end
 
+
+-- =====================================================================================
+-- SUITE 35: v0.14.1 hotfix for Red Team v0.14.0 HOLD
+-- =====================================================================================
+do
+    TLog("--- SUITE 35: v0.14.1 UI buttons, Accelerate, and P3 sweep ---")
+
+    local envA = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true, awakenTurn = 62 })
+    envA.stepTurn(61)
+    Game.SetProperty("OO_EXP_DELAY_TOTAL", 6)
+    Game.SetProperty("OO_AWAKEN_PULL", 0)
+    AssertEq(OldOnes_Gameplay.GetAwakenTurn(), 68, "P2-1 A: effective target is 68 before Accelerate")
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(), 6, "P2-1 A: turn 61 is Great Conjunction")
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 1), true, "P2-1 A: Accelerate succeeds")
+    AssertEq(OldOnes_Gameplay.GetAwakenTurn(), 62, "P2-1 A: Accelerate moves 68 -> 62, clamped at turn 61 + 1")
+
+    local envB = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true, awakenTurn = 80 })
+    envB.stepTurn(65)
+    Game.SetProperty("OO_AWAKEN_PULL", 10)
+    Game.SetProperty("OO_EXP_DELAY_TOTAL", 0)
+    AssertEq(OldOnes_Gameplay.GetAwakenTurn(), 70, "P2-1 B: effective target is 70 before Accelerate")
+    AssertEq(OldOnes_Gameplay.TriggerConjunction(0, 1), true, "P2-1 B: Accelerate succeeds")
+    AssertEq(OldOnes_Gameplay.GetAwakenTurn(), 66, "P2-1 B: Accelerate moves 70 -> 66, clamped at turn 65 + 1")
+
+    local envH = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envH.stepTurn(13)
+    AssertEq(OldOnes_Gameplay.W9.AstralIndex(), 2, "P3-1: turn 13 is Hollow Eye")
+    Game.SetProperty("OO_TOME_STAGE", 4)
+    local targetCity, targetOwner = nil, nil
+    for i = 1, 4 do
+        if targetCity == nil and Players[i] ~= nil then
+            for _, city in Players[i]:GetCities():Members() do
+                if targetCity == nil then targetCity = city; targetOwner = i end
+            end
+        end
+    end
+    Assert(targetCity ~= nil, "P3-1: a rival city exists")
+    Game.SetProperty("OO_INF_" .. tostring(targetOwner) .. "_" .. tostring(targetCity:GetID()), 1)
+    local mk = "OO_MAD_" .. tostring(targetOwner) .. "_" .. tostring(targetCity:GetID())
+    Game.SetProperty(mk, 10)
+    OldOnes_Gameplay.W9.TickTomes(13)
+    AssertEq(tonumber(Game.GetProperty(mk) or 0) or 0, 13, "P3-1: Hollow Eye raises tome Madness +2 to +3")
+
+    local envW = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envW.stepTurn(2)
+    local gw = Map.GetGridSize()
+    local cap = nil
+    for _, c in Players[1]:GetCities():Members() do cap = c; break end
+    Assert(cap ~= nil, "P3-2: defender has a city")
+    cap.GetX = function() return 1 end
+    cap.GetY = function() return 2 end
+    local edge = Map.GetPlot(gw - 1, 2)
+    Assert(edge ~= nil, "P3-2: west-edge plot exists")
+    Game.SetProperty("OO_SITES", tostring(edge:GetIndex()))
+    Game.SetProperty("OO_OMEN_MAX_TIER", 2)
+    Players[1]:GetTreasury():ChangeGoldBalance(500)
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(1, 1), true, "P3-2: chart succeeds across the wrap")
+    local dossier = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
+    local foundWest = string.find(dossier, "west", 1, true) ~= nil
+    if not foundWest then
+        for i = 1, 12 do
+            local piece = tostring(Game.GetProperty("OO_DOSSIER_" .. i) or Game.GetProperty("OO_CLUE_" .. i) or "")
+            if string.find(piece, "west", 1, true) ~= nil then foundWest = true end
+        end
+    end
+    Assert(foundWest, "P3-2: wrapped bearing reads west, clues=" .. dossier)
+
+    local envC = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envC.stepTurn(2)
+    Game.SetProperty("OO_OMEN_MAX_TIER", 2)
+    AssertEq(OldOnes_Gameplay.LaunchExpedition(1, 1), true, "P3-3: expedition launches")
+    local cd = tonumber(Game.GetProperty("OO_EXP_CD_1") or 0) or 0
+    AssertEq(cd, Game.GetCurrentGameTurn() + 15, "P3-3: standard-speed cooldown is 15 turns")
+
+    -- P1-1 UI clicks
+    local function mkBtn()
+        local c = { hidden = false, text = "", cbs = {} }
+        function c:SetHide(h) self.hidden = h end
+        function c:IsHidden() return self.hidden end
+        function c:SetText(t) self.text = t end
+        function c:SetToolTipString() end
+        function c:SetDisabled() end
+        function c:SetColor() end
+        function c:SetSizeX() end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) table.insert(self.cbs, fn) end
+        function c:Click()
+            for i = 1, #self.cbs do self.cbs[i]() end
+        end
+        return c
+    end
+    local function setupUI(localID)
+        local ops = {}
+        local function ev()
+            local fns = {}
+            return { Add = function(fn) table.insert(fns, fn) end, Fire = function(...) for i = 1, #fns do fns[i](...) end end }
+        end
+        _G.Events = { LoadGameViewStateDone = ev(), LoadScreenClose = ev(), LocalPlayerTurnBegin = ev(), PlayerOperationComplete = ev(), GameCoreEventPublishComplete = ev(), DiplomacyStatement = ev() }
+        _G.Mouse = { eLClick = 1 }
+        _G.include = function() end
+        _G.InstanceManager = { new = function() return { instances = {}, ResetInstances = function(self) self.instances = {} end, GetInstance = function(self) local inst = { Button = mkBtn() }; table.insert(self.instances, inst); return inst end } end }
+        _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+        _G.UI = { PlaySound = function() end, GetHeadSelectedUnit = function() return nil end, GetHeadSelectedCity = function() return nil end,
+            RequestPlayerOperation = function(pid, op, params) table.insert(ops, params) end }
+        _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+        local names = { "Root", "OldOnesToggleBtn", "OmenBanner", "OmenDismissBtn", "OmenVignette", "AwakeningBannerArt", "OmenBannerTitle", "OmenBannerBody", "OptionStack", "MeterBox", "NetworkFrame", "InvestigateButton", "SanityPurgeButton", "SealRiftButton", "PingButton", "LeaderPortrait", "PackBadge", "Status", "WinStatus", "DreadMeterLabel", "ExposureMeterLabel", "OmenPreviewLabel", "DreadMeterBar", "ExposureMeterBar", "OmenMeterBar", "NetworkLine1", "NetworkLine2", "ArcanaGovLine", "TabRow", "TabActionsBtn", "TabNetworkBtn", "TabChronicleBtn", "ActionsTab", "NetworkTab", "ChronicleTab", "ActionFeedbackBox", "ActionFeedbackLabel", "CrisisBannerLine", "SwayListText", "ReactionsText", "CrisisActiveBox", "CrisisActiveTitle", "CrisisSuppressBtn", "CrisisEscalateBtn", "VictoryRaceText", "CoalitionText", "RecapText", "CleanseWonderButton", "ChannelCounterRitualButton", "EnthrallMortalButton", "BoonBanner", "BoonTitle", "BoonAButton", "BoonBButton", "DirectiveCurfewButton", "DirectiveLighthouseButton", "DirectiveWardButton", "DirectiveStatusLabel", "ProphecyLabel", "PriestPromoButton", "PriestPromoAltButton", "PriestStatusLabel", "TomeStatusLabel", "StudyTomeButton", "SanityCrisisBox", "SanityCrisisLabel", "SanityQuarantineButton", "SanityStudyButton", "AstralLabel", "ConjunctionAccelButton", "ConjunctionVeilButton", "ExpeditionStatusLabel", "ExpeditionChartButton", "ExpeditionDisruptButton", "ActionsScroll" }
+        local ctrls = {}
+        for i = 1, #names do ctrls[names[i]] = mkBtn() end
+        _G.Controls = ctrls
+        Game.GetLocalPlayer = function() return localID end
+        _G.Locale = { Lookup = function(s) return tostring(s or "") end }
+        local ch, err = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+        Assert(ch ~= nil, "P1-1: PrepPanel loads: " .. tostring(err))
+        ch()
+        return ops, ctrls
+    end
+    local function refresh3()
+        for i = 1, 3 do Events.LocalPlayerTurnBegin.Fire() end
+    end
+    local function clickCount(ops, btn, opName, choice)
+        local before = #ops
+        btn:Click()
+        local n = #ops - before
+        local last = ops[#ops]
+        local ok = n == 1 and last ~= nil and last.OnStart == opName and tonumber(last.Choice) == choice
+        return ok, n
+    end
+
+    local envUI = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envUI.stepTurn(61)
+    Game.SetProperty("OO_PENDING_BOON_TIER", 0)
+    local ops, ctrls = setupUI(0)
+    refresh3()
+    local ok1, n1 = clickCount(ops, ctrls.ConjunctionAccelButton, "OldOnes_TriggerConjunction", 1)
+    local ok2, n2 = clickCount(ops, ctrls.ConjunctionVeilButton, "OldOnes_TriggerConjunction", 2)
+    Assert(ok1, "P1-1: Cthulhu Accelerate fires exactly 1 op with no boon pending (got " .. tostring(n1) .. ")")
+    Assert(ok2, "P1-1: Cthulhu Veil fires exactly 1 op with no boon pending (got " .. tostring(n2) .. ")")
+
+    Game.SetProperty("OO_PENDING_BOON_TIER", 2)
+    refresh3()
+    local ok3, n3 = clickCount(ops, ctrls.ConjunctionAccelButton, "OldOnes_TriggerConjunction", 1)
+    local ok4, n4 = clickCount(ops, ctrls.ConjunctionVeilButton, "OldOnes_TriggerConjunction", 2)
+    Assert(ok3, "P1-1: Cthulhu Accelerate fires exactly 1 op with a boon pending (got " .. tostring(n3) .. ")")
+    Assert(ok4, "P1-1: Cthulhu Veil fires exactly 1 op with a boon pending (got " .. tostring(n4) .. ")")
+
+    local envUD = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envUD.stepTurn(2)
+    Game.SetProperty("OO_OMEN_MAX_TIER", 3)
+    Game.SetProperty("OO_PENDING_BOON_TIER", 0)
+    local opsD, ctrlsD = setupUI(1)
+    refresh3()
+    local ok5, n5 = clickCount(opsD, ctrlsD.ExpeditionChartButton, "OldOnes_LaunchExpedition", 1)
+    local ok6, n6 = clickCount(opsD, ctrlsD.ExpeditionDisruptButton, "OldOnes_LaunchExpedition", 2)
+    Assert(ok5, "P1-1: Defender Chart fires exactly 1 op with no boon pending (got " .. tostring(n5) .. ")")
+    Assert(ok6, "P1-1: Defender Disrupt fires exactly 1 op with no boon pending (got " .. tostring(n6) .. ")")
+    Game.SetProperty("OO_PENDING_BOON_TIER", 2)
+    refresh3()
+    local ok7, n7 = clickCount(opsD, ctrlsD.ExpeditionChartButton, "OldOnes_LaunchExpedition", 1)
+    local ok8, n8 = clickCount(opsD, ctrlsD.ExpeditionDisruptButton, "OldOnes_LaunchExpedition", 2)
+    Assert(ok7, "P1-1: Defender Chart fires exactly 1 op with a boon pending (got " .. tostring(n7) .. ")")
+    Assert(ok8, "P1-1: Defender Disrupt fires exactly 1 op with a boon pending (got " .. tostring(n8) .. ")")
+
+    -- P3-4 defenders do not see the star chart before the first omen
+    Game.SetProperty("OO_OMEN_COUNT", 0)
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(ctrlsD.AstralLabel.hidden, true, "P3-4: defender Star-Chart hidden before any omen")
+    Game.SetProperty("OO_OMEN_COUNT", 1)
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(ctrlsD.AstralLabel.hidden, false, "P3-4: defender Star-Chart shown after the first omen")
+end
+
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
 -- =====================================================================================

@@ -410,7 +410,7 @@ def main():
 
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
         md = [
-            "# The Old Ones v0.14.0 — 1,000-Game organic Balance & Desync Soak Report",
+            "# The Old Ones v0.14.1 — 1,000-Game organic Balance & Desync Soak Report",
             "",
             f"- **Total campaigns simulated:** {agg['campaigns']} (real Lua scripts via Fengari, {elapsed:.1f}s)",
             f"- **Paired 2-VM lockstep MP desync checks:** {agg['pairedChecked']} campaigns -> **{agg['desyncs']} desyncs**",

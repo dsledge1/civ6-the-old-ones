@@ -587,7 +587,6 @@
     <Replace Tag="LOC_OLDONES_CONJ_VEIL" Language="en_US"><Text>Deepen the Veil</Text></Replace>
     <Replace Tag="LOC_OLDONES_EXP_CHART" Language="en_US"><Text>Chart the Abyssal Trench</Text></Replace>
     <Replace Tag="LOC_OLDONES_EXP_DISRUPT" Language="en_US"><Text>Disrupt the Ley-Lines</Text></Replace>
-    <Replace Tag="LOC_OLDONES_ASTRAL_LABEL" Language="en_US"><Text>Sunken Star-Chart</Text></Replace>
   </LocalizedText>
 
 </GameData>
