@@ -235,6 +235,11 @@ local function OnBoonClicked(which)
     SendScriptOp("OldOnes_ChooseBoon", { { k = "Tier", v = tier }, { k = "Boon", v = boon } })
 end
 
+local function OnDirectiveClicked(key)
+    PlaySoundSafe("Play_OldOnes_Action_Ritual")
+    SendScriptOp("OldOnes_ActivateDirective", { { k = "Directive", v = key } })
+end
+
 local function OnChannelCounterRitualClicked()
     PlaySoundSafe("Play_OldOnes_Action_Ritual")
     SendScriptOp("OldOnes_ChannelCounterRitual", nil)
@@ -491,6 +496,32 @@ local function Refresh()
 
     Controls.OptionStack:SetHide(not show)
     if Controls.EnthrallMortalButton then Controls.EnthrallMortalButton:SetHide(not (show and (tonumber(Game.GetProperty("OO_BANISHED") or 0) or 0) == 0)) end
+    local banishedNow = (tonumber(Game.GetProperty("OO_BANISHED") or 0) or 0) == 1
+    local showDir = showCounterplay and not banishedNow
+    if Controls.DirectiveCurfewButton then Controls.DirectiveCurfewButton:SetHide(not showDir) end
+    if Controls.DirectiveLighthouseButton then Controls.DirectiveLighthouseButton:SetHide(not showDir) end
+    if Controls.DirectiveWardButton then Controls.DirectiveWardButton:SetHide(not showDir) end
+    if Controls.DirectiveStatusLabel then
+        local bits = {}
+        local curfew = tonumber(Game.GetProperty("OO_DIR_CURFEW_TURNS") or 0) or 0
+        local light = tonumber(Game.GetProperty("OO_DIR_LIGHTHOUSE_TURNS") or 0) or 0
+        local ward = tonumber(Game.GetProperty("OO_DIR_WARD_TURNS") or 0) or 0
+        if curfew > 0 then table.insert(bits, "Martial Curfew " .. tostring(curfew) .. "t") end
+        if light > 0 then table.insert(bits, "Arcane Lighthouse " .. tostring(light) .. "t") end
+        if ward > 0 then table.insert(bits, "Sacred Ward " .. tostring(ward) .. "t") end
+        local status = (#bits > 0) and ("Directives: " .. table.concat(bits, ", ")) or ""
+        Controls.DirectiveStatusLabel:SetText(status)
+        Controls.DirectiveStatusLabel:SetHide(status == "")
+    end
+    if Controls.ProphecyLabel then
+        local stage = tonumber(Game.GetProperty("OO_PROPHECY_STAGE") or 0) or 0
+        local txt = "Dark Prophecy I: First Blood of the Deep"
+        if stage >= 3 then txt = "Dark Prophecies fulfilled: The Sunken Choir"
+        elseif stage == 2 then txt = "Dark Prophecy III: The Sunken Choir"
+        elseif stage == 1 then txt = "Dark Prophecy II: When the Stars Align" end
+        Controls.ProphecyLabel:SetText(txt)
+        Controls.ProphecyLabel:SetHide(not show)
+    end
     if Controls.BoonBanner then
         local pendingBoon = tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0) or 0
         local showBoon = show and pendingBoon >= 2 and pendingBoon <= 4 and (tonumber(Game.GetProperty("OO_BANISHED") or 0) or 0) == 0
@@ -568,17 +599,27 @@ local function Refresh()
     end
     if Controls.RecapText then
         local recap = tostring(Game.GetProperty("OO_RECAP_LOG") or "")
+        if not show then
+            recap = string.gsub(recap, "%(%s*%-?%d+%s*,%s*%-?%d+%s*%)", "from the deep")
+        end
         local dossier = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
         if dossier == "0" then dossier = "" end
         local awards = ""
         local bestInv, bestInvN, bestSeal, bestSealN, bestVoice, bestVoiceN = -1, 0, -1, 0, -1, 0
         for i = 0, 63 do
+            local aliveDefender = false
+            pcall(function()
+                local pl = Players[i]
+                aliveDefender = pl ~= nil and pl:IsAlive() and pl:IsMajor() and i ~= ooID
+            end)
             local inv = tonumber(Game.GetProperty("OO_STAT_INV_" .. i) or 0) or 0
             local seal = tonumber(Game.GetProperty("OO_STAT_SEAL_" .. i) or 0) or 0
             local voice = (tonumber(Game.GetProperty("OO_STAT_CHANNEL_" .. i) or 0) or 0) + (tonumber(Game.GetProperty("OO_STAT_CLEANSE_" .. i) or 0) or 0)
-            if inv > bestInvN then bestInvN, bestInv = inv, i end
-            if seal > bestSealN then bestSealN, bestSeal = seal, i end
-            if voice > bestVoiceN then bestVoiceN, bestVoice = voice, i end
+            if aliveDefender then
+                if inv > bestInvN then bestInvN, bestInv = inv, i end
+                if seal > bestSealN then bestSealN, bestSeal = seal, i end
+                if voice > bestVoiceN then bestVoiceN, bestVoice = voice, i end
+            end
         end
         local function who(pid)
             if pid < 0 then return "none yet" end
@@ -589,10 +630,15 @@ local function Refresh()
             end)
             return name
         end
+        local boonNames = {
+            TIDAL_VEIL = "Tidal Veil", ABYSSAL_HUNGER = "Abyssal Hunger",
+            SUNKEN_CHORUS = "Sunken Chorus", RIFT_RESONANCE = "Rift Resonance",
+            DREAD_SOVEREIGN = "Dread Sovereign", MADDENING_FOG = "Maddening Fog",
+        }
         local boons = {}
         for _, tier in ipairs({ 2, 3, 4 }) do
             local b = tostring(Game.GetProperty("OO_BOON_T" .. tier) or "")
-            if b ~= "" and b ~= "0" then table.insert(boons, b) end
+            if b ~= "" and b ~= "0" then table.insert(boons, boonNames[b] or b) end
         end
         awards = "Family Trial Awards[NEWLINE]Paranoid Inquisitor: " .. who(bestInv) .. " (" .. bestInvN .. ")"
             .. "[NEWLINE]Seal-Bearer: " .. who(bestSeal) .. " (" .. bestSealN .. ")"
@@ -787,6 +833,9 @@ local function Initialize()
     if Controls.CleanseWonderButton then Controls.CleanseWonderButton:RegisterCallback(Mouse.eLClick, OnCleanseWonderClicked) end
     if Controls.ChannelCounterRitualButton then Controls.ChannelCounterRitualButton:RegisterCallback(Mouse.eLClick, OnChannelCounterRitualClicked) end
     if Controls.EnthrallMortalButton then Controls.EnthrallMortalButton:RegisterCallback(Mouse.eLClick, OnEnthrallMortalClicked) end
+    if Controls.DirectiveCurfewButton then Controls.DirectiveCurfewButton:RegisterCallback(Mouse.eLClick, function() OnDirectiveClicked("MARTIAL_CURFEW") end) end
+    if Controls.DirectiveLighthouseButton then Controls.DirectiveLighthouseButton:RegisterCallback(Mouse.eLClick, function() OnDirectiveClicked("ARCANE_LIGHTHOUSE") end) end
+    if Controls.DirectiveWardButton then Controls.DirectiveWardButton:RegisterCallback(Mouse.eLClick, function() OnDirectiveClicked("SACRED_WARD") end) end
     if Controls.BoonAButton then Controls.BoonAButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(1) end) end
     if Controls.BoonBButton then Controls.BoonBButton:RegisterCallback(Mouse.eLClick, function() OnBoonClicked(2) end) end
     Events.LoadGameViewStateDone.Add(Refresh)

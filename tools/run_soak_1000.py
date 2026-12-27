@@ -134,7 +134,7 @@ const LUA_HARNESS = [
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -183,7 +183,7 @@ const VMA = initVM(), VMB = initVM();
 const PREPS = ['PREP_CTHULHU_DREAMS', 'PREP_CTHULHU_CULTIST', 'PREP_CTHULHU_DEEP_ONE', 'PREP_CTHULHU_MARK_SITE', 'PREP_CTHULHU_ABYSSAL_RIFT'];
 const stats = {
   campaigns: 0, pairedChecked: 0, desyncs: 0, crashes: 0, zeroActionWins: 0, responseWindowViolations: 0,
-  stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0, totalEnthralls: 0, catastropheFired: 0, elderSignBanishments: 0, boonPicks: 0, dossierClues: 0, boonGames: 0, dossierGames: 0,
+  stage3Reached: 0, totalWorldReactions: 0, totalCoalitionCasts: 0, totalPaidPreps: 0, totalEnthralls: 0, catastropheFired: 0, elderSignBanishments: 0, boonPicks: 0, dossierClues: 0, boonGames: 0, dossierGames: 0, humanBoonPicks: 0, directiveActivations: 0, prophecyStageSum: 0, prophecyDone: 0,
   winsByPath: {}, cohorts: {}, dreadSum: 0, exposureSum: 0
 };
 
@@ -235,6 +235,24 @@ for (let i = 0; i < count; i++) {
           }
         }
       }
+      if (opts.oldOnesHuman && cohortIdx !== 3) {
+        const pending = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_PENDING_BOON_TIER") or 0)'));
+        if (pending >= 2 && pending <= 4) {
+          const picks = { 2: 'ABYSSAL_HUNGER', 3: 'RIFT_RESONANCE', 4: 'MADDENING_FOG' };
+          const bOp = '__ENV.fire("OldOnes_ChooseBoon", 0, { Tier=' + pending + ', Boon="' + picks[pending] + '" }); return ""';
+          evalLua(VMA, bOp); if (checkPair) evalLua(VMB, bOp);
+          stats.humanBoonPicks++;
+        }
+      }
+      if (cohortIdx !== 3 && (t % 6) === 0) {
+        const dirs = ['MARTIAL_CURFEW', 'ARCANE_LIGHTHOUSE', 'SACRED_WARD'];
+        const dName = dirs[t % 3];
+        const beforeD = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_DIRECTIVE_COUNT") or 0)'));
+        const dirOp = '__ENV.fire("OldOnes_ActivateDirective", 1, { Directive="' + dName + '" }); return ""';
+        evalLua(VMA, dirOp); if (checkPair) evalLua(VMB, dirOp);
+        const afterD = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_DIRECTIVE_COUNT") or 0)'));
+        if (afterD > beforeD) stats.directiveActivations += (afterD - beforeD);
+      }
       if (opts.familyCrisis === 1) {
         const rw = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_RESPONSE_WINDOW_LEFT") or 0)'));
         const wp = evalLua(VMA, 'return tostring(Game.GetProperty("OO_WINNER_PATH") or "")');
@@ -264,6 +282,9 @@ for (let i = 0; i < count; i++) {
     }
     stats.boonPicks += boons;
     if (boons > 0) stats.boonGames++;
+    const prop = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_PROPHECY_STAGE") or 0)'));
+    stats.prophecyStageSum += prop;
+    if (prop >= 3) stats.prophecyDone++;
     const clues = Number(evalLua(VMA, 'return tostring(Game.GetProperty("OO_DOSSIER_COUNT") or 0)'));
     stats.dossierClues += clues;
     if (clues > 0) stats.dossierGames++;
@@ -313,6 +334,9 @@ def main():
             "boonGames": sum(r.get("boonGames", 0) for r in results),
             "dossierClues": sum(r.get("dossierClues", 0) for r in results),
             "dossierGames": sum(r.get("dossierGames", 0) for r in results),
+            "humanBoonPicks": sum(r.get("humanBoonPicks", 0) for r in results),
+            "directiveActivations": sum(r.get("directiveActivations", 0) for r in results),
+            "prophecyDone": sum(r.get("prophecyDone", 0) for r in results),
             "avgDread": round(sum(r["dreadSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "avgExposure": round(sum(r["exposureSum"] for r in results) / max(1, sum(r["campaigns"] for r in results)), 1),
             "winsByPath": {},
@@ -324,7 +348,7 @@ def main():
 
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
         md = [
-            "# The Old Ones v0.10.0 — 1,000-Game Balance & Desync Soak Report",
+            "# The Old Ones v0.11.0 — 1,000-Game Balance & Desync Soak Report",
             "",
             f"- **Total campaigns simulated:** {agg['campaigns']} (real Lua scripts via Fengari, {elapsed:.1f}s)",
             f"- **Paired 2-VM lockstep MP desync checks:** {agg['pairedChecked']} campaigns -> **{agg['desyncs']} desyncs**",
@@ -340,6 +364,9 @@ def main():
             f"- **Elder Sign Banishment victories:** {agg['elderSignBanishments']}",
             f"- **Eldritch Boon picks:** {agg['boonPicks']} across {agg['boonGames']} campaigns",
             f"- **Defender Dossier clues generated:** {agg['dossierClues']} across {agg['dossierGames']} campaigns",
+            f"- **Human Eldritch Boon picks (script op):** {agg['humanBoonPicks']}",
+            f"- **Coalition Directive activations:** {agg['directiveActivations']}",
+            f"- **Dark Prophecies completed (stage 3):** {agg['prophecyDone']}",
             f"- **Mean final Dread / Exposure:** {agg['avgDread']} Dread / {agg['avgExposure']}% Exposure",
             "",
             "## Cohorts (250 campaigns each)",

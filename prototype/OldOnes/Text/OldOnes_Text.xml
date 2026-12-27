@@ -549,5 +549,21 @@
       <Replace Tag="LOC_OLDONES_CHANNEL_COALITION_BUTTON" Language="en_US"><Text>Channel Arcane Counter-Ritual (90g, +25 Resolve)</Text></Replace>
     <Replace Tag="LOC_OLDONES_ENTHRALL_BUTTON" Language="en_US"><Text>Enthrall Mortal (2 Whispers)</Text></Replace>
     <Replace Tag="LOC_OLDONES_BOON_TITLE" Language="en_US"><Text>Eldritch Boon</Text></Replace>
+    <Replace Tag="LOC_OLDONES_DIR_CURFEW" Language="en_US"><Text>Martial Curfew (20 Resolve)</Text></Replace>
+    <Replace Tag="LOC_OLDONES_DIR_LIGHTHOUSE" Language="en_US"><Text>Arcane Lighthouse (25 Resolve)</Text></Replace>
+    <Replace Tag="LOC_OLDONES_DIR_WARD" Language="en_US"><Text>Sacred Ward (30 Resolve)</Text></Replace>
+
   </LocalizedText>
+
+    <Replace Tag="LOC_PROMOTION_CLASS_DEEP_ONE_NAME" Language="en_US"><Text>Deep One</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_ABYSSAL_SWIMMER_NAME" Language="en_US"><Text>Abyssal Swimmer</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_ABYSSAL_SWIMMER_DESC" Language="en_US"><Text>+1 Movement.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_SILENT_STALKER_NAME" Language="en_US"><Text>Silent Stalker</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_SILENT_STALKER_DESC" Language="en_US"><Text>+5 Combat Strength.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_TIDAL_MEND_NAME" Language="en_US"><Text>Tidal Mend</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_TIDAL_MEND_DESC" Language="en_US"><Text>+10 Heal per turn.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_DREAD_VISAGE_NAME" Language="en_US"><Text>Dread Visage</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_DREAD_VISAGE_DESC" Language="en_US"><Text>+7 Combat Strength.</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_HERALD_NAME" Language="en_US"><Text>Herald of R'lyeh</Text></Replace>
+    <Replace Tag="LOC_PROMOTION_DEEP_ONE_HERALD_DESC" Language="en_US"><Text>+1 Sight and +1 Movement.</Text></Replace>
 </GameData>

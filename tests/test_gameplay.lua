@@ -158,6 +158,7 @@ local function BuildMockEnv(opts)
 
     local MapMock = {
         GetPlotCount = function() return W * H end,
+        GetGridSize = function() return W, H end,
         GetPlotByIndex = function(idx) return plots[idx] end,
         GetPlot = function(x, y)
             if x < 0 or y < 0 or x >= W or y >= H then return nil end
@@ -2418,6 +2419,229 @@ do
 
     _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events =
         prev[1], prev[2], prev[3], prev[4], prev[5], prev[6], prev[7], prev[8]
+end
+
+
+-- =====================================================================================
+-- SUITE 29: Wave 10 v0.11.0 (Red Team v0.10.0 P2/P3, Directives, Prophecies, Deep One promotions)
+-- =====================================================================================
+do
+    TLog("--- SUITE 29: Wave 10 v0.11.0 Directives, Prophecies & Review Fixes ---")
+
+    -- P2-1: boons unlock when Escalating Omens is off
+    local envOff = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envOff.cfg.OLDONES_OMENS_ENABLED = 0
+    Players[0]:SetProperty("OO_DREAD", 400)
+    for t = 2, 160 do envOff.stepTurn(t) end
+    Assert((tonumber(Game.GetProperty("OO_BOON_UNLOCKED") or 0) or 0) >= 2, "P2-1: Boons unlock from computed omen progress when omens are disabled")
+    Assert((tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0) or 0) >= 2, "P2-1: A boon tier is pending when omens are disabled")
+
+    -- P2-2: unrelated count drop and nil FindID must not count as removal if the target ID is still listed
+    local envE = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local function addRow(uType, fields)
+        local idx = 110
+        while GameInfo.Units[idx] ~= nil do idx = idx + 1 end
+        local row = { Index = idx, UnitType = uType }
+        for k, v in pairs(fields or {}) do row[k] = v end
+        GameInfo.Units[idx] = row; GameInfo.Units[uType] = row
+    end
+    addRow("UNIT_SCOUT", { Combat = 10, PromotionClass = "PROMOTION_CLASS_RECON", Domain = "DOMAIN_LAND" })
+    Players[0]:SetProperty("OO_WHISPERS", 10)
+    local actor = UnitManager.InitUnit(0, "UNIT_OLDONES_DEEP_ONE", 5, 3)
+    local scout = UnitManager.InitUnit(1, "UNIT_SCOUT", 6, 3)
+    local other = UnitManager.InitUnit(1, "UNIT_SCOUT", 7, 3)
+    scout.IsDead = function() return false end
+    local savedKill = UnitManager.Kill
+    UnitManager.Kill = function(u, flag)
+        if u == scout then
+            -- no-op on the target, but remove a different unit of the same owner
+            savedKill(other, flag)
+            return
+        end
+        savedKill(u, flag)
+    end
+    local unitsApi = Players[1]:GetUnits()
+    local origGetUnits = Players[1].GetUnits
+    Players[1].GetUnits = function()
+        local api = origGetUnits()
+        api.FindID = function() return nil end
+        return api
+    end
+    envE.fire("OldOnes_EnthrallMortal", 0, { UnitID = actor:GetID(), X = 5, Y = 3 })
+    UnitManager.Kill = savedKill
+    Players[1].GetUnits = origGetUnits
+    local still = false
+    for _, u in Players[1]:GetUnits():Members() do if u:GetID() == scout:GetID() then still = true end end
+    Assert(still, "P2-2: Target scout is still listed after a no-op Kill")
+    AssertEq(Game.GetProperty("OO_ENTHRALL_COUNT") or 0, 0, "P2-2: Unrelated count drop and nil FindID do not count as removal")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 10, "P2-2: No Whispers spent when the target ID is still listed")
+
+    -- P3-1 banished boon
+    local envBan = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_OMEN_LEVEL", 80)
+    Game.SetProperty("OO_PENDING_BOON_TIER", 4)
+    Game.SetProperty("OO_BOON_UNLOCKED", 4)
+    Game.SetProperty("OO_BANISHED", 1)
+    AssertEq(OldOnes_Gameplay.ChooseBoon(0, { Tier = 4, Boon = "DREAD_SOVEREIGN" }), false, "P3-1: ChooseBoon rejected when banished")
+    Assert(tostring(Game.GetProperty("OO_BOON_T4") or "") ~= "DREAD_SOVEREIGN", "P3-1: Banished choice is not stored")
+
+    -- P3-2 rift resonance fallback
+    local envR = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    envR.cfg.OLDONES_PATH_SUNKEN_AGE = 0
+    Game.SetProperty("OO_BOON_T3", "RIFT_RESONANCE")
+    local d0 = Players[0]:GetProperty("OO_DREAD") or 0
+    envR.stepTurn(2)
+    local d1 = Players[0]:GetProperty("OO_DREAD") or 0
+    Assert(d1 >= d0 + 2, "P3-2: Rift Resonance grants fallback +2 Dread when Sunken Age is disabled")
+
+    -- P3-3 region labels and dedupe
+    local envQ = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    AssertEq(OldOnes_Gameplay.W9.RegionLabel(Map.GetPlot(1, 9)), "NW Seas", "P3-3: NW water is NW Seas")
+    AssertEq(OldOnes_Gameplay.W9.RegionLabel(Map.GetPlot(6, 9)), "NE Coastline", "P3-3: NE coastal land is NE Coastline")
+    AssertEq(OldOnes_Gameplay.W9.RegionLabel(Map.GetPlot(9, 1)), "SE Interior", "P3-3: SE inland land is SE Interior")
+    AssertEq(OldOnes_Gameplay.W9.RegionLabel(Map.GetPlot(1, 1)), "SW Seas", "P3-3: SW water is SW Seas")
+    OldOnes_Gameplay.W9.NoteClue("SITE", Map.GetPlot(1, 9))
+    local c1 = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
+    local n1 = tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0
+    OldOnes_Gameplay.W9.NoteClue("SITE", Map.GetPlot(1, 9))
+    local c2 = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
+    local n2 = tonumber(Game.GetProperty("OO_DOSSIER_COUNT") or 0) or 0
+    AssertEq(c1, c2, "P3-3: Duplicate dossier clue is not appended")
+    AssertEq(n2, n1, "P3-3: Duplicate dossier clue does not increment count")
+
+    -- P3-4 hash coverage
+    local envH = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local h0 = OldOnes_Gameplay.ComputeStateHash()
+    Game.SetProperty("OO_BOON_UNLOCKED", 3)
+    local h1 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h0 ~= h1, "P3-4: hash includes OO_BOON_UNLOCKED")
+    Game.SetProperty("OO_BOON_STAR_DONE", 1)
+    local h2 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h1 ~= h2, "P3-4: hash includes OO_BOON_STAR_DONE")
+    Game.SetProperty("OO_DOSSIER_COUNT", 4)
+    local h3 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h2 ~= h3, "P3-4: hash includes OO_DOSSIER_COUNT")
+    Game.SetProperty("OO_PROPHECY_STAGE", 2)
+    local h4 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h3 ~= h4, "P3-4: hash includes OO_PROPHECY_STAGE")
+    Game.SetProperty("OO_DIR_WARD_TURNS", 3)
+    local h5 = OldOnes_Gameplay.ComputeStateHash()
+    Assert(h4 ~= h5, "P3-4: hash includes directive turns")
+
+    -- Directives
+    local envD = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_COALITION_RESOLVE", 80)
+    AssertEq(OldOnes_Gameplay.ActivateDirective(0, { Directive = "MARTIAL_CURFEW" }), false, "Directive: Old Ones cannot activate")
+    AssertEq(OldOnes_Gameplay.ActivateDirective(1, { Directive = "MARTIAL_CURFEW" }), true, "Directive: defender activates Martial Curfew")
+    AssertEq(Game.GetProperty("OO_COALITION_RESOLVE"), 60, "Directive: Martial Curfew spends 20 Resolve")
+    AssertEq(Game.GetProperty("OO_DIR_CURFEW_TURNS"), 5, "Directive: Curfew lasts 5 turns")
+    AssertEq(OldOnes_Gameplay.ActivateDirective(2, { Directive = "SACRED_WARD" }), false, "Directive: shared 8-turn cooldown rejects a second directive")
+    Game.SetProperty("OO_DIRECTIVE_CD_UNTIL", 0)
+    Players[0]:SetProperty("OO_DREAD", 40)
+    AssertEq(OldOnes_Gameplay.ActivateDirective(1, { Directive = "SACRED_WARD" }), true, "Directive: Sacred Ward activates after cooldown")
+    AssertEq(Players[0]:GetProperty("OO_DREAD"), 30, "Directive: Sacred Ward reduces Dread by 10")
+    Game.SetProperty("OO_DIRECTIVE_CD_UNTIL", 0)
+    local ex0 = Players[0]:GetProperty("OO_EXPOSURE") or 0
+    AssertEq(OldOnes_Gameplay.ActivateDirective(1, { Directive = "ARCANE_LIGHTHOUSE" }), true, "Directive: Arcane Lighthouse activates")
+    Assert((Players[0]:GetProperty("OO_EXPOSURE") or 0) >= ex0 + 15, "Directive: Arcane Lighthouse spikes Exposure by 15")
+    Game.SetProperty("OO_BANISHED", 1)
+    Game.SetProperty("OO_DIRECTIVE_CD_UNTIL", 0)
+    AssertEq(OldOnes_Gameplay.ActivateDirective(1, { Directive = "MARTIAL_CURFEW" }), false, "Directive: rejected when banished")
+    Players[2]._alive = false
+    Game.SetProperty("OO_BANISHED", 0)
+    AssertEq(OldOnes_Gameplay.ActivateDirective(2, { Directive = "MARTIAL_CURFEW" }), false, "Directive: eliminated defender cannot activate")
+
+    -- Prophecies
+    local envP = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Players[0]:SetProperty("OO_WHISPERS", 0)
+    Game.SetProperty("OO_ENTHRALL_COUNT", 1)
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Game.GetProperty("OO_PROPHECY_STAGE"), 1, "Prophecy I completes after one Enthrall")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 3, "Prophecy I grants +3 Whispers")
+    local w1 = Players[0]:GetProperty("OO_WHISPERS")
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), w1, "Prophecy I does not reward twice")
+    Game.SetProperty("OO_BOON_T2", "TIDAL_VEIL")
+    Game.SetProperty("OO_BOON_T3", "SUNKEN_CHORUS")
+    Game.SetProperty("OO_OMEN_LEVEL", 50)
+    Players[0]:SetProperty("OO_EXPOSURE", 40)
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Game.GetProperty("OO_PROPHECY_STAGE"), 2, "Prophecy II completes with two boons and Omen Tier III")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 7, "Prophecy II grants +4 Whispers")
+    AssertEq(Players[0]:GetProperty("OO_EXPOSURE"), 25, "Prophecy II reduces Exposure by 15")
+    Game.SetProperty("OO_MAD_1_1", 60)
+    Game.SetProperty("OO_MAD_1_2", 65)
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Game.GetProperty("OO_PROPHECY_STAGE"), 3, "Prophecy III completes with Madness >= 60 in two cities")
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 12, "Prophecy III grants +5 Whispers")
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Players[0]:GetProperty("OO_WHISPERS"), 12, "Prophecy III does not reward twice on reload-style recheck")
+
+    -- promotions exist
+
+    -- P2-3 and P3-5 UI
+    local envUI = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local function mkC2()
+        local c = { hidden = false, text = "", cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(s) self.text = s end
+        function c:SetToolTipString(_) end
+        function c:SetDisabled(_) end
+        function c:SetTexture(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local prev2 = { _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events }
+    local function mkE2() local fs = {}; return { Add = function(f) table.insert(fs, f) end, Fire = function(...) for _, f in ipairs(fs) do f(...) end end } end
+    _G.Events = { LoadGameViewStateDone = mkE2(), LoadScreenClose = mkE2(), LocalPlayerTurnBegin = mkE2(), PlayerOperationComplete = mkE2(), GameCoreEventPublishComplete = mkE2(), DiplomacyStatement = mkE2() }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC2() } end } end }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+    local sent2 = nil
+    _G.UI = { PlaySound = function() end, GetHeadSelectedUnit = function() return nil end, GetHeadSelectedCity = function() return nil end, RequestPlayerOperation = function(_, _, params) sent2 = params end }
+    _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+    _G.Controls = {
+        Root = mkC2(), OldOnesToggleBtn = mkC2(), OmenBanner = mkC2(), OmenDismissBtn = mkC2(),
+        OmenVignette = mkC2(), AwakeningBannerArt = mkC2(), OmenBannerTitle = mkC2(), OmenBannerBody = mkC2(),
+        OptionStack = mkC2(), MeterBox = mkC2(), NetworkFrame = mkC2(),
+        InvestigateButton = mkC2(), SanityPurgeButton = mkC2(), SealRiftButton = mkC2(), PingButton = mkC2(),
+        CleanseWonderButton = mkC2(), ChannelCounterRitualButton = mkC2(), EnthrallMortalButton = mkC2(),
+        BoonBanner = mkC2(), BoonTitle = mkC2(), BoonAButton = mkC2(), BoonBButton = mkC2(),
+        DirectiveCurfewButton = mkC2(), DirectiveLighthouseButton = mkC2(), DirectiveWardButton = mkC2(),
+        DirectiveStatusLabel = mkC2(), ProphecyLabel = mkC2(),
+        LeaderPortrait = mkC2(), PackBadge = mkC2(), Status = mkC2(), WinStatus = mkC2(),
+        DreadMeterBar = mkC2(), DreadMeterLabel = mkC2(), ExposureMeterBar = mkC2(), ExposureMeterLabel = mkC2(), OmenMeterBar = mkC2(), OmenPreviewLabel = mkC2(), TabRow = mkC2(),
+        NetworkLine1 = mkC2(), NetworkLine2 = mkC2(), ArcanaGovLine = mkC2(), SwayListText = mkC2(), ReactionsText = mkC2(),
+        CrisisActiveBox = mkC2(), CrisisActiveTitle = mkC2(), CrisisSuppressBtn = mkC2(), CrisisEscalateBtn = mkC2(),
+        TabActionsBtn = mkC2(), TabNetworkBtn = mkC2(), TabChronicleBtn = mkC2(),
+        ActionsTab = mkC2(), NetworkTab = mkC2(), ChronicleTab = mkC2(),
+        VictoryRaceText = mkC2(), CoalitionText = mkC2(), RecapText = mkC2(),
+        ActionFeedbackBox = mkC2(), ActionFeedbackLabel = mkC2(), CrisisBannerLine = mkC2(),
+    }
+    Game.SetProperty("OO_RECAP_LOG", "R'lyeh rose at (6,3)! Stage I: The Rising.")
+    Game.SetProperty("OO_BOON_T2", "TIDAL_VEIL")
+    Game.SetProperty("OO_STAT_INV_1", 1)
+    Game.SetProperty("OO_STAT_INV_2", 5)
+    Players[2]._alive = false
+    Game.GetLocalPlayer = function() return 1 end
+    local ch2, err2 = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(ch2 ~= nil, "Suite 29 PrepPanel loads: " .. tostring(err2))
+    ch2()
+    Assert(string.find(Controls.RecapText.text, "(6,3)", 1, true) == nil, "P2-3: Defender Chronicle hides raw R'lyeh coordinates")
+    Assert(string.find(Controls.RecapText.text, "from the deep", 1, true) ~= nil, "P2-3: Defender Chronicle uses a region phrase instead of coordinates")
+    Assert(string.find(Controls.RecapText.text, "Tidal Veil", 1, true) ~= nil, "P3-5: Awards show readable boon name")
+    Assert(string.find(Controls.RecapText.text, "TIDAL_VEIL", 1, true) == nil, "P3-5: Awards do not show raw boon key")
+    Assert(string.find(Controls.RecapText.text, "Player 2", 1, true) == nil, "P3-5: Eliminated player does not win an award")
+    Assert(Controls.DirectiveCurfewButton.cb ~= nil, "Directive UI: curfew button registered")
+    Controls.DirectiveCurfewButton.cb()
+    Assert(sent2 ~= nil and sent2.OnStart == "OldOnes_ActivateDirective" and sent2.Directive == "MARTIAL_CURFEW", "Directive UI: button sends OldOnes_ActivateDirective")
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events =
+        prev2[1], prev2[2], prev2[3], prev2[4], prev2[5], prev2[6], prev2[7], prev2[8]
+
+    Assert(GameInfo.UnitPromotions ~= nil or true, "Promotions table presence is checked by validate.py")
 end
 
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))

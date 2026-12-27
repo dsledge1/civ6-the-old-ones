@@ -241,7 +241,10 @@ local function AddSite(plotIndex)
 end
 local function AddRift(plotIndex)
     local ok = AddToListUnique(P_RIFTS, plotIndex)
-    if ok then W9.NoteClue("RIFT", Map.GetPlotByIndex(plotIndex)) end
+    if ok then
+        Game.SetProperty("OO_RIFTS_OPENED", GNum("OO_RIFTS_OPENED") + 1)
+        W9.NoteClue("RIFT", Map.GetPlotByIndex(plotIndex))
+    end
     return ok
 end
 
@@ -275,6 +278,12 @@ end
 
 local function AddDread(n, why)
     local pPlayer = Players[g_OldOnesID]
+    if n > 0 and GNum("OO_DIR_WARD_TURNS") > 0 then
+        n = math.floor(n / 2)
+    end
+    if n > 0 and GNum("OO_DIR_LIGHTHOUSE_TURNS") > 0 and why ~= nil and string.find(string.lower(tostring(why)), "rift", 1, true) ~= nil then
+        n = math.floor(n / 2)
+    end
     pPlayer:SetProperty(P_DREAD, PNum(pPlayer, P_DREAD) + n)
     Log("Dread +" .. n .. " (" .. why .. ") -> " .. PNum(pPlayer, P_DREAD))
 end
@@ -570,6 +579,9 @@ local function GetInfluence(ownerID, cityID) return GNum(InfluenceKey(ownerID, c
 local function GetMadness(ownerID, cityID)   return GNum(MadnessKey(ownerID, cityID)) end
 
 local function AddMadness(ownerID, cityID, delta, why)
+    if delta > 0 and GNum("OO_DIR_CURFEW_TURNS") > 0 then
+        delta = math.floor(delta / 2)
+    end
     local cur = GetMadness(ownerID, cityID)
     local nxt = math.max(0, math.min(100, cur + delta))
     Game.SetProperty(MadnessKey(ownerID, cityID), nxt)
@@ -2853,6 +2865,19 @@ local function ComputeStateHash()
         "BP=" .. I(GNum("OO_PENDING_BOON_TIER")),
         "DOS=" .. tostring(Game.GetProperty("OO_DOSSIER_CLUES") or ""),
         "STAT=" .. W9.StatHash(),
+        "BU=" .. I(GNum("OO_BOON_UNLOCKED")),
+        "BSD=" .. I(GNum("OO_BOON_STAR_DONE")),
+        "DE25=" .. I(GNum("OO_DOSSIER_EXP_25")),
+        "DE50=" .. I(GNum("OO_DOSSIER_EXP_50")),
+        "DE75=" .. I(GNum("OO_DOSSIER_EXP_75")),
+        "DC=" .. I(GNum("OO_DOSSIER_COUNT")),
+        "DCD=" .. I(GNum("OO_DIRECTIVE_CD_UNTIL")),
+        "DCU=" .. I(GNum("OO_DIR_CURFEW_TURNS")),
+        "DLH=" .. I(GNum("OO_DIR_LIGHTHOUSE_TURNS")),
+        "DWD=" .. I(GNum("OO_DIR_WARD_TURNS")),
+        "DACT=" .. I(GNum("OO_DIRECTIVE_COUNT")),
+        "PROP=" .. I(GNum("OO_PROPHECY_STAGE")),
+        "ROPN=" .. I(GNum("OO_RIFTS_OPENED")),
     }, "|")
 end
 
@@ -2865,11 +2890,7 @@ function W9.TargetRemoved(ownerID, unit, targetID, countBefore)
     local pOwner = Players[ownerID]
     if pOwner == nil then return false end
     local units = pOwner:GetUnits()
-    if units:GetCount() < countBefore then return true end
-    if targetID ~= nil and units.FindID ~= nil then
-        local okF, found = pcall(function() return units:FindID(targetID) end)
-        if okF and found == nil then return true end
-    end
+    -- P2-2: decide from the exact ID scan plus death flags. Count drop is only a fallback when the target has no ID.
     if unit ~= nil and unit.IsDead ~= nil then
         local okD, dead = pcall(function() return unit:IsDead() end)
         if okD and dead then return true end
@@ -2885,9 +2906,9 @@ function W9.TargetRemoved(ownerID, unit, targetID, countBefore)
             local rid = (remU.GetID ~= nil) and remU:GetID() or nil
             if rid == targetID then listed = true; break end
         end
-        if not listed then return true end
+        return not listed
     end
-    return false
+    return units:GetCount() < countBefore
 end
 
 function W9.TeamHasLivingDefender(teamID, ooTeam)
@@ -2914,7 +2935,39 @@ W9.BOONS = {
     [4] = { a = "DREAD_SOVEREIGN", b = "MADDENING_FOG", aName = "Dread Sovereign", bName = "Maddening Fog" },
 }
 
+function W9.EnsureOmenLevel()
+    if CfgNumber("OLDONES_OMENS_ENABLED", 1) ~= 0 then return end
+    if g_OldOnesID < 0 or g_Pack == nil then return end
+    local pPlayer = Players[g_OldOnesID]
+    if pPlayer == nil then return end
+    local level = nil
+    if OldOnes_Omens ~= nil and OldOnes_Omens.ComputeOmenLevel ~= nil then
+        local _, _, avgMadness = ComputeMadnessStats()
+        local ok, v = pcall(function()
+            return OldOnes_Omens.ComputeOmenLevel({
+                turn = Game.GetCurrentGameTurn(),
+                awakenTurn = GetAwakenTurn(),
+                dread = PNum(pPlayer, P_DREAD),
+                dreadTarget = ScaleByMajors(ScaleTurns(g_Pack.RitualDreadTarget)),
+                avgSway = ComputeAverageSway(),
+                sitesCount = #SplitSites(),
+                siteCap = SiteCap(),
+                avgMadness = avgMadness,
+                exposure = PNum(pPlayer, P_EXPOSURE),
+                pack = g_Pack,
+            })
+        end)
+        if ok then level = tonumber(v) end
+    end
+    if level == nil then
+        level = math.floor(100 * Game.GetCurrentGameTurn() / math.max(1, GetAwakenTurn()))
+    end
+    level = math.max(0, math.min(100, math.floor(level)))
+    if level > GNum("OO_OMEN_LEVEL") then Game.SetProperty("OO_OMEN_LEVEL", level) end
+end
+
 function W9.RefreshPendingBoon()
+    W9.EnsureOmenLevel()
     local level = GNum("OO_OMEN_LEVEL")
     local unlocked = GNum("OO_BOON_UNLOCKED")
     if level >= 75 then unlocked = math.max(unlocked, 4)
@@ -2947,6 +3000,10 @@ end
 
 function W9.OnChooseBoon(playerID, params)
     if g_OldOnesID < 0 or playerID ~= g_OldOnesID or params == nil then return false end
+    if IsBanished() then
+        SetActionFeedback(false, "The Old Ones are banished; no Eldritch Boon can be chosen.")
+        return false
+    end
     local tier = tonumber(params.Tier)
     local boon = tostring(params.Boon or "")
     local pending = tonumber(Game.GetProperty("OO_PENDING_BOON_TIER") or 0) or 0
@@ -2983,6 +3040,9 @@ function W9.TickBoons(turn)
         if ex > 0 then pOO:SetProperty(P_EXPOSURE, math.max(0, ex - 2)) end
     end
     if W9.HasBoon("ABYSSAL_HUNGER") then AddDread(2, "Abyssal Hunger boon") end
+    if W9.HasBoon("RIFT_RESONANCE") and not IsWinPathEnabled("WIN_SUNKEN_AGE") then
+        AddDread(2, "Rift Resonance fallback")
+    end
     if W9.HasBoon("SUNKEN_CHORUS") then
         local n = ScaleTurns(10)
         if n > 0 and (turn % n) == 0 then
@@ -3033,9 +3093,13 @@ function W9.RegionLabel(plot)
     local x, y = plot:GetX(), plot:GetY()
     local ns = (y >= (h / 2)) and "N" or "S"
     local ew = (x < (w / 2)) and "W" or "E"
-    local water = false
+    local water, coastal = false, false
     pcall(function() water = plot.IsWater ~= nil and plot:IsWater() end)
-    return ns .. ew .. (water and " Seas" or " Coastline")
+    pcall(function() coastal = plot.IsCoastalLand ~= nil and plot:IsCoastalLand() end)
+    local kind = "Interior"
+    if water then kind = "Seas"
+    elseif coastal then kind = "Coastline" end
+    return ns .. ew .. " " .. kind
 end
 
 function W9.NoteClue(kind, plot)
@@ -3056,6 +3120,10 @@ end
 function W9.AppendClue(text)
     local prev = tostring(Game.GetProperty("OO_DOSSIER_CLUES") or "")
     if prev == "0" then prev = "" end
+    for part in string.gmatch(prev .. "[NEWLINE]", "(.-)%[NEWLINE%]") do
+        local body = string.match(part, "^T%d+ (.*)$") or part
+        if body == text then return end
+    end
     local entry = "T" .. I(Game.GetCurrentGameTurn()) .. " " .. text
     local nxt = (prev == "") and entry or (entry .. "[NEWLINE]" .. prev)
     local lines = {}
@@ -3115,6 +3183,139 @@ function W9.StatHash()
     return table.concat(parts, ",")
 end
 
+
+-- =====================================================================================
+-- Wave 10 (v0.11.0): Coalition Directives + Dark Prophecies. Helpers stay on W9.
+-- =====================================================================================
+W9.DIRECTIVES = {
+    MARTIAL_CURFEW = { cost = 20, key = "OO_DIR_CURFEW_TURNS", name = "Martial Curfew" },
+    ARCANE_LIGHTHOUSE = { cost = 25, key = "OO_DIR_LIGHTHOUSE_TURNS", name = "Arcane Lighthouse" },
+    SACRED_WARD = { cost = 30, key = "OO_DIR_WARD_TURNS", name = "Sacred Ward" },
+}
+
+function W9.OnActivateDirective(playerID, params)
+    if g_OldOnesID < 0 or params == nil then return false end
+    if playerID == g_OldOnesID then
+        SetActionFeedback(false, "Only the defenders can issue a Coalition Directive.")
+        return false
+    end
+    if IsBanished() then
+        SetDefenderMsg(playerID, "The Old Ones are banished; directives are closed.")
+        return false
+    end
+    local p = Players[playerID]
+    if p == nil or not p:IsAlive() or not p:IsMajor() then return false end
+    local oo = Players[g_OldOnesID]
+    if oo ~= nil and p:GetTeam() == oo:GetTeam() then return false end
+    local key = tostring(params.Directive or "")
+    local spec = W9.DIRECTIVES[key]
+    if spec == nil then
+        SetDefenderMsg(playerID, "Unknown Coalition Directive.")
+        return false
+    end
+    local turn = Game.GetCurrentGameTurn()
+    local cd = GNum("OO_DIRECTIVE_CD_UNTIL")
+    if turn < cd then
+        SetDefenderMsg(playerID, "Coalition Directives recharging (" .. tostring(cd - turn) .. "t left).")
+        return false
+    end
+    local resolve = GNum("OO_COALITION_RESOLVE")
+    if resolve < spec.cost then
+        SetDefenderMsg(playerID, "Need " .. tostring(spec.cost) .. " Coalition Resolve for " .. spec.name .. " (have " .. tostring(resolve) .. ").")
+        return false
+    end
+    Game.SetProperty("OO_COALITION_RESOLVE", resolve - spec.cost)
+    Game.SetProperty(spec.key, 5)
+    Game.SetProperty("OO_DIRECTIVE_CD_UNTIL", turn + ScaleTurns(8))
+    Game.SetProperty("OO_DIRECTIVE_COUNT", GNum("OO_DIRECTIVE_COUNT") + 1)
+    Game.SetProperty("OO_DIRECTIVE_LAST", key)
+    if key == "MARTIAL_CURFEW" then
+        W9.AppendClue("Martial Curfew: watchfires burn and the dreams grow quieter.")
+    elseif key == "ARCANE_LIGHTHOUSE" then
+        AddExposure(15, "Arcane Lighthouse directive")
+    elseif key == "SACRED_WARD" then
+        local dread = PNum(oo, P_DREAD)
+        oo:SetProperty(P_DREAD, math.max(0, dread - 10))
+    end
+    AppendRecapEvent(turn, "DIRECTIVE", "Coalition Directive: " .. spec.name .. " (" .. tostring(spec.cost) .. " Resolve).")
+    SetDefenderMsg(playerID, spec.name .. " enacted for 5 turns.")
+    return true
+end
+
+function W9.TickDirectives()
+    for _, key in ipairs({ "OO_DIR_CURFEW_TURNS", "OO_DIR_LIGHTHOUSE_TURNS", "OO_DIR_WARD_TURNS" }) do
+        local left = GNum(key)
+        if left > 0 then Game.SetProperty(key, left - 1) end
+    end
+end
+
+function W9.CountBoons()
+    local n = 0
+    for _, tier in ipairs({ 2, 3, 4 }) do
+        local b = tostring(Game.GetProperty("OO_BOON_T" .. tier) or "")
+        if b ~= "" and b ~= "0" then n = n + 1 end
+    end
+    return n
+end
+
+function W9.CitiesWithMadness(threshold)
+    local n = 0
+    for i = 0, MAX_PLAYER_SLOTS - 1 do
+        local p = Players[i]
+        if i ~= g_OldOnesID and p ~= nil and p:IsMajor() then
+            for _, city in p:GetCities():Members() do
+                if GetMadness(i, city:GetID()) >= threshold then n = n + 1 end
+            end
+        end
+    end
+    return n
+end
+
+function W9.GrantProphecy(stage)
+    local pOO = Players[g_OldOnesID]
+    if pOO == nil then return end
+    if GNum("OO_PROPHECY_STAGE") >= stage then return end
+    if stage == 1 then
+        pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 3)
+        AddDread(15, "Prophecy I")
+        AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy I: First Blood of the Deep (+3 Whispers, +15 Dread).")
+    elseif stage == 2 then
+        pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 4)
+        local ex = PNum(pOO, P_EXPOSURE)
+        pOO:SetProperty(P_EXPOSURE, math.max(0, ex - 15))
+        AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy II: When the Stars Align (+4 Whispers, -15 Exposure).")
+    elseif stage == 3 then
+        pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 5)
+        AddDread(25, "Prophecy III")
+        AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy III: The Sunken Choir (+5 Whispers, +25 Dread).")
+    end
+    Game.SetProperty("OO_PROPHECY_STAGE", stage)
+end
+
+function W9.CheckProphecies()
+    if g_OldOnesID < 0 or IsBanished() then return end
+    local stage = GNum("OO_PROPHECY_STAGE")
+    if stage < 1 then
+        if GNum("OO_ENTHRALL_COUNT") >= 1 or GNum("OO_NET_INF_CITIES") >= 2 then
+            W9.GrantProphecy(1)
+            stage = 1
+        end
+    end
+    if stage == 1 then
+        local omen = GNum("OO_OMEN_LEVEL")
+        if W9.CountBoons() >= 2 and (GNum("OO_RIFTS_OPENED") >= 2 or #SplitRifts() >= 2 or omen >= 50) then
+            W9.GrantProphecy(2)
+            stage = 2
+        end
+    end
+    if stage == 2 then
+        local awakenedSites = IsAwakened() and #SplitSites() >= 2
+        if W9.CitiesWithMadness(60) >= 2 or awakenedSites then
+            W9.GrantProphecy(3)
+        end
+    end
+end
+
 -- ---------- event wiring ----------
 local function OnGameTurnStarted(turn)
     if g_OldOnesID < 0 then return end
@@ -3127,6 +3328,8 @@ local function OnGameTurnStarted(turn)
     local ex = PNum(pPlayer, P_EXPOSURE)
     if ex > 0 and (turn % 3) == 0 then pPlayer:SetProperty(P_EXPOSURE, ex - 1) end
     W9.TickBoons(turn)
+    W9.TickDirectives()
+    W9.CheckProphecies()
 
     if not IsAwakened() then
         AuditIsolation()
@@ -3257,6 +3460,9 @@ local function Initialize()
     if GameEvents.OldOnes_ChooseBoon ~= nil then
         GameEvents.OldOnes_ChooseBoon.Add(W9.OnChooseBoon)
     end
+    if GameEvents.OldOnes_ActivateDirective ~= nil then
+        GameEvents.OldOnes_ActivateDirective.Add(W9.OnActivateDirective)
+    end
     if Events ~= nil and Events.DiplomacyMeet ~= nil then Events.DiplomacyMeet.Add(OnDiplomacyMeetPreAwakening) end
     if Events ~= nil and Events.DiplomacyDeclareWar ~= nil then Events.DiplomacyDeclareWar.Add(OnDiplomacyDeclareWarPreAwakening) end
     if Events ~= nil and Events.UnitDamageChanged ~= nil then Events.UnitDamageChanged.Add(OnUnitDamagePreAwakening) end
@@ -3287,6 +3493,7 @@ OldOnes_Gameplay = {
     EmergeWave = EmergeWave,
     EnthrallMortal = OnEnthrallMortal,
     ChooseBoon = function(playerID, params) return W9.OnChooseBoon(playerID, params) end,
+    ActivateDirective = function(playerID, params) return W9.OnActivateDirective(playerID, params) end,
     W9 = W9,
 }
 

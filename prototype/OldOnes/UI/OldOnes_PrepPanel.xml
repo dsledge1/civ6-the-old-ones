@@ -93,6 +93,11 @@
           <GridButton ID="SealRiftButton"    Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_SEAL_RIFT_BUTTON"/>
           <GridButton ID="CleanseWonderButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="Cleanse Corrupted Wonder" Hidden="1"/>
           <GridButton ID="ChannelCounterRitualButton" Anchor="C,T" Size="286,24" Style="ButtonControl" String="LOC_OLDONES_CHANNEL_COALITION_BUTTON" Hidden="1"/>
+          <GridButton ID="DirectiveCurfewButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_DIR_CURFEW" Hidden="1"/>
+          <GridButton ID="DirectiveLighthouseButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_DIR_LIGHTHOUSE" Hidden="1"/>
+          <GridButton ID="DirectiveWardButton" Anchor="C,T" Size="286,22" Style="ButtonControl" String="LOC_OLDONES_DIR_WARD" Hidden="1"/>
+          <Label ID="DirectiveStatusLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
+          <Label ID="ProphecyLabel" Anchor="C,T" String="" Style="FontNormal12" WrapWidth="280" Hidden="1"/>
           <GridButton ID="PingButton"        Anchor="C,T" Size="286,24" Style="ButtonControl" String="Ping (MP sync test)"/>
         </Stack>
 

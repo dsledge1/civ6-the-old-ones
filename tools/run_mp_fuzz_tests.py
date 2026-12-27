@@ -131,7 +131,7 @@ const HARNESS_LUA = [
 '  local GameConfigMock = { GetValue=function(k) return cfgVals[k] end, GetGameSpeedType=function() return 0 end }',
 '  local function MakeEvent() local hs = {}; return { Add=function(fn) table.insert(hs, fn) end, Fire=function(...) for i=1,#hs do hs[i](...) end end } end',
 '  local GameEventsMock = { OnGameTurnStarted=MakeEvent(), OldOnes_DoPrep=MakeEvent(), OldOnes_Ping=MakeEvent(),',
-'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OnPillage=MakeEvent() }',
+'    OldOnes_Investigate=MakeEvent(), OldOnes_SanityPurge=MakeEvent(), OldOnes_SealRift=MakeEvent(), OldOnes_ResolveCrisis=MakeEvent(), OldOnes_UnlockGovPromo=MakeEvent(), OldOnes_UnlockArcana=MakeEvent(), OldOnes_SecretOp=MakeEvent(), OldOnes_UnmaskVote=MakeEvent(), OldOnes_CleanseWonder=MakeEvent(), OldOnes_ChannelCounterRitual=MakeEvent(), OldOnes_EnthrallMortal=MakeEvent(), OldOnes_ChooseBoon=MakeEvent(), OldOnes_ActivateDirective=MakeEvent(), OnPillage=MakeEvent() }',
 '  local UnitManagerMock = {',
 '    InitUnit=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
 '    InitUnitValidAdjacentHex=function(o, ut, x, y) local u = MakeUnit(o, ut, x, y); table.insert(PlayersMock[o]._units, u); return u end,',
@@ -269,7 +269,7 @@ const TARGET_LUA = [
   'end',
 ].join('\n');
 let totalTurns = 0, totalReloads = 0, desyncs = 0, worldMismatches = 0, crisesResolved = 0, crisesEffective = 0;
-let humanPaid = 0, humanRequests = 0, aiPaid = 0, postAwakenReloads = 0, humanPostAwakenReloads = 0, defenderClicks = 0, defenderEffective = 0;
+let humanBoonPicks = 0, directiveActivations = 0, humanPaid = 0, humanRequests = 0, aiPaid = 0, postAwakenReloads = 0, humanPostAwakenReloads = 0, defenderClicks = 0, defenderEffective = 0;
 let mutationDetected = false, stage3Campaigns = 0, totalWorldReactions = 0, totalCoalitionCasts = 0;
 const paidByPackRole = {};
 const kindSuccess = {};
@@ -327,6 +327,24 @@ for (let c = 0; c < numCampaigns; c++) {
         if (a !== b) defenderEffective++;
       }
     }
+    if (oldOnesHuman) {
+      const pending = Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_PENDING_BOON_TIER") or 0)'));
+      if (pending >= 2 && pending <= 4) {
+        const picks = { 2: 'TIDAL_VEIL', 3: 'SUNKEN_CHORUS', 4: 'DREAD_SOVEREIGN' };
+        const bOp = '__ENV.fire("OldOnes_ChooseBoon", 0, { Tier=' + pending + ', Boon="' + picks[pending] + '" }); return ""';
+        callLua(vmA, bOp); callLua(vmB, bOp);
+        humanBoonPicks++;
+      }
+    }
+    if (fRand(5) === 0) {
+      const dirs = ['MARTIAL_CURFEW', 'ARCANE_LIGHTHOUSE', 'SACRED_WARD'];
+      const dName = dirs[fRand(3)];
+      const beforeD = Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_DIRECTIVE_COUNT") or 0)'));
+      const dirOp = '__ENV.fire("OldOnes_ActivateDirective", 1, { Directive="' + dName + '" }); return ""';
+      callLua(vmA, dirOp); callLua(vmB, dirOp);
+      const afterD = Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_DIRECTIVE_COUNT") or 0)'));
+      if (afterD > beforeD) directiveActivations += (afterD - beforeD);
+    }
     const acA = callLua(vmA, 'return tostring(Game.GetProperty("OO_ACTIVE_CRISIS") or "")');
     if (acA !== '' && oldOnesHuman) {
       const choice = (fRand(2) === 0) ? 'SUPPRESS' : 'ESCALATE';
@@ -368,7 +386,7 @@ for (let c = 0; c < numCampaigns; c++) {
   totalCoalitionCasts += Number(callLua(vmA, 'return tostring(Game.GetProperty("OO_COALITION_CASTS") or 0)'));
 }
 const packRoleOk = Object.values(paidByPackRole).every(v => v > 0) && Object.keys(paidByPackRole).length === 8;
-console.log(JSON.stringify({ numCampaigns, totalTurns, totalReloads, postAwakenReloads, humanPostAwakenReloads, humanRequests, humanPaid, aiPaid, paidByPackRole, kindSuccess, crisesResolved, crisesEffective, defenderClicks, defenderEffective, stage3Campaigns, totalWorldReactions, totalCoalitionCasts, worldMismatches, mutationDetected, desyncs }));
+console.log(JSON.stringify({ numCampaigns, totalTurns, totalReloads, postAwakenReloads, humanPostAwakenReloads, humanRequests, humanPaid, humanBoonPicks, directiveActivations, aiPaid, paidByPackRole, kindSuccess, crisesResolved, crisesEffective, defenderClicks, defenderEffective, stage3Campaigns, totalWorldReactions, totalCoalitionCasts, worldMismatches, mutationDetected, desyncs }));
 const ok = desyncs === 0 && humanPaid > 0 && packRoleOk && crisesEffective > 0 && mutationDetected && postAwakenReloads > 0 && stage3Campaigns > 0 && totalWorldReactions > 0;
 process.exit(ok ? 0 : 1);
 """
