@@ -3226,7 +3226,7 @@ function W9.OnActivateDirective(playerID, params)
     end
     Game.SetProperty("OO_COALITION_RESOLVE", resolve - spec.cost)
     Game.SetProperty(spec.key, 5)
-    Game.SetProperty("OO_DIRECTIVE_CD_UNTIL", turn + ScaleTurns(8))
+    Game.SetProperty("OO_DIRECTIVE_CD_UNTIL", turn + math.max(6, ScaleTurns(8)))
     Game.SetProperty("OO_DIRECTIVE_COUNT", GNum("OO_DIRECTIVE_COUNT") + 1)
     Game.SetProperty("OO_DIRECTIVE_LAST", key)
     if key == "MARTIAL_CURFEW" then
@@ -3277,7 +3277,7 @@ function W9.GrantProphecy(stage)
     if GNum("OO_PROPHECY_STAGE") >= stage then return end
     if stage == 1 then
         pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 3)
-        AddDread(15, "Prophecy I")
+        pOO:SetProperty(P_DREAD, PNum(pOO, P_DREAD) + 15)
         AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy I: First Blood of the Deep (+3 Whispers, +15 Dread).")
     elseif stage == 2 then
         pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 4)
@@ -3286,7 +3286,7 @@ function W9.GrantProphecy(stage)
         AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy II: When the Stars Align (+4 Whispers, -15 Exposure).")
     elseif stage == 3 then
         pOO:SetProperty(P_WHISPERS, PNum(pOO, P_WHISPERS) + 5)
-        AddDread(25, "Prophecy III")
+        pOO:SetProperty(P_DREAD, PNum(pOO, P_DREAD) + 25)
         AppendRecapEvent(Game.GetCurrentGameTurn(), "PROPHECY", "Dark Prophecy III: The Sunken Choir (+5 Whispers, +25 Dread).")
     end
     Game.SetProperty("OO_PROPHECY_STAGE", stage)

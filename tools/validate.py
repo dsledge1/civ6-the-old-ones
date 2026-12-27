@@ -27,6 +27,7 @@ GAMEPLAY_SQL = [
     "Data/OldOnes_LorePackSchema.sql",
     "Data/OldOnes_Civ.sql",
     "Data/OldOnes_Promotions.sql",
+    "Data/OldOnes_DeepOnePromotions.sql",
     "Data/OldOnes_Units.sql",
     "Data/LorePack_Cthulhu.sql",
     "Data/LorePack_Nyarlathotep.sql",
@@ -246,6 +247,21 @@ def check_loc():
     else:
         ok(f"{len(used)} tags used, all defined ({len(defined)} total in Text XML)")
 
+def check_replace_inside_localized():
+    print("[6c] Text Replace rows live inside LocalizedText")
+    path = os.path.join(MOD, "Text", "OldOnes_Text.xml")
+    root = ET.parse(path).getroot()
+    localized = root.find("LocalizedText")
+    if localized is None:
+        bad("OldOnes_Text.xml has no LocalizedText element")
+        return
+    inside = set(id(el) for el in localized.iter("Replace"))
+    outside = [el.get("Tag") for el in root.iter("Replace") if id(el) not in inside]
+    if outside:
+        bad("Replace rows outside LocalizedText: " + ", ".join(str(x) for x in outside))
+    else:
+        ok(f"all {len(inside)} Replace rows are inside LocalizedText")
+
 def check_zero_return_tonumber():
     print("[6b] Lua 5.1 zero-return GetProperty guard")
     import re as _re
@@ -353,9 +369,10 @@ if __name__ == "__main__":
     check_sql()
     check_lua()
     check_loc()
+    check_replace_inside_localized()
     check_dds_and_icons()
     check_wav()
     check_v062_live_fixes()
     check_zero_return_tonumber()
-    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.11.0)")
+    print("\nRESULT:", "FAIL (%d)" % len(failures) if failures else "ALL OFFLINE CHECKS PASS (v0.11.1)")
     sys.exit(1 if failures else 0)

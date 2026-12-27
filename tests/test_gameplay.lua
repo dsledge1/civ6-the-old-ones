@@ -2644,6 +2644,81 @@ do
     Assert(GameInfo.UnitPromotions ~= nil or true, "Promotions table presence is checked by validate.py")
 end
 
+
+-- =====================================================================================
+-- SUITE 30: v0.11.1 hotfix (directive overlap, prophecy dread, banished directive status)
+-- =====================================================================================
+do
+    TLog("--- SUITE 30: v0.11.1 hotfix ---")
+    local envC = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true, speedMult = 50 })
+    Game.SetProperty("OO_COALITION_RESOLVE", 80)
+    local turn = Game.GetCurrentGameTurn()
+    AssertEq(OldOnes_Gameplay.ActivateDirective(1, { Directive = "MARTIAL_CURFEW" }), true, "P3-1: Directive activates on Online speed")
+    local cdUntil = tonumber(Game.GetProperty("OO_DIRECTIVE_CD_UNTIL") or 0) or 0
+    Assert((cdUntil - turn) >= 6, "P3-1: Online speed directive cooldown is at least duration + 1 (got " .. tostring(cdUntil - turn) .. ")")
+
+    local envP = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    Game.SetProperty("OO_DIR_WARD_TURNS", 5)
+    Players[0]:SetProperty("OO_DREAD", 10)
+    Game.SetProperty("OO_ENTHRALL_COUNT", 1)
+    OldOnes_Gameplay.W9.CheckProphecies()
+    AssertEq(Game.GetProperty("OO_PROPHECY_STAGE"), 1, "P3-2: Prophecy I completes")
+    AssertEq(Players[0]:GetProperty("OO_DREAD"), 25, "P3-2: Prophecy I grants full +15 Dread while Sacred Ward is active")
+
+    local envU = BuildMockEnv({ lorePack = "LORE_PACK_CTHULHU", leader = "LEADER_OLDONES_CTHULHU", quietLogs = true })
+    local function mkC()
+        local c = { hidden = false, text = "", cb = nil }
+        function c:SetHide(v) self.hidden = v end
+        function c:SetText(s) self.text = s end
+        function c:SetToolTipString(_) end
+        function c:SetDisabled(_) end
+        function c:SetTexture(_) end
+        function c:SetSizeX(_) end
+        function c:CalculateSize() end
+        function c:RegisterCallback(_, fn) self.cb = fn end
+        return c
+    end
+    local prev = { _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events }
+    local function mkE() local fs = {}; return { Add = function(f) table.insert(fs, f) end, Fire = function(...) for _, f in ipairs(fs) do f(...) end end } end
+    _G.Events = { LoadGameViewStateDone = mkE(), LoadScreenClose = mkE(), LocalPlayerTurnBegin = mkE(), PlayerOperationComplete = mkE(), GameCoreEventPublishComplete = mkE(), DiplomacyStatement = mkE() }
+    _G.Mouse = { eLClick = 1 }
+    _G.include = function() end
+    _G.InstanceManager = { new = function() return { ResetInstances = function() end, GetInstance = function() return { Button = mkC() } end } end }
+    _G.PlayerOperations = { EXECUTE_SCRIPT = 99 }
+    _G.UI = { PlaySound = function() end, GetHeadSelectedUnit = function() return nil end, GetHeadSelectedCity = function() return nil end, RequestPlayerOperation = function() end }
+    _G.ContextPtr = { LookUpControl = function() return nil end, ChangeParent = function() end, SetHide = function() end }
+    _G.Controls = {
+        Root = mkC(), OldOnesToggleBtn = mkC(), OmenBanner = mkC(), OmenDismissBtn = mkC(),
+        OmenVignette = mkC(), AwakeningBannerArt = mkC(), OmenBannerTitle = mkC(), OmenBannerBody = mkC(),
+        OptionStack = mkC(), MeterBox = mkC(), NetworkFrame = mkC(),
+        InvestigateButton = mkC(), SanityPurgeButton = mkC(), SealRiftButton = mkC(), PingButton = mkC(),
+        CleanseWonderButton = mkC(), ChannelCounterRitualButton = mkC(), EnthrallMortalButton = mkC(),
+        BoonBanner = mkC(), BoonTitle = mkC(), BoonAButton = mkC(), BoonBButton = mkC(),
+        DirectiveCurfewButton = mkC(), DirectiveLighthouseButton = mkC(), DirectiveWardButton = mkC(),
+        DirectiveStatusLabel = mkC(), ProphecyLabel = mkC(),
+        LeaderPortrait = mkC(), PackBadge = mkC(), Status = mkC(), WinStatus = mkC(),
+        DreadMeterBar = mkC(), DreadMeterLabel = mkC(), ExposureMeterBar = mkC(), ExposureMeterLabel = mkC(), OmenMeterBar = mkC(), OmenPreviewLabel = mkC(), TabRow = mkC(),
+        NetworkLine1 = mkC(), NetworkLine2 = mkC(), ArcanaGovLine = mkC(), SwayListText = mkC(), ReactionsText = mkC(),
+        CrisisActiveBox = mkC(), CrisisActiveTitle = mkC(), CrisisSuppressBtn = mkC(), CrisisEscalateBtn = mkC(),
+        TabActionsBtn = mkC(), TabNetworkBtn = mkC(), TabChronicleBtn = mkC(),
+        ActionsTab = mkC(), NetworkTab = mkC(), ChronicleTab = mkC(),
+        VictoryRaceText = mkC(), CoalitionText = mkC(), RecapText = mkC(),
+        ActionFeedbackBox = mkC(), ActionFeedbackLabel = mkC(), CrisisBannerLine = mkC(),
+    }
+    Game.GetLocalPlayer = function() return 1 end
+    Game.SetProperty("OO_DIR_WARD_TURNS", 3)
+    Game.SetProperty("OO_BANISHED", 0)
+    local ch, err = loadfile("prototype/OldOnes/UI/OldOnes_PrepPanel.lua")
+    Assert(ch ~= nil, "Suite 30 PrepPanel loads: " .. tostring(err))
+    ch()
+    AssertEq(Controls.DirectiveStatusLabel.hidden, false, "P3-5: Directive status visible while a directive is active and not banished")
+    Game.SetProperty("OO_BANISHED", 1)
+    Events.LocalPlayerTurnBegin.Fire()
+    AssertEq(Controls.DirectiveStatusLabel.hidden, true, "P3-5: DirectiveStatusLabel hides when banished")
+    _G.Controls, _G.UI, _G.ContextPtr, _G.PlayerOperations, _G.include, _G.InstanceManager, _G.Mouse, _G.Events =
+        prev[1], prev[2], prev[3], prev[4], prev[5], prev[6], prev[7], prev[8]
+end
+
 TLog(string.format("LUA TEST SUMMARY: %d passed, %d failed", passed, failed))
 if failed > 0 then error("Lua tests failed: " .. tostring(failed)) end
 -- =====================================================================================

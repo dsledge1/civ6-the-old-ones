@@ -553,8 +553,6 @@
     <Replace Tag="LOC_OLDONES_DIR_LIGHTHOUSE" Language="en_US"><Text>Arcane Lighthouse (25 Resolve)</Text></Replace>
     <Replace Tag="LOC_OLDONES_DIR_WARD" Language="en_US"><Text>Sacred Ward (30 Resolve)</Text></Replace>
 
-  </LocalizedText>
-
     <Replace Tag="LOC_PROMOTION_CLASS_DEEP_ONE_NAME" Language="en_US"><Text>Deep One</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_ABYSSAL_SWIMMER_NAME" Language="en_US"><Text>Abyssal Swimmer</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_ABYSSAL_SWIMMER_DESC" Language="en_US"><Text>+1 Movement.</Text></Replace>
@@ -566,4 +564,6 @@
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_DREAD_VISAGE_DESC" Language="en_US"><Text>+7 Combat Strength.</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_HERALD_NAME" Language="en_US"><Text>Herald of R'lyeh</Text></Replace>
     <Replace Tag="LOC_PROMOTION_DEEP_ONE_HERALD_DESC" Language="en_US"><Text>+1 Sight and +1 Movement.</Text></Replace>
+  </LocalizedText>
+
 </GameData>

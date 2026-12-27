@@ -511,7 +511,7 @@ local function Refresh()
         if ward > 0 then table.insert(bits, "Sacred Ward " .. tostring(ward) .. "t") end
         local status = (#bits > 0) and ("Directives: " .. table.concat(bits, ", ")) or ""
         Controls.DirectiveStatusLabel:SetText(status)
-        Controls.DirectiveStatusLabel:SetHide(status == "")
+        Controls.DirectiveStatusLabel:SetHide(status == "" or banishedNow)
     end
     if Controls.ProphecyLabel then
         local stage = tonumber(Game.GetProperty("OO_PROPHECY_STAGE") or 0) or 0
